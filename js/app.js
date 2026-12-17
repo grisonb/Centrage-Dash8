@@ -74,7 +74,7 @@ const bagages = (v = E.version) => ((E.bagages ??= {})[v] ??= {});
 // Un rang est CARGO s'il a des kg en B sans aucun passager ; sinon ses kg en B sont des bagages de passagers.
 const rangCargo = (ch, r) => (Number(ch[r.B]) || 0) > 0 && !(Number(ch[r.A]) || 0) && !(Number(ch[r.E]) || 0);
 
-/** Résumé en haut à droite, sur 2 lignes. */
+/** Résumé à droite de la ligne vol, sur une seule ligne (v1.6). */
 function resume() {
   const d = DEF[E.version], ch = charges(E);
   const n = k => Number(ch[k]) || 0;
@@ -83,10 +83,10 @@ function resume() {
   for (const r of d.rangs) { if (rangCargo(ch, r)) fret += n(r.B); else bag += n(r.B); }
   fret += d.palettes.reduce((t, p) => t + n(p.cle), 0);
   for (const s of d.soutes) if (s.id === 'cpt3' || s.id === 'cpt4') fret += n(s.cle); // CPT 4 sans le lest
-  const l1 = `${pluriel(a, 'adulte')} ${kg(a * 85)} kg + ${pluriel(e, 'enfant')} ${kg(e * 35)} kg`;
-  let l2 = `Bagages ${kg(bag)} kg + Fret ${kg(fret)} kg = ${kg(bag + fret)} kg`;
-  if (d.retardant) l2 += ` · ${d.retardant.nom} ${kg(n(d.retardant.cle))} kg`;
-  return `<span class="r1">${l1}</span><span class="r2">${l2}</span>`;
+  const kg = n => Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u202f'); // espace fine : résumé plus court
+  let t = `${pluriel(a, 'adulte')} ${kg(a * 85)} kg + ${pluriel(e, 'enfant')} ${kg(e * 35)} kg + Bagages ${kg(bag)} kg + Fret ${kg(fret)} kg = ${kg(bag + fret)} kg`;
+  if (d.retardant) t += ` · Retardant/eau ${kg(n(d.retardant.cle))} kg`;
+  return t;
 }
 
 function jauge(nom, masse, max, rouge, base = 0) {
@@ -122,7 +122,8 @@ function rendre() {
   }
   const { c, rouges, lire, env } = R;
   $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges);
-  $('#resume').innerHTML = resume();
+  $('#resume').textContent = resume();
+  ajusterResume();
 
   // carburant et max du jour
   const m = maxJour(E);
@@ -148,12 +149,18 @@ function rendre() {
   $('#mac-att').classList.toggle('hors', hors.some(t => t.startsWith('Atterrissage')));
   $('#graphe').innerHTML = svgEnveloppe(env);
   $('#verdict').innerHTML = hors.length ? `<div class="ko">⚠ Hors enveloppe${hors.map(t => `<div>${echap(t)}</div>`).join('')}</div>` : `<div class="ok">✓ Dans l'enveloppe</div>`;
+  // une ligne par limite franchie (l'écran doit tenir sur l'iPad) ; toucher montre le texte complet
+  $('#verdict').onclick = hors.length ? () => ouvrir(`<div class="entete-f"><h2>Hors enveloppe</h2></div><ul class="liste-al">${hors.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
+<div class="actions"><button class="act annuler" id="hv-f" style="flex:1">Fermer</button></div>`).querySelector('#hv-f').onclick = fermer : null;
 
   // alertes du tableur
   const al = alertesTableur(rouges, lire);
   const zone = $('#alertes-tableur');
   zone.hidden = !al.length;
-  zone.innerHTML = al.length ? `Cases rouges du tableur :<ul style="margin:2px 0 0;padding:0">${al.map(t => `<li>${echap(t)}</li>`).join('')}</ul>` : '';
+  // une seule ligne (l'écran doit tenir sur l'iPad) ; toucher la ligne montre la liste complète
+  zone.innerHTML = al.length ? `<b>⚠ Cases rouges du tableur (${al.length}) :</b> ${al.map(echap).join(' · ')}` : '';
+  zone.onclick = () => ouvrir(`<div class="entete-f"><h2>Cases rouges du tableur</h2></div><ul class="liste-al">${al.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
+<div class="actions"><button class="act annuler" id="al-f" style="flex:1">Fermer</button></div>`).querySelector('#al-f').onclick = fermer;
 }
 
 function changer(fn) { fn(); sauver(); rendre(); }
@@ -486,6 +493,12 @@ $('#versions').addEventListener('click', ev => {
 });
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
+// Résumé toujours sur une ligne : la taille du texte baisse un peu si la place manque (15 px au plus, 10 au moins).
+function ajusterResume() {
+  const r = $('#resume');
+  for (let t = 15; t >= 9.5; t -= 0.5) { r.style.fontSize = t + 'px'; if (r.scrollWidth <= r.clientWidth + 0.5) break; }
+}
+window.addEventListener('resize', () => { if (R && R.ok) ajusterResume(); });
 // Largeur de chaque case = son contenu complet (exemple type), avec la même petite marge ; s'élargit si besoin.
 const MODELES_VOL = { trajet: 'LFTH-LFKB', vol: '88', date: '17/12/26', equipage: 'AAA/BBB/CCC/DDD' };
 const mesureur = document.createElement('canvas').getContext('2d');
@@ -508,7 +521,7 @@ for (const id of CHAMPS_VOL) {
     if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (e) { /* rien */ } }
     E[id] = r.texte.replace(/[-/]$/, ''); // séparateur de fin non gardé (ni à l'impression)
     if (id === 'date') marquerDate(false);
-    ajusterLargeur(el);
+    ajusterLargeur(el); ajusterResume();
     sauver(); // rien d'autre à redessiner
   });
   el.addEventListener('blur', () => { if (id === 'date') marquerDate(true); });
@@ -546,9 +559,7 @@ document.addEventListener('dblclick', ev => ev.preventDefault(), { passive: fals
 
 // Avertissement : écran seulement (l'impression ne reprend que les pages du tableur)
 const REV = `Rév. ${REVISION_TABLEUR}`;
-const AVERTISSEMENT = `Outil personnel de vérification, basé sur le tableur ${REV}. Ne remplace pas le document officiel sans accord de la compagnie.`;
 $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
-$('#apropos').textContent = `Centrage Dash 8 — version ${VERSION} · ${AVERTISSEMENT}`;
 
 
 // ------------------------------------------------------------ démarrage

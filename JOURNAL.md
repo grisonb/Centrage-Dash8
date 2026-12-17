@@ -103,3 +103,17 @@ Remarques après essais sur iPad. Aucun calcul changé.
   Le PDF est préparé à l'ouverture de l'écran, pour que la feuille de partage s'ouvre tout de suite au toucher.
 - Fichiers de calcul inchangés (vérifié avec git) ; cas LibreOffice non relancés.
 - Tests WebKit : 215 vérifications réussies.
+
+## 17/12/2026 — version 1.6
+
+Remarques après essai de la v1.5 sur iPad 9 (1080 × 810 points, paysage). Aucun calcul changé, impression inchangée.
+- Écran principal entier sur 1080 × 810 (barre d'état iOS de 24 points comprise), sans défilement :
+  bas du bouton « Feuille de centrage » à 739 points sur 786 (avion vide) et 773 sur 786 (avion très chargé,
+  alertes affichées). Cases rouges du tableur et « Hors enveloppe » : une ligne par alerte (texte complet au toucher).
+- Phrase d'avertissement du bas supprimée (la version reste dans le badge).
+- Résumé des masses sur une seule ligne, à droite de la ligne vol, à la place de la phrase d'aide.
+  Sa taille baisse si la place manque (15 px au plus, 9,5 px au moins) : à 1080 points, 13 px avion vide,
+  10 px pour un chargement courant, 9,5 px avion plein. Textes de la ligne vol en 15 px au lieu de 16.
+- Barre du haut : badge, versions, « ‹ Étape n / N › » centré, puis « Étape suivante » et la poubelle à droite.
+- Fichiers de calcul inchangés (vérifié avec git) ; cas LibreOffice non relancés.
+- Tests WebKit : 227 vérifications réussies.

@@ -13,7 +13,6 @@ input, select { font: inherit; }
   position: sticky; top: 0; z-index: 5; padding-top: max(6px, env(safe-area-inset-top)); }
 .bar .t { font-weight: 700; margin-right: 6px; white-space: nowrap; }
 .bar .rev { font-weight: 600; font-size: 12px; color: #fff; background: #56657a; border-radius: 6px; padding: 2px 6px; margin-left: 4px; vertical-align: 2px; }
-@media (max-width: 1200px) { .bar .t .nom { display: none; } }
 @media (max-width: 1100px) { .chip { padding: 6px 7px; } .btn2, .btn { padding: 7px 8px; font-size: 13.5px; } .bar { gap: 5px; } }
 .apropos-f p { margin: 8px 0; line-height: 1.4; }
 .chips { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -22,25 +21,30 @@ input, select { font: inherit; }
 .chip.off { color: #a8b1bc; border-style: dashed; }
 .btn { padding: 8px 12px; border-radius: 8px; background: #0b4f8a; color: #fff; font-weight: 700; border: 0; white-space: nowrap; }
 .btn2 { padding: 7px 10px; border-radius: 8px; background: #fff; border: 1px solid #0b4f8a; color: #0b4f8a; font-weight: 600; white-space: nowrap; }
-#btn-liste { margin-left: auto; }
+/* barre du haut (v1.6) : étapes centrées dans l'espace libre ; « Étape suivante » puis la poubelle à droite */
+.bar .etapes { margin: 0 auto; }
+#btn-corbeille { margin-left: 14px; }
 
 .card { background: #fff; border-radius: 10px; border: 1px solid #d5dce4; }
 .vol { margin: 10px 10px 0; padding: 8px 10px; }
-.ligne-vol { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 2px; }
-.yv2 { background: #dbeafe; border: 1px solid #93c5fd; border-radius: 6px; padding: 3px 6px; font-weight: 700; font-size: 16px; width: 110px; color: #1b2533; font-family: inherit; }
+.ligne-vol { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; margin-bottom: 2px; }
+.ligne-vol > * { flex: 0 0 auto; }
+.ligne-vol > .resume { flex: 1 1 0; }
+.yv2 { background: #dbeafe; border: 1px solid #93c5fd; border-radius: 6px; padding: 3px 6px; font-weight: 700; font-size: 15px; width: 110px; color: #1b2533; font-family: inherit; }
 .yv2 { padding: 3px 6px; } .yv2.court { text-align: center; }
 .yv2.faux { background: #ff99cc; border-color: #c4161c; color: #800080; }
 .yv2::placeholder { color: #7a93b8; font-weight: 600; }
-.sel select { background: #dbeafe; border: 1px solid #93c5fd; border-radius: 6px; padding: 3px 4px; font-weight: 700; font-size: 16px; color: #1b2533; }
+.sel select { background: #dbeafe; border: 1px solid #93c5fd; border-radius: 6px; padding: 3px 4px; font-weight: 700; font-size: 15px; color: #1b2533; }
 .btn2.corbeille { width: 38px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: #c4161c; flex: 0 0 auto; }
 .sep { color: #56657a; }
 .note { font-size: 11px; color: #7a8696; }
 .aide { margin-left: 6px; }
-.resume { margin-left: auto; font-weight: 700; white-space: nowrap; text-align: right; line-height: 1.3; }
-.resume .r1, .resume .r2 { display: block; }
+.resume { flex: 1 1 0; min-width: 0; margin-left: 10px; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-align: right; }
 .cabine { display: block; width: 100%; height: auto; }
 .cabine .touche { cursor: pointer; }
-.alertes { margin-top: 4px; background: #fdecec; border: 1px solid #e7a1a3; color: #a50f15; border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: 13px; }
+.alertes { margin-top: 2px; background: #fdecec; border: 1px solid #e7a1a3; color: #a50f15; border-radius: 8px; padding: 3px 10px; font-weight: 600; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.liste-al li { margin: 4px 0 4px 18px; color: #a50f15; font-weight: 600; }
 .alertes li { margin-left: 16px; }
 .indispo { margin: 10px; padding: 16px; font-weight: 700; color: #a50f15; background: #fdecec; }
 
@@ -87,7 +91,8 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .graphe { display: block; width: 100%; height: auto; margin-top: 6px; }
 .ok { background: #e3f6e8; border: 1px solid #8fd1a2; color: #137a2f; border-radius: 8px; padding: 6px; font-weight: 700; text-align: center; }
 .ko { background: #c4161c; color: #fff; border-radius: 8px; padding: 6px 8px; font-weight: 700; }
-.ko div { font-weight: 600; font-size: 12px; }
+.ko div { font-weight: 600; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ko { cursor: pointer; }
 
 .bb { display: flex; gap: 8px; padding: 0 10px; }
 .bb .feuille-btn { background: #0b3f7a; color: #fff; border: 0; font-size: 19px; padding: 13px; display: flex; align-items: center; justify-content: center; gap: 10px; }

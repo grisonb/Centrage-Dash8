@@ -37,8 +37,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.5 · Rév. 34');
-  vrai('pied d\'écran : version 1.5 et avertissement', (await p.textContent('#apropos')).includes('version 1.5 · ' + PHRASE));
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.6 · Rév. 34');
+  vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
     ['icones/app-152.png', 'icones/app-16.png', 'icones/app-167.png', 'icones/app-180.png', 'icones/app-180.png', 'icones/app-32.png']);
@@ -99,7 +99,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   let e = await etat(), c = (await calc()).c;
   verif('rangs 3, 4, 5 = 3 A + 1 E', [82, 83, 84].map(r => [e.charges.Pax['O' + r], e.charges.Pax['P' + r]]), [[3, 1], [3, 1], [3, 1]]);
   verif('masse des rangs (moteur)', [c.S82, c.S83, c.S84], [290, 290, 290]);
-  verif('résumé sur 2 lignes (C18)', [await p.textContent('#resume .r1'), await p.textContent('#resume .r2')], ['9 adultes 765 kg + 3 enfants 105 kg', 'Bagages 0 kg + Fret 0 kg = 0 kg']);
+  verif('résumé sur une ligne (C32)', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')), '9 adultes 765 kg + 3 enfants 105 kg + Bagages 0 kg + Fret 0 kg = 0 kg');
   verif('sièges bleus A / orange E au rang 3', await p.$$eval('[data-k="rang:0"] rect[fill="#1d5fd1"]', t => t.length) / 2 + '/' + await p.$$eval('[data-k="rang:0"] rect[fill="#e07b00"]', t => t.length) / 2, '3/1');
 
   // CARGO
@@ -114,7 +114,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('sièges marron et kg sous le n° de rang', (await p.$$eval('[data-k="rang:5"] rect[fill="#8a5a2b"]', t => t.length)) === 8 && (await p.textContent('[data-k="rang:5"]')).includes('150 kg'));
   // ---- v1.3 : compteur total avion (C11) et Annuler (C12)
   console.log('— Compteur et Annuler (v1.3)');
-  const totalEcran = () => p.textContent('#resume .r1');
+  const totalEcran = () => p.textContent('#resume').then(t => t.replace(/\u202f/g, ' '));
   const lireTotal = async () => (await p.textContent('#rg-total b')) + ' ' + (await p.textContent('#rg-total span'));
   const resume0 = await totalEcran(); const e0 = await etat();
   const [, a0, en0] = resume0.match(/(\d+) adultes? [\d ]+ kg \+ (\d+) enfants?/).map(Number);
@@ -262,7 +262,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Version 1.2');
   vrai('C1 zoom bloqué (viewport)', /maximum-scale=1/.test(await p.getAttribute('meta[name=viewport]', 'content')) && /user-scalable=no/.test(await p.getAttribute('meta[name=viewport]', 'content')));
   verif('C1 double toucher sans zoom (touch-action)', await p.evaluate(() => [getComputedStyle(document.body).touchAction, getComputedStyle(document.querySelector('#cabine svg')).touchAction]), ['pan-x pan-y', 'pan-x pan-y']);
-  vrai('C1 champs ≥ 16 px (pas de zoom à la saisie)', (await p.$$eval('.yv2, .sel select', t => t.map(e => parseFloat(getComputedStyle(e).fontSize)))).every(x => x >= 16));
+  vrai('C1 champs ≥ 15 px (zoom à la saisie bloqué par maximum-scale=1)', (await p.$$eval('.yv2, .sel select', t => t.map(e => parseFloat(getComputedStyle(e).fontSize)))).every(x => x >= 15));
   verif('C1 deux touchers rapides = deux touchers', await p.evaluate(() => { let k = 0; const b = document.querySelector('#resume'); const f = () => k++; b.addEventListener('click', f); b.click(); b.click(); b.removeEventListener('click', f); return k; }), 2);
   const fond = sel => p.$eval(sel, e => getComputedStyle(e).backgroundColor);
   verif('C9 cases hors avion en bleu pastel', [await fond('#trajet'), await fond('#indicatif'), await fond('[data-champ="zfw"]')], Array(3).fill('rgb(219, 234, 254)'));
@@ -286,7 +286,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="rang:0"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#rg-ok');
   await p.click('[data-champ="zfw"]'); await pave('25000'); await p.click('#pv-ok');
   const av0 = await etat();
-  vrai('corbeille à gauche de « Centrages »', await p.evaluate(() => document.querySelector('#btn-corbeille').nextElementSibling.id === 'etapes'));
+  vrai('corbeille tout à droite (C33)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'btn-etape' && !document.querySelector('#btn-corbeille').nextElementSibling));
   await p.click('#btn-corbeille');
   verif('3 choix', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Tout effacer', 'Effacer le chargement', 'Annuler']);
   await p.click('#cb-annuler');
@@ -333,7 +333,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     ['pastille ok', 'rgb(227, 244, 230)', 'rgb(15, 107, 46)', 'rgb(26, 158, 74)']);
   vrai('C17 libellé et pastille sur une ligne', await p.$$eval('[data-jauge]', t => t.every(j => { const a = j.querySelector('.nom').getBoundingClientRect(), b = j.querySelector('.pastille').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 8; })));
   // C18 : vide
-  verif('C18 résumé vide', [await p.textContent('#resume .r1'), await p.textContent('#resume .r2')], ['0 adulte 0 kg + 0 enfant 0 kg', 'Bagages 0 kg + Fret 0 kg = 0 kg']);
+  verif('C18 résumé vide', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')), '0 adulte 0 kg + 0 enfant 0 kg + Bagages 0 kg + Fret 0 kg = 0 kg');
 
   // C19 / C20 : fenêtre du rang avec bagages
   await p.click('[data-k="rang:2"]');
@@ -373,8 +373,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="soute:cpt3"]'); await pave('200'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('50'); await p.click('#pv-ok');
   await p.click('[data-k="soute:galley"]'); await pave('40'); await p.click('#pv-ok');
-  verif('C18 résumé : bagages + fret (CPT 3, CPT 4 sans lest, cargo ; pas le galley)', [await p.textContent('#resume .r1'), await p.textContent('#resume .r2')],
-    ['4 adultes 340 kg + 2 enfants 70 kg', 'Bagages 48 kg + Fret 350 kg = 398 kg']);
+  verif('C18 résumé : bagages + fret (CPT 3, CPT 4 sans lest, cargo ; pas le galley)', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')),
+    '4 adultes 340 kg + 2 enfants 70 kg + Bagages 48 kg + Fret 350 kg = 398 kg');
 
   // C20 : la fenêtre tient sur un iPad 9e génération (1080 × 810) sans défilement
   await p.setViewportSize({ width: 1080, height: 810 });
@@ -464,6 +464,48 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C23 aucun bouton Fermer/Annuler gris dans le code de l\'écran', await p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /^(Fermer|Annuler)$/.test(b.textContent.trim())).every(b => b.classList.contains('annuler'))));
 
   // ---------------------------------------------------------------- C29 : écran « Feuille de centrage »
+  // ---------------------------------------------------------------- v1.6 : C30 à C33 (iPad 9 : 1080 × 810, barre d'état iOS 24 points)
+  console.log('— Version 1.6');
+  await p.setViewportSize({ width: 1080, height: 810 - 24 });
+  const ecranEntier = async nom => {
+    const [bas, vue, doc] = await p.evaluate(() => [document.querySelector('#btn-feuille').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
+    vrai(`C30 ${nom} : bouton « Feuille de centrage » entier, marge dessous, sans défilement`, bas <= vue - 6 && doc <= vue, `bas ${Math.round(bas)} / ${vue}, page ${doc}`);
+  };
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await ecranEntier('avion vide');
+  const uneLigne = async (nom, mini = 9.5) => {
+    const [h, sw, cw, fs] = await p.$eval('#resume', r => [r.getBoundingClientRect().height, r.scrollWidth, r.clientWidth, parseFloat(r.style.fontSize || getComputedStyle(r).fontSize)]);
+    vrai(`C32 ${nom} : résumé sur une ligne, tout visible (${fs} px)`, h < 26 && sw <= cw + 1 && fs >= mini, `${Math.round(h)} px, ${sw}/${cw}, ${fs} px`);
+  };
+  await uneLigne('vide', 12.5);
+  // cas de la maquette : 25 adultes, 50 kg de bagages, 1 000 kg de fret
+  await p.evaluate(() => { const e = window.__app.etat(); const ch = e.charges.Pax = {}; for (let r = 82; r <= 87; r++) ch['O' + r] = 4; ch.O88 = 1; ch.Q88 = 50; (e.bagages ??= {}).Pax = { Q88: { n: 1, p: 50 } }; ch.O101 = 1000; });
+  await p.click('#versions [data-version="Pax"]');
+  verif('C32 résumé de la maquette', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')), '25 adultes 2 125 kg + 0 enfant 0 kg + Bagages 50 kg + Fret 1 000 kg = 1 050 kg');
+  await uneLigne('chargement courant', 10);
+  await ecranEntier('chargement courant');
+  // avion très chargé : 4 passagers et 4 bagages de 25 kg à tous les rangs, enfants au CO, soutes pleines, cargo
+  await p.evaluate(() => {
+    const e = window.__app.etat(); const ch = e.charges.Pax = {}; const bg = (e.bagages ??= {}).Pax = {};
+    for (let r = 82; r <= 96; r++) { ch['O' + r] = 3; ch['P' + r] = 1; ch['Q' + r] = 100; bg['Q' + r] = { n: 4, p: 25 }; }
+    ch.Q97 = 1234; ch.R77 = 1; ch.P78 = 1; ch.P79 = 1; ch.O101 = 1708; ch.O102 = 234; ch.O99 = 227; ch.O98 = 42;
+    e.carbu = { dl: 5600, etape: 4100 };
+  });
+  await p.click('#versions [data-version="Pax"]');
+  verif('C32 résumé chargé', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')), '45 adultes 3 825 kg + 16 enfants 560 kg + Bagages 1 500 kg + Fret 3 176 kg = 4 676 kg');
+  await uneLigne('avion très chargé');
+  await ecranEntier('avion très chargé (alertes du tableur affichées)');
+  await capture('13-ipad9-charge');
+  await p.click('#versions [data-version="ABE"]');
+  await uneLigne('ABE (retardant)');
+  await p.click('#versions [data-version="Pax"]');
+  // C33 : ordre de la barre du haut
+  verif('C33 ordre de la barre', await p.$$eval('.bar > *', t => t.map(x => x.id || x.className)), ['t', 'versions', 'etapes', 'btn-etape', 'btn-corbeille']);
+  const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#versions').right, et: R('#etapes'), suiv: R('#btn-etape'), corb: R('#btn-corbeille'), vue: innerWidth }; });
+  vrai('C33 « Étape n / N » centré entre ABE et « Étape suivante »', Math.abs((g.et.left - g.abe) - (g.suiv.left - g.et.right)) <= 2, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.suiv.left - g.et.right)}`);
+  vrai('C33 poubelle tout à droite, petit espace avant', g.corb.right >= g.vue - 14 && g.corb.left - g.suiv.right >= 12, `${Math.round(g.corb.left - g.suiv.right)} px`);
+  await p.setViewportSize({ width: 1180, height: 820 });
+
   console.log('— Feuille de centrage');
   await p.fill('#trajet', ''); await p.type('#trajet', 'lftwlfth');
   await p.click('#btn-feuille');

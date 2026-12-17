@@ -103,7 +103,7 @@ export function svgCabine(v, ch, c, rouges) {
     const cargo = b > 0 && !a && !e; // kg sans passager : rang CARGO ; avec passagers : leurs bagages
     ys.forEach((cy, j) => { s += siege(cx, cy, cargo ? 'B' : j < a ? 'A' : j < a + e ? 'E' : 'v'); });
     s += `<text x="${cx}" y="137" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
-    if (cargo) s += `<text x="${cx}" y="159" font-size="17" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
+    if (cargo) s += `<text x="${cx}" y="159" font-size="${kg(b).length > 3 ? 14 : 17}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
     else if (b > 0) {
       // bagages des passagers : petite valise marron + poids
       const t = `${kg(b)} kg`, fs = t.length > 5 ? 12 : 14, l = 14 + 3 + t.length * fs * 0.58, x = cx - l / 2;
