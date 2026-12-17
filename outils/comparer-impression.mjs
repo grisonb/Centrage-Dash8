@@ -72,7 +72,7 @@ for (const k of liste) {
   const lire = lecteurFeuille(k.version, k.entrees, c, k.entrees.U4);
   const rouges = casesRouges(k.version, lire);
   const pages = pagesImpression(k.version, lire, rouges, mesure, dessinImage);
-  const pdf = await documentPDF(PDFLib, pages, `Centrage ${k.id}`);
+  const pdf = await documentPDF(PDFLib, pages, `Centrage ${k.id}`, src => fs.readFileSync(path.join(RACINE, src)));
   fs.writeFileSync(path.join(SORTIE, `appli-${k.id}.pdf`), pdf);
   const fLo = path.join(RACINE, 'donnees-privees', 'pdf-tableur', `${k.id}.pdf`);
   if (!fs.existsSync(fLo)) { console.log(`${k.id} : pas de PDF du tableur`); continue; }

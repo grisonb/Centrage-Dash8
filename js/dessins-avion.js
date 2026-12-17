@@ -1,9 +1,11 @@
-// Dessins vectoriels qui remplacent les images du tableur à l'impression (plans cabine, photo de l'avion).
+// Dessins vectoriels qui remplacent les images du tableur à l'impression (plans cabine) ;
+// la photo de l'avion de la page 1 est l'image originale du tableur (images/avion-page1.jpg).
 // Chaque plan est décrit une seule fois « à plat » (nez à gauche), en coordonnées normalisées :
 // u = 0 à 1000 le long du fuselage, v = 0 à 100 en travers. Le même dessin sert couché (page 2)
 // et debout, nez en haut (page 4). Le logo du tableur n'est pas reproduit.
 
 const GRIS = '#8c8c8c', NOIR = '#1a1a1a';
+export const PHOTO_AVION = 'images/avion-page1.jpg';
 
 function repere(b, debout) {
   return {
@@ -147,23 +149,6 @@ function bandeRangs(b) {
   return ['01', '02', '03', '04'].map((s, i) => ({ t: 'texte', x: b.x + b.l * (0.12 + i * 0.255), y: b.y + b.h * 0.85, s, taille: t, coul: '#1a2a6c', ancre: 'm' }));
 }
 
-// avion stylisé (remplace la photo de la page 1)
-function silhouette(b) {
-  const P = (x, y) => [b.x + x * b.l, b.y + y * b.h];
-  const ch = pts => ({ t: 'chemin', d: pts.map(([c, x, y]) => c === 'Z' ? ['Z'] : [c, ...P(x, y)]), fond: '#6b7078', trait: '#3a3d42', ep: 0.4 });
-  const o = [];
-  o.push(ch([['M', 0.08, 0.84], ['L', 0.48, 0.52], ['L', 0.92, 0.08], ['L', 0.95, 0.1], ['L', 0.52, 0.6], ['L', 0.1, 0.86], ['Z']]));
-  o.push(ch([['M', 0.36, 0.62], ['L', 0.48, 0.46], ['L', 0.58, 0.5], ['L', 0.55, 0.78], ['L', 0.44, 0.82], ['Z']]));
-  o.push(ch([['M', 0.47, 0.47], ['L', 0.52, 0.12], ['L', 0.55, 0.14], ['L', 0.54, 0.48], ['Z']]));
-  o.push(ch([['M', 0.44, 0.17], ['L', 0.62, 0.1], ['L', 0.62, 0.13], ['L', 0.45, 0.2], ['Z']]));
-  for (const [x, y] of [[0.3, 0.66], [0.66, 0.36]]) {
-    o.push(ch([['M', x - 0.03, y - 0.04], ['L', x + 0.03, y - 0.06], ['L', x + 0.035, y + 0.08], ['L', x - 0.02, y + 0.1], ['Z']]));
-    const [cx, cy] = P(x, y);
-    o.push({ t: 'ellipse', cx, cy, rx: b.l * 0.06, ry: b.h * 0.15, trait: '#9aa0a8', ep: 0.4 });
-  }
-  return o;
-}
-
 const IMAGES = {
   '100000000000084A000001110A788A36.png': [planPax, false], '10000001000000BA0000056416FEB146.png': [planPax, true],
   '1000000000000523000000B9714B9A73.jpg': [planFret, false], '10000000000000B900000523980FF778.jpg': [planFret, true],
@@ -175,7 +160,8 @@ const IMAGES = {
 
 /** Éléments à dessiner à la place d'une image du tableur (b : boîte de l'image en points). */
 export function dessinImage(nom, b) {
-  if (nom === '100000010000086C0000066C6CBD1A85.png') return silhouette(b);
+  // photo originale de l'avion (page 1), recadrée comme dans le tableur (outils/extraire-photo.mjs)
+  if (nom === '100000010000086C0000066C6CBD1A85.png') return [{ t: 'image', src: PHOTO_AVION, x: b.x, y: b.y, l: b.l, h: b.h }];
   if (nom === '100000000000009D0000001A03607A3B.png') return bandeRangs(b);
   const d = IMAGES[nom];
   if (!d) return []; // logo : non reproduit

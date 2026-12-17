@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Centrage Dash 8">
@@ -22,6 +22,7 @@
   <span class="t"><span class="nom">Centrage Dash 8</span> <span class="rev" id="rev-titre"></span></span>
   <span id="versions" class="chips"></span>
   <button id="btn-apropos" class="btn2 info" aria-label="À propos" title="À propos">i</button>
+  <button id="btn-corbeille" class="btn2 corbeille" aria-label="Effacer" title="Effacer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="#c4161c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></g></svg></button>
   <button id="btn-liste" class="btn2">Centrages</button>
   <button id="btn-etape" class="btn2">Étape suivante</button>
   <button id="btn-imprimer" class="btn">Imprimer (4 pages)</button>
@@ -31,10 +32,10 @@
   <div class="ligne-vol">
     <label class="sel"><select id="indicatif" aria-label="Indicatif"></select></label>
     <b id="immat"></b>
-    <span class="sep">·</span><input id="trajet" class="yv2" placeholder="Trajet" aria-label="Trajet" autocomplete="off">
-    <span class="sep">· vol</span><input id="vol" class="yv2 court" placeholder="n°" aria-label="Numéro de vol" autocomplete="off">
-    <span class="sep">·</span><input id="date" class="yv2 date" placeholder="jj/mm/aa" aria-label="Date" inputmode="numeric" autocomplete="off">
-    <span class="sep">·</span><input id="equipage" class="yv2" placeholder="Équipage" aria-label="Équipage" autocomplete="off">
+    <span class="sep">·</span><input id="trajet" class="yv2 trajet" placeholder="LFxx-LFxx" aria-label="Trajet" maxlength="9" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next">
+    <span class="sep">· vol</span><input id="vol" class="yv2 court" placeholder="n°" aria-label="Numéro de vol" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
+    <span class="sep">·</span><input id="date" class="yv2 date" placeholder="jj/mm/aa" aria-label="Date" maxlength="8" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
+    <span class="sep">·</span><input id="equipage" class="yv2 equipage" placeholder="Équipage" aria-label="Équipage" maxlength="19" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
     <span class="note aide">Touche un siège, un n° de rang ou une soute pour modifier.</span>
     <span id="resume" class="resume"></span>
   </div>

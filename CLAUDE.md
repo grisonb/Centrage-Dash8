@@ -21,6 +21,8 @@ PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR
 - `js/modele-impression.js` : modèle des 4 pages imprimées (généré par `outils/extraire-impression.py` depuis le .ods privé).
 - `js/impression.js` (mise en page façon LibreOffice) → `js/rendu.js` (SVG pour l'écran, PDF via pdf-lib).
 - `js/dessins-avion.js` : plans cabine vectoriels qui remplacent les images du tableur à l'impression.
+  Exception : la photo de l'avion de la page 1 (`images/avion-page1.jpg`, tirée du .ods par `outils/extraire-photo.mjs`).
+- `js/saisie.js` : mise en forme des saisies de la ligne vol (trajet, n° de vol, date, équipage).
 - `js/etat.js` (centrage saisi → cases du tableur), `js/cabine.js` (dessin interactif), `js/enveloppe.js`,
   `js/alertes.js`, `js/stockage.js`, `js/app.js` (écran et fenêtres).
 - `sw.js` : cache hors ligne ; **changer VERSION dans `sw.js` et `js/version.js` à chaque livraison**, et ajouter tout

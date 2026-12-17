@@ -36,3 +36,23 @@
 - Bandeau tenant sur une ligne de 1024 à 1366 px de large (tous les iPad en paysage).
 - Fichiers de calcul inchangés (moteur, données, formules, impression) : les 91 cas comparatifs n'ont pas été relancés.
 - Tests WebKit : 92 vérifications réussies.
+
+## 17/12/2026 — version 1.2
+
+Remarques après les premiers essais sur iPad. Aucun calcul changé.
+- Pas de zoom : ni double toucher, ni pincement (iPad Safari et appli sur l'écran d'accueil).
+- Trajet : 2 codes OACI, majuscules, « - » posé tout seul (« lfthlfkb » → « LFTH-LFKB »), 9 caractères maximum.
+- N° de vol : petite case centrée, clavier numérique, chiffres seulement.
+- Date : clavier numérique, « 171226 » → « 17/12/26 », case rouge si la date est impossible ; date du jour pré-remplie.
+- Équipage : « / » tous les 3 lettres, majuscules, 5 trigrammes maximum, case assez large.
+  Mise en forme des saisies dans `js/saisie.js` (testée par `tests/saisie.test.mjs`).
+- Corbeille rouge à gauche de « Centrages » : « Tout effacer », « Effacer le chargement » ou « Annuler ».
+  Les centrages enregistrés ne sont jamais touchés (l'effacement crée un nouveau centrage).
+- Masses : « masse / max » en rouge, trait rouge au bout de chaque barre, marge dessous (maquette v3).
+- « kg » affiché dans les cases de masse (plus petit, gris).
+- Cases hors du dessin de l'avion en bleu pastel ; jaune gardé dans l'avion et pour le clignotement du carburant.
+- Impression page 1 : la photo d'origine du tableur (Pax, Pax + Tank et Fret, les seules versions où elle figure)
+  remplace le dessin, même place et même taille. Extraite par `outils/extraire-photo.mjs` → `images/avion-page1.jpg`
+  (sans métadonnées). Le logo n'est pas repris.
+- Fichiers de calcul inchangés (vérifié avec git) : les 91 cas comparatifs n'ont pas été relancés.
+- Tests WebKit : 132 vérifications réussies ; saisies : 18 vérifications.

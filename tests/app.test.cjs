@@ -37,8 +37,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.1 · Rév. 34');
-  vrai('pied d\'écran : version 1.1 et avertissement', (await p.textContent('#apropos')).includes('version 1.1 · ' + PHRASE));
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.2 · Rév. 34');
+  vrai('pied d\'écran : version 1.2 et avertissement', (await p.textContent('#apropos')).includes('version 1.2 · ' + PHRASE));
   await p.click('#btn-apropos');
   verif('À propos : phrase exacte', await p.textContent('#ap-texte'), PHRASE);
   vrai('À propos : Rév. 34 du 02 juin 2026', (await p.textContent('#fenetre')).includes('Rév. 34 (02 juin 2026)'));
@@ -57,8 +57,33 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.selectOption('#indicatif', 'MILAN 78');
   verif('MRE : rangs 3 à 19 sans 13', await p.$$eval('[data-k^="rang:"] text', t => t.filter(x => /^\d+$/.test(x.textContent)).map(x => +x.textContent)), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19]);
   vrai('zone hélice affichée', (await p.textContent('#cabine')).includes('zone hélice'));
-  verif('penderie 30 kg de base', (await p.textContent('[data-k="soute:pend"]')).trim(), 'P30');
-  await p.type('#trajet', 'LFMQ-LFKB'); await p.type('#vol', '12'); await p.fill('#date', '17/12/26'); await p.type('#equipage', 'AAA/BBB');
+  verif('penderie 30 kg de base', (await p.textContent('[data-k="soute:pend"]')).trim(), 'P30kg');
+
+  // ---------------------------------------------------------------- v1.2 : saisies de la ligne vol (C2 à C5)
+  console.log('— Saisies de la ligne vol');
+  const valeur = sel => p.$eval(sel, e => e.value);
+  await p.type('#trajet', 'lfmq');
+  verif('C2 trajet : tiret posé après la 4e lettre', await valeur('#trajet'), 'LFMQ-');
+  await p.keyboard.press('Backspace');
+  verif('C2 trajet : effacer revient avant le tiret', await valeur('#trajet'), 'LFMQ');
+  await p.type('#trajet', 'lfkb9xyz');
+  verif('C2 trajet : majuscules, lettres seules, 9 caractères', await valeur('#trajet'), 'LFMQ-LFKB');
+  verif('C2 trajet : clavier lettres en majuscules', await p.$eval('#trajet', e => [e.getAttribute('autocapitalize'), e.maxLength]), ['characters', 9]);
+  await p.type('#vol', '1a2');
+  verif('C3 n° de vol : chiffres seulement', await valeur('#vol'), '12');
+  verif('C3 n° de vol : clavier numérique, centré, petite case', await p.$eval('#vol', e => [e.inputMode, getComputedStyle(e).textAlign, e.getBoundingClientRect().width < 70]), ['numeric', 'center', true]);
+  verif('C4 date du jour pré-remplie', await valeur('#date'), new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
+  await p.fill('#date', ''); await p.type('#date', '321326');
+  verif('C4 date impossible affichée', await valeur('#date'), '32/13/26');
+  vrai('C4 date impossible : case rouge', await p.$eval('#date', e => e.classList.contains('faux')));
+  await p.fill('#date', ''); await p.type('#date', '171226');
+  verif('C4 date 171226', await valeur('#date'), '17/12/26');
+  vrai('C4 date valable : plus rouge', !(await p.$eval('#date', e => e.classList.contains('faux'))));
+  verif('C4 clavier numérique', await p.$eval('#date', e => e.inputMode), 'numeric');
+  await p.type('#equipage', 'aaabbbcccdddeeefff');
+  verif('C5 équipage : « / » tous les 3, 5 trigrammes max', await valeur('#equipage'), 'AAA/BBB/CCC/DDD/EEE');
+  vrai('C5 équipage : tout est visible dans la case', await p.$eval('#equipage', e => e.scrollWidth <= e.clientWidth + 1));
+  await p.fill('#equipage', ''); await p.type('#equipage', 'aaa1bbb');
   verif('en-tête enregistré', (({ trajet, vol, date, equipage }) => ({ trajet, vol, date, equipage }))(await etat()), { trajet: 'LFMQ-LFKB', vol: '12', date: '17/12/26', equipage: 'AAA/BBB' });
   await capture('01-ecran-principal');
 
@@ -85,7 +110,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="rang:5"]');
   await p.click('#fenetre [data-mode="cargo"]');
   await pave('150');
-  verif('pavé cargo', await p.textContent('#rg-b'), '150');
+  verif('pavé cargo avec « kg » (C8)', await p.textContent('#rg-b'), '150kg');
   await capture('03-fenetre-rang-cargo');
   await p.click('#rg-ok');
   e = await etat(); c = (await calc()).c;
@@ -195,6 +220,56 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.reload(); await p.waitForFunction(() => window.__app);
   verif('conservé après rechargement', (await etat()).id, id1);
 
+  // ---------------------------------------------------------------- v1.2 : zoom, couleurs, kg, masses, corbeille
+  console.log('— Version 1.2');
+  vrai('C1 zoom bloqué (viewport)', /maximum-scale=1/.test(await p.getAttribute('meta[name=viewport]', 'content')) && /user-scalable=no/.test(await p.getAttribute('meta[name=viewport]', 'content')));
+  verif('C1 double toucher sans zoom (touch-action)', await p.evaluate(() => [getComputedStyle(document.body).touchAction, getComputedStyle(document.querySelector('#cabine svg')).touchAction]), ['pan-x pan-y', 'pan-x pan-y']);
+  vrai('C1 champs ≥ 16 px (pas de zoom à la saisie)', (await p.$$eval('.yv2, .sel select', t => t.map(e => parseFloat(getComputedStyle(e).fontSize)))).every(x => x >= 16));
+  verif('C1 deux touchers rapides = deux touchers', await p.evaluate(() => { let k = 0; const b = document.querySelector('#resume'); const f = () => k++; b.addEventListener('click', f); b.click(); b.click(); b.removeEventListener('click', f); return k; }), 2);
+  const fond = sel => p.$eval(sel, e => getComputedStyle(e).backgroundColor);
+  verif('C9 cases hors avion en bleu pastel', [await fond('#trajet'), await fond('#indicatif'), await fond('[data-champ="zfw"]')], Array(3).fill('rgb(219, 234, 254)'));
+  verif('C9 cases dans l\'avion restent jaunes', await p.$eval('[data-k="soute:pend"] rect', e => e.getAttribute('fill')), '#fff7b3');
+  vrai('C8 « kg » dans la case max sans carburant', (await p.innerHTML('[data-champ="zfw"]')).includes('<span class="u">kg</span>'));
+  await p.click('[data-champ="dl"]'); await pave('4900');
+  verif('C8 « kg » dans le pavé', (await p.textContent('#pv')).replace(/\s/g, ''), '4900kg');
+  await p.click('#pv-ok');
+  verif('C8 carburant affiché « 4 900 kg »', (await p.textContent('[data-champ="dl"]')).replace(/\s/g, ''), '4900kg');
+  await p.click('[data-k="soute:pend"]');
+  await pave('20');
+  verif('C8 « kg » dans le pavé de la penderie (jaune, dans l\'avion)', [(await p.textContent('#pv')).replace(/\s/g, ''), await fond('#pv')], ['20kg', 'rgb(255, 247, 179)']);
+  await p.keyboard.press('Escape');
+  const jD = '[data-jauge="Décollage"]';
+  vrai('C7 masse / max en rouge', /\/ \d[\d ]* kg max/.test(await p.textContent(jD + ' .mx')) && (await p.$eval(jD + ' .mx', e => getComputedStyle(e).color)) === 'rgb(196, 22, 28)');
+  vrai('C7 trait rouge au bout de la barre', (await p.locator(jD + ' .trait-max').count()) === 1);
+  vrai('C7 marge sous la barre, plus de « max » gris', /^marge|^dépassement/.test((await p.textContent(jD + ' .gs')).trim()));
+
+  console.log('— Corbeille');
+  await p.fill('#trajet', ''); await p.type('#trajet', 'lfmqlfkb'); await p.fill('#vol', '7');
+  await p.click('[data-k="rang:0"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#rg-ok');
+  await p.click('[data-champ="zfw"]'); await pave('25000'); await p.click('#pv-ok');
+  const av0 = await etat();
+  vrai('corbeille à gauche de « Centrages »', await p.evaluate(() => document.querySelector('#btn-corbeille').nextElementSibling.id === 'btn-liste'));
+  await p.click('#btn-corbeille');
+  verif('3 choix', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Tout effacer', 'Effacer le chargement', 'Annuler']);
+  await p.click('#cb-annuler');
+  verif('Annuler : rien ne change', JSON.stringify(await etat()), JSON.stringify(av0));
+  await p.click('#btn-corbeille'); await p.click('#cb-charge');
+  let e2 = await etat(); let c2 = (await calc()).c;
+  verif('Effacer le chargement : sièges, soutes vides, penderie 30', [Object.values(e2.charges).flatMap(Object.keys).length, c2.S98], [0, 30]);
+  verif('Effacer le chargement : le reste ne bouge pas', [e2.trajet, e2.vol, e2.date, e2.equipage, e2.carbu, e2.maxJour, e2.cdm, e2.indicatif, e2.version], [av0.trajet, av0.vol, av0.date, av0.equipage, av0.carbu, av0.maxJour, av0.cdm, av0.indicatif, av0.version]);
+  vrai('Effacer le chargement : nouveau centrage', e2.id !== av0.id);
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  e2 = await etat(); c2 = (await calc()).c;
+  verif('Tout effacer : champs vides', [e2.trajet, e2.vol, e2.equipage, e2.carbu.dl, e2.carbu.etape, Object.keys(e2.maxJour).length, Object.values(e2.charges).flatMap(Object.keys).length], ['', '', '', null, null, 0, 0]);
+  verif('Tout effacer : date du jour', e2.date, new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
+  verif('Tout effacer : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
+  verif('Tout effacer : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
+  await p.click('#btn-liste');
+  vrai('centrage enregistré intact dans la liste', (await p.textContent('#fenetre')).includes('LFMQ-LFKB · vol 7'));
+  await p.keyboard.press('Escape');
+  await p.click('#btn-liste'); await p.locator('#fenetre li', { hasText: 'vol 7' }).last().locator('button').first().click();
+  verif('centrage enregistré rouvert tel quel', [(await etat()).maxJour, (await etat()).charges], [av0.maxJour, av0.charges]);
+
   // ---------------------------------------------------------------- impression
   console.log('— Impression');
   await p.click('#btn-apercu');
@@ -202,6 +277,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const txtApercu = await p.textContent('#a-p');
   vrai('impression sans « À propos » ni avertissement de l\'appli', !/Outil personnel|Rév\. 34|À propos/.test(txtApercu));
   vrai('impression inchangée : pied de page du tableur', txtApercu.includes('Rév 34 – 02 JUIN 2026'));
+  verif('C10 page 1 : photo de l\'avion', await p.$$eval('#a-p svg', t => t.map(s => s.querySelectorAll('image[href$="avion-page1.jpg"]').length)), [1, 0, 0, 0]);
   await capture('09-apercu');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#a-i')]);
   const fpdf = path.join(SORTIES, 'impression.pdf');

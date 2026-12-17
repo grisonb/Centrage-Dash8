@@ -20,6 +20,7 @@ export function pageSVG(page, attrs = '', vue = null) {
     if (e.t === 'rect') o.push(`<rect x="${n(e.x)}" y="${n(e.y)}" width="${n(e.l)}" height="${n(e.h)}" fill="${e.fond || 'none'}"${tr}${ti}/>`);
     else if (e.t === 'ligne') o.push(`<line x1="${n(e.x1)}" y1="${n(e.y1)}" x2="${n(e.x2)}" y2="${n(e.y2)}" stroke="${e.trait || '#000'}" stroke-width="${n(e.ep || 0.5)}"${ti}/>`);
     else if (e.t === 'chemin') o.push(`<path d="${cheminSVG(e.d)}" fill="${e.fond || 'none'}"${tr}${ti} stroke-linejoin="round"/>`);
+    else if (e.t === 'image') o.push(`<image href="${echap(e.src)}" x="${n(e.x)}" y="${n(e.y)}" width="${n(e.l)}" height="${n(e.h)}" preserveAspectRatio="none"/>`);
     else if (e.t === 'ellipse') o.push(`<ellipse cx="${n(e.cx)}" cy="${n(e.cy)}" rx="${n(e.rx)}" ry="${n(e.ry)}" fill="${e.fond || 'none'}"${tr}/>`);
     else if (e.t === 'texte') {
       const rot = e.rot ? ` transform="rotate(${e.rot} ${n(e.x)} ${n(e.y)})"` : '';
@@ -53,8 +54,12 @@ export async function polices(PDFLib, doc) {
 }
 
 /** Document PDF de plusieurs pages (tableaux d'éléments). */
-export async function documentPDF(PDFLib, pages, titre) {
+// Lecture d'une image (dans le navigateur : fetch ; sous Node, l'appelant fournit sa fonction).
+const lireImage = async src => new Uint8Array(await (await fetch(src)).arrayBuffer());
+
+export async function documentPDF(PDFLib, pages, titre, chargerImage = lireImage) {
   const doc = await PDFLib.PDFDocument.create();
+  const images = new Map(); // une seule copie de chaque image dans le PDF
   const { f } = await polices(PDFLib, doc);
   if (titre) doc.setTitle(titre);
   doc.setCreator('Centrage Dash 8');
@@ -64,7 +69,13 @@ export async function documentPDF(PDFLib, pages, titre) {
     for (const e of p.elements) {
       const trait = e.trait ? { borderColor: rgbHex(PDFLib, e.trait), borderWidth: e.ep || 0.5 } : {};
       const tirets = e.tirets ? { borderDashArray: e.tirets } : {};
-      if (e.t === 'rect') {
+      if (e.t === 'image') {
+        if (!images.has(e.src)) {
+          const octets = await chargerImage(e.src);
+          images.set(e.src, /\.png$/i.test(e.src) ? await doc.embedPng(octets) : await doc.embedJpg(octets));
+        }
+        pg.drawImage(images.get(e.src), { x: e.x, y: H - e.y - e.h, width: e.l, height: e.h });
+      } else if (e.t === 'rect') {
         pg.drawRectangle({ x: e.x, y: H - e.y - e.h, width: e.l, height: e.h, ...(e.fond ? { color: rgbHex(PDFLib, e.fond) } : {}), ...trait, ...tirets });
       } else if (e.t === 'ligne') {
         pg.drawLine({ start: { x: e.x1, y: H - e.y1 }, end: { x: e.x2, y: H - e.y2 }, thickness: e.ep || 0.5, color: rgbHex(PDFLib, e.trait || '#000000'), ...(e.tirets ? { dashArray: e.tirets } : {}) });

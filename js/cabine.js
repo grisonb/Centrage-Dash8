@@ -5,6 +5,8 @@ import { DEF } from './etat.js';
 const L = '#2b3440';
 const COUL = { v: '#fff', A: '#1d5fd1', E: '#e07b00', B: '#8a5a2b', S: '#0f8a7a', N: '#2b3440' };
 const kg = n => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
+// « kg » plus petit et gris après le nombre (cases de saisie de masse)
+const KG = '<tspan font-size="0.72em" font-weight="600" fill="#7a8696"> kg</tspan>';
 
 function siege(cx, cy, etat, dosAvant = false) {
   const x = cx - 22, y = cy - 16, f = COUL[etat];
@@ -56,7 +58,7 @@ export function svgCabine(v, ch, c, rouges) {
   const pend = so('pend');
   g.push(`<g data-k="soute:pend" class="touche"><rect x="347" y="167" width="44" height="66" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
     `<text x="369" y="195" font-size="24" text-anchor="middle" fill="#1d3fa8" font-weight="800">P</text>` +
-    `<text x="369" y="222" font-size="18" text-anchor="middle" font-weight="700">${kg(masseSoute(pend))}</text>${rougeCadre(rouge(pend.r), 347, 167, 44, 66)}</g>`);
+    `<text x="369" y="215" font-size="16" text-anchor="middle" font-weight="700">${kg(masseSoute(pend))}<tspan x="369" dy="15" font-size="12" font-weight="600" fill="#7a8696">kg</tspan></text>${rougeCadre(rouge(pend.r), 347, 167, 44, 66)}</g>`);
 
   // Stewards
   for (const s of d.stewards) {
@@ -74,16 +76,16 @@ export function svgCabine(v, ch, c, rouges) {
   const av = d.soutes.filter(s => ['galley', 'cpt1', 'cpt2'].includes(s.id));
   av.forEach((s, i) => {
     const nom = (c && s.nomCase && typeof c[s.nomCase] === 'string' ? c[s.nomCase] : s.nom).replace(/^GALLEY$/i, 'Galley');
-    g.push(boiteSoute(s, 372 + i * 75, 42, 72, 70, nom, kg(masseSoute(s)), null, rouge(s.r), Math.min(17, 112 / nom.length), 20));
+    g.push(boiteSoute(s, 372 + i * 75, 42, 72, 70, nom, kg(masseSoute(s)) + KG, null, rouge(s.r), Math.min(17, 112 / nom.length), 19));
   });
 
   // Soutes arrière
   const c3 = so('cpt3'), c4 = so('cpt4');
-  g.push(boiteSoute(c3, 1812, 50, 116, 180, 'CPT 3', kg(masseSoute(c3)) + ' kg', c3.sous, rouge(c3.r), 30, 24));
+  g.push(boiteSoute(c3, 1812, 50, 116, 180, 'CPT 3', kg(masseSoute(c3)) + KG, c3.sous, rouge(c3.r), 30, 24));
   const lest = c ? c.H9 : 0;
   g.push(`<g data-k="soute:cpt4" class="touche"><path d="M1932,64 L2048,90 L2048,190 L1932,216 Z" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
     `<text x="1990" y="124" font-size="28" text-anchor="middle" fill="#1d3fa8" font-weight="800">CPT 4</text>` +
-    `<text x="1990" y="154" font-size="22" text-anchor="middle" font-weight="700">${kg(masseSoute(c4))} kg</text>` +
+    `<text x="1990" y="154" font-size="22" text-anchor="middle" font-weight="700">${kg(masseSoute(c4))}${KG}</text>` +
     `<text x="1990" y="178" font-size="15" text-anchor="middle" fill="#56657a" font-weight="700">dont lest ${kg(lest)}</text>` +
     (c4.sous ? `<text x="1990" y="198" font-size="14" text-anchor="middle" fill="#56657a">${c4.sous}</text>` : '') +
     (rouge(c4.r) ? `<path d="M1928,58 L2052,86 L2052,194 L1928,222 Z" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
