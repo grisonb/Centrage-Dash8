@@ -37,8 +37,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.2 · Rév. 34');
-  vrai('pied d\'écran : version 1.2 et avertissement', (await p.textContent('#apropos')).includes('version 1.2 · ' + PHRASE));
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.3 · Rév. 34');
+  vrai('pied d\'écran : version 1.3 et avertissement', (await p.textContent('#apropos')).includes('version 1.3 · ' + PHRASE));
   await p.click('#btn-apropos');
   verif('À propos : phrase exacte', await p.textContent('#ap-texte'), PHRASE);
   vrai('À propos : Rév. 34 du 02 juin 2026', (await p.textContent('#fenetre')).includes('Rév. 34 (02 juin 2026)'));
@@ -116,6 +116,39 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   e = await etat(); c = (await calc()).c;
   verif('cargo dans la colonne B du rang 8', [e.charges.Pax.Q87, c.S87], [150, 150]);
   vrai('sièges marron et kg sous le n° de rang', (await p.$$eval('[data-k="rang:5"] rect[fill="#8a5a2b"]', t => t.length)) === 8 && (await p.textContent('[data-k="rang:5"]')).includes('150 kg'));
+  // ---- v1.3 : compteur total avion (C11) et Annuler (C12)
+  console.log('— Compteur et Annuler (v1.3)');
+  const totalEcran = () => p.textContent('#resume');
+  const lireTotal = async () => (await p.textContent('#rg-total b')) + ' ' + (await p.textContent('#rg-total span'));
+  const resume0 = await totalEcran(); const e0 = await etat();
+  const [, a0, en0] = resume0.match(/(\d+) adultes? · (\d+) enfants?/).map(Number);
+  await p.click('[data-k="rang:10"]');
+  vrai('C11 plus de « N sièges » en haut', !(await p.textContent('#fenetre .entete-f')).includes('sièges'));
+  verif('C11 total avion à l\'ouverture = résumé', await lireTotal(), `Total avion : ${a0 + en0} pax ${a0} adulte${a0 > 1 ? 's' : ''} · ${en0} enfant${en0 > 1 ? 's' : ''}`);
+  await p.click('#fenetre [data-a="2"]');
+  vrai('C11 +2 adultes immédiatement', (await lireTotal()).startsWith(`Total avion : ${a0 + en0 + 2} pax`));
+  await p.click('#fenetre [data-e="1"]');
+  vrai('C11 +1 enfant immédiatement', (await lireTotal()).includes(`${en0 + 1} enfant`));
+  await p.click('#fenetre [data-j="11"]'); await p.click('#fenetre [data-j="12"]');
+  vrai('C11 reproduction à 2 rangs comptée avant OK', (await lireTotal()).startsWith(`Total avion : ${a0 + en0 + 9} pax`));
+  verif('C11 rien n\'est encore enregistré', JSON.stringify((await etat()).charges), JSON.stringify(e0.charges));
+  await p.click('#fenetre [data-mode="cargo"]');
+  vrai('C11 CARGO : le rang ne compte plus de passagers', (await lireTotal()).startsWith(`Total avion : ${a0 + en0} pax`));
+  await p.click('#fenetre [data-mode="pax"]');
+  await capture('03b-fenetre-rang-total');
+  verif('C12 trois boutons : Vider, Annuler, OK', await p.$$eval('#fenetre .actions button', t => t.map(x => x.textContent)), ['Vider le rang', 'Annuler', 'OK']);
+  vrai('C12 OK est le plus grand', await p.evaluate(() => { const [v, a, o] = [...document.querySelectorAll('#fenetre .actions button')].map(x => x.getBoundingClientRect().width); return o > a && o > v; }));
+  await p.click('#rg-a');
+  verif('C12 Annuler : rien ne change (rangs cochés compris)', JSON.stringify(await etat()), JSON.stringify(e0));
+  verif('C12 Annuler : résumé inchangé', await totalEcran(), resume0);
+  await p.click('[data-k="rang:10"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#fenetre [data-j="11"]');
+  const prevu = await lireTotal(); await p.click('#rg-ok');
+  vrai('C11 après OK, le résumé montre le total annoncé', (await totalEcran()).startsWith(prevu.replace(/^Total avion : \d+ pax /, '')));
+  await p.click('[data-k="rang:10"]'); await p.click('#rg-v'); await p.click('[data-k="rang:11"]'); await p.click('#rg-v');
+  await p.click('[data-k="soute:pend"]');
+  vrai('C12 Annuler dans le pavé des soutes', (await p.locator('#pv-a').textContent()) === 'Annuler');
+  await p.click('#pv-a');
+
   // Vider
   await p.click('[data-k="rang:1"]'); await p.click('#rg-v');
   e = await etat();

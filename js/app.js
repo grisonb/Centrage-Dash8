@@ -52,11 +52,20 @@ function rendreVersions() {
   }).join('');
 }
 
-function resume(c) {
-  const d = DEF[E.version], ch = charges(E);
+// Passagers de l'avion : CO + rangs (adultes, enfants) ; bagages des rangs. Les stewards ne sont pas comptés.
+// Même règle pour le résumé de l'écran et le compteur de la fenêtre d'un rang.
+function comptePax(d, ch) {
   const n = k => Number(ch[k]) || 0;
   let a = n(d.co.A), e = n(d.co.E), bag = 0;
   for (const r of d.rangs) { a += n(r.A); e += n(r.E); bag += n(r.B); }
+  return { a, e, bag };
+}
+const pluriel = (k, mot) => `${k} ${mot}${k > 1 ? 's' : ''}`;
+
+function resume(c) {
+  const d = DEF[E.version], ch = charges(E);
+  const n = k => Number(ch[k]) || 0;
+  const { a, e, bag } = comptePax(d, ch);
   const fret = d.palettes.reduce((s, p) => s + n(p.cle), 0);
   const morceaux = [];
   if (d.rangs.length || a) morceaux.push(`${a} adulte${a > 1 ? 's' : ''}`, `${e} enfant${e > 1 ? 's' : ''}`);
@@ -177,6 +186,17 @@ function fenetreRang(i) {
   const st = { mode: n(rg.B) > 0 ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: n(rg.B) ? String(n(rg.B)) : '', repro: new Set() };
   const f = ouvrir('<div id="rg"></div>');
   const zone = f.querySelector('#rg');
+  // ce que fera « OK » : le rang et les rangs cochés reçoivent le chargement (sauf manque de sièges)
+  const appliquer = cible => {
+    const refus = [];
+    for (const j of [i, ...st.repro]) {
+      const r = d.rangs[j];
+      if (st.mode === 'pax' && st.a + st.e > r.sieges) { refus.push(nom(j)); continue; }
+      delete cible[r.A]; delete cible[r.E]; delete cible[r.B];
+      if (st.mode === 'pax') { if (st.a) cible[r.A] = st.a; if (st.e) cible[r.E] = st.e; } else if (Number(st.b)) cible[r.B] = Number(st.b);
+    }
+    return refus;
+  };
   function dessin() {
     const sieges = rg.sieges;
     const btn = (type, k) => {
@@ -187,7 +207,9 @@ function fenetreRang(i) {
     const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
     const choisis = [...st.repro].sort((x, y) => x - y).map(nom);
     const quoi = st.mode === 'pax' ? `${st.a} adulte${st.a > 1 ? 's' : ''} et ${st.e} enfant${st.e > 1 ? 's' : ''}` : `${st.b || 0} kg`;
-    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><span class="note">${sieges} siège${sieges > 1 ? 's' : ''}</span></div>
+    const apres = { ...ch }; appliquer(apres);
+    const t = comptePax(d, apres);
+    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="total-avion" id="rg-total"><b>Total avion : ${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div></div>
 <div class="bascule"><button data-mode="pax" class="${st.mode === 'pax' ? 'pax' : ''}">PAX</button><button data-mode="cargo" class="${st.mode === 'cargo' ? 'cargo' : ''}">CARGO</button></div>
 ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('a', k)).join('')}</div>
 <div class="lab">Enfants <span class="note">(35 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('e', k)).join('')}</div>
@@ -196,24 +218,18 @@ ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span
 <div class="note" style="margin-top:6px">Les sièges s'affichent en marron avec une valise.</div>`}
 <div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
 ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis.join(', ')} reçoivent aussi ${quoi}. Retoucher un rang le désélectionne.</div>` : ''}
-<div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act ok" id="rg-ok">OK</button></div>`;
+<div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act neutre" id="rg-a">Annuler</button><button class="act ok" id="rg-ok">OK</button></div>`;
     zone.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; dessin(); });
     zone.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.a = Number(b.dataset.a); dessin(); });
     zone.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.e = Number(b.dataset.e); dessin(); });
     zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const j = Number(b.dataset.j); st.repro.has(j) ? st.repro.delete(j) : st.repro.add(j); dessin(); });
     if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = avecKg(x); });
     zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; }); };
+    zone.querySelector('#rg-a').onclick = fermer; // rien ne change, rangs cochés compris
     zone.querySelector('#rg-ok').onclick = () => {
-      const refus = [];
+      let refus = [];
       fermer();
-      changer(() => {
-        for (const j of [i, ...st.repro]) {
-          const r = d.rangs[j];
-          if (st.mode === 'pax' && st.a + st.e > r.sieges) { refus.push(nom(j)); continue; }
-          delete ch[r.A]; delete ch[r.E]; delete ch[r.B];
-          if (st.mode === 'pax') { if (st.a) ch[r.A] = st.a; if (st.e) ch[r.E] = st.e; } else if (Number(st.b)) ch[r.B] = Number(st.b);
-        }
-      });
+      changer(() => { refus = appliquer(ch); });
       if (refus.length) toast(`Pas assez de sièges au rang ${refus.join(', ')} : rang laissé tel quel.`);
     };
   }

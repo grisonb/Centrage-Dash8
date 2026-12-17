@@ -107,6 +107,10 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .act.ok { background: #16a34a; color: #fff; flex: 1; }
 .act.neutre { background: #eef2f6; color: #1b2533; }
 .actions { display: flex; gap: 8px; margin-top: 12px; }
+.total-avion { text-align: right; line-height: 1.15; }
+.total-avion b { display: block; font-size: 22px; font-weight: 800; color: #0b4f8a; }
+.total-avion span { font-size: 13px; color: #56657a; }
+#rg .actions .act.ok { flex: 2; }
 .affiche { font-size: 26px; font-weight: 800; text-align: right; background: #fff7b3; border: 1px solid #d8c96a; border-radius: 8px; padding: 4px 10px; min-height: 44px; }
 .affiche.bleu { background: #dbeafe; border-color: #93c5fd; }
 .choix-corbeille { display: flex; flex-direction: column; gap: 8px; }

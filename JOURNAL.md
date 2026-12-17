@@ -56,3 +56,14 @@ Remarques après les premiers essais sur iPad. Aucun calcul changé.
   (sans métadonnées). Le logo n'est pas repris.
 - Fichiers de calcul inchangés (vérifié avec git) : les 91 cas comparatifs n'ont pas été relancés.
 - Tests WebKit : 132 vérifications réussies ; saisies : 18 vérifications.
+
+## 17/12/2026 — version 1.3
+
+Aucun calcul changé.
+- Fenêtre d'un rang : en haut à droite, « Total avion : N pax » avec le détail adultes · enfants.
+  Il change à chaque toucher (adultes, enfants, PAX/CARGO, rangs cochés) et montre ce qu'il y aura après OK.
+  Même règle que le résumé de l'écran : CO + rangs ; les stewards ne sont pas comptés.
+- Fenêtre d'un rang : trois boutons « Vider le rang » (rouge), « Annuler » (gris, ne change rien), « OK » (vert, le plus grand).
+  Les pavés des soutes, palettes et retardant avaient déjà « Annuler ». CO et stewards n'ont pas de fenêtre (un toucher change directement).
+- Fichiers de calcul inchangés (vérifié avec git) : les 91 cas comparatifs n'ont pas été relancés.
+- Tests WebKit : 145 vérifications réussies.
