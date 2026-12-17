@@ -36,11 +36,16 @@ function toast(t, ms = 3500) {
 }
 
 // ------------------------------------------------------------ calcul
+// v1.5 : « CDM et remarques » supprimé. Les données déjà enregistrées sont ignorées : tableaux vides à l'impression.
+function sansCDM(e) {
+  const vide = nouvelEtat(e.indicatif);
+  return { ...e, cdm: vide.cdm, conditions: vide.conditions, si: vide.si, notes: vide.notes, prepare: '', approuve: '' };
+}
 function calculerTout() {
-  const v = E.version;
-  const res = calculer(v, saisiesMoteur(E));
+  const v = E.version, e = sansCDM(E);
+  const res = calculer(v, saisiesMoteur(e));
   if (!res.ok) return { ok: false, message: res.message };
-  const lire = lecteurFeuille(v, saisiesFeuille(E), res.c, E.indicatif);
+  const lire = lecteurFeuille(v, saisiesFeuille(e), res.c, E.indicatif);
   const rouges = casesRouges(v, lire);
   return { ok: true, c: res.c, lire, rouges, env: enveloppe(v, lire) };
 }
@@ -84,11 +89,12 @@ function resume() {
   return `<span class="r1">${l1}</span><span class="r2">${l2}</span>`;
 }
 
-function jauge(nom, masse, max, rouge) {
+function jauge(nom, masse, max, rouge, base = 0) {
   const marge = max - masse;
   const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
   const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
-  const l = Math.max(0, Math.min(100, (masse / max) * 100));
+  // barre : 0 % = masse de base, 100 % = max (trait rouge)
+  const l = max > base ? Math.max(0, Math.min(100, ((masse - base) / (max - base)) * 100)) : 100;
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge, trait rouge au bout de la barre (= max)
   const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
   return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
@@ -98,6 +104,7 @@ function jauge(nom, masse, max, rouge) {
 
 function rendre() {
   rendreVersions();
+  rendreEtapes();
   const sel = $('#indicatif');
   if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option>${a}</option>`).join('');
   sel.value = E.indicatif;
@@ -129,7 +136,7 @@ function rendre() {
   // masses
   const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
   $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de base</b><b class="v">${kg(c.H11)} kg</b></div>
-<div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35')) + jauge('Décollage', c.H39, c.D40, rouges.has('H39')) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'));
+<div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11) + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11);
   const dispo = $('#dispo');
   dispo.classList.toggle('neg', c.T33 < 0);
   dispo.innerHTML = `<span><b style="font-size:15px">Charge disponible</b><br><span class="note">charge offerte ${kg(c.T29)} − charge marchande ${kg(c.T31)}</span></span><b class="gros">${kg(c.T33)} kg</b>`;
@@ -183,7 +190,7 @@ function pave(titre, valeur, ok, opt = {}) {
 <div class="affiche${opt.avion ? '' : ' bleu'}" id="pv">${avecKg(s)}</div>${touches()}
 <div id="pv-barres">${opt.barres ? opt.barres(s) : ''}</div>
 ${opt.note ? `<div class="note" style="margin-top:6px">${echap(opt.note)}</div>` : ''}
-<div class="actions">${opt.remettre ? `<button class="act neutre" id="pv-r">${echap(opt.remettre)}</button>` : ''}<button class="act neutre" id="pv-a">Annuler</button><button class="act ok" id="pv-ok">OK</button></div>`);
+<div class="actions">${opt.remettre ? `<button class="act neutre" id="pv-r">${echap(opt.remettre)}</button>` : ''}<button class="act annuler" id="pv-a">Annuler</button><button class="act ok" id="pv-ok">OK</button></div>`);
   const aff = f.querySelector('#pv');
   brancherClavier(f, () => s, x => { s = x; aff.innerHTML = avecKg(s); if (opt.barres) f.querySelector('#pv-barres').innerHTML = opt.barres(s); });
   f.querySelector('#pv-a').onclick = fermer;
@@ -340,74 +347,31 @@ function pagesEnCours() {
   const v = E.version;
   return pagesImpression(v, R.lire, R.rouges, mesure, dessinImage);
 }
-function fenetreDetail() {
-  if (!R.ok) return;
-  const pages = pagesEnCours();
-  const vue = (p, y1, y2) => pageSVG(p, 'class="graphe"', [0, y1 * p.hauteur, p.largeur, (y2 - y1) * p.hauteur]);
-  const f = ouvrir(`<div class="entete-f"><h2>Détail du calcul — ${NOM_VERSION[E.version]}</h2><div><button class="chip on" data-o="1">Feuille de chargement</button> <button class="chip" data-o="2">Feuille de centrage</button> <button class="act neutre" id="d-f">Fermer</button></div></div>
-<div class="note">Les feuilles du tableur, remplies avec ce centrage (cases roses = cases rouges du tableur).</div><div id="d-p"></div>`, true);
-  const montrer = o => {
-    f.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === String(o)));
-    f.querySelector('#d-p').innerHTML = o === 1 ? vue(pages[0], 0.02, 0.8) : vue(pages[1], 0.02, 0.92);
-  };
-  f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => montrer(Number(b.dataset.o)));
-  f.querySelector('#d-f').onclick = fermer;
-  montrer(1);
-}
-
-// ------------------------------------------------------------ CDM et remarques
-function fenetreCDM() {
-  const ligneCDM = (l, i) => `<tr><td><input class="saisie-t" data-cdm="${i}.dest" value="${echap(l.dest)}"></td><td><input class="saisie-t" data-cdm="${i}.spec" value="${echap(l.spec)}"></td>
-<td><input class="saisie-t" data-cdm="${i}.cpt" value="${echap(l.cpt)}" style="width:60px"></td><td><input class="saisie-t" data-cdm="${i}.masse" value="${echap(l.masse)}" inputmode="numeric" style="width:80px;text-align:right"></td></tr>`;
-  const total = () => E.cdm.reduce((s, l) => s + (Number(l.masse) || 0), 0);
-  const f = ouvrir(`<div class="entete-f"><h2>CDM et remarques</h2><button class="act ok" id="c-f" style="flex:0 0 auto">Fermer</button></div>
-<div class="grille2" style="grid-template-columns:1fr 1fr">
-<div><div class="lab">Changement de dernière minute <span class="note">(noté seulement : ne change pas le calcul, comme le tableur)</span></div>
-<table class="t cdm"><tr><th>Dest</th><th>Spécification</th><th>Cl / Cpt</th><th>Masse +/−</th></tr>${E.cdm.map(ligneCDM).join('')}
-<tr><td colspan="3" class="n">TOTAL DES C D M</td><td class="n" id="c-t">${kg(total())}</td></tr></table></div>
-<div><div class="lab">Conditions de centrage et d'occupation des sièges</div>
-<table class="t cdm"><tr><th style="width:80px">Rang</th><th>Restriction</th></tr>${E.conditions.map((l, i) => `<tr><td><input class="saisie-t" data-cond="${i}.rang" value="${echap(l.rang)}"></td><td><input class="saisie-t" data-cond="${i}.restriction" value="${echap(l.restriction)}"></td></tr>`).join('')}</table>
-<div class="lab">SI</div><table class="t cdm">${E.si.map((l, i) => `<tr><td><input class="saisie-t" data-si="${i}" value="${echap(l)}"></td></tr>`).join('')}</table></div></div>
-<div class="grille2" style="grid-template-columns:1fr 1fr"><div><div class="lab">Notes</div><table class="t cdm">${E.notes.map((l, i) => `<tr><td><input class="saisie-t" data-note="${i}" value="${echap(l)}"></td></tr>`).join('')}</table></div>
-<div><div class="lab">Préparé par</div><table class="t cdm"><tr><td><input class="saisie-t" id="c-prep" value="${echap(E.prepare)}"></td></tr></table>
-<div class="lab">Approuvé par</div><table class="t cdm"><tr><td><input class="saisie-t" id="c-app" value="${echap(E.approuve)}"></td></tr></table></div></div>`, true);
-  f.addEventListener('input', ev => {
-    const t = ev.target;
-    if (t.dataset.cdm) { const [i, k] = t.dataset.cdm.split('.'); E.cdm[i][k] = k === 'masse' ? t.value.replace(/[^0-9\-]/g, '') : t.value; if (k === 'masse') { t.value = E.cdm[i][k]; f.querySelector('#c-t').textContent = kg(total()); } }
-    else if (t.dataset.cond) { const [i, k] = t.dataset.cond.split('.'); E.conditions[i][k] = t.value; }
-    else if (t.dataset.si) E.si[t.dataset.si] = t.value;
-    else if (t.dataset.note) E.notes[t.dataset.note] = t.value;
-    else if (t.id === 'c-prep') E.prepare = t.value;
-    else if (t.id === 'c-app') E.approuve = t.value;
-    sauver();
-  });
-  f.querySelector('#c-f').onclick = () => { fermer(); rendre(); };
-}
-
 // ------------------------------------------------------------ impression
+// Nom du PDF : trajet de l'étape + révision du tableur (même source que « Rév. 34 » du bandeau).
 function nomFichier() {
-  const s = `Centrage ${E.indicatif} ${NOM_VERSION[E.version]} ${E.trajet || ''} ${(E.date || '').replace(/\//g, '-')}`.replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
-  return s + '.pdf';
+  const t = (E.trajet || '').replace(/[-/]+$/, '').replace(/[\\/:*?"<>|]/g, ' ').trim();
+  return `${t || 'Centrage'} rév. ${REVISION_TABLEUR}.pdf`;
 }
-function fenetreApercu() {
-  if (!R.ok) return;
+// Écran plein écran « Feuille de centrage » : les 4 pages A4 l'une sous l'autre.
+// Le PDF est préparé dès l'ouverture : « Partager » appelle la feuille de partage tout de suite
+// (iPad : elle doit s'ouvrir dans le geste du doigt).
+let pdfPret = null;
+function ouvrirFeuille() {
+  if (!R || !R.ok) { toast('Rien à montrer : version indisponible pour cet avion.'); return; }
   const pages = pagesEnCours();
-  const f = ouvrir(`<div class="entete-f"><h2>Aperçu impression — 4 pages A4</h2><div><button class="btn" id="a-i">Imprimer (4 pages)</button> <button class="act neutre" id="a-f">Fermer</button></div></div>
-<div class="note">Touche une page pour l'agrandir.</div><div class="apercu-pages" id="a-p">${pages.map(p => pageSVG(p)).join('')}</div>`, true);
-  f.querySelector('#a-f').onclick = fermer;
-  f.querySelector('#a-i').onclick = imprimer;
-  const zone = f.querySelector('#a-p');
-  zone.querySelectorAll('svg').forEach((s, i) => s.addEventListener('click', () => {
-    if (zone.classList.toggle('zoom')) zone.innerHTML = pageSVG(pages[i]);
-    else zone.innerHTML = pages.map(p => pageSVG(p)).join('');
-    zone.querySelectorAll('svg').forEach((s2, j) => s2.addEventListener('click', () => { zone.classList.remove('zoom'); fenetreApercu(); }));
-  }));
+  $('#f-pages').innerHTML = pages.map(p => `<div class="page-a4">${pageSVG(p)}</div>`).join('');
+  $('#f-nom').textContent = nomFichier();
+  $('#feuille').hidden = false; $('#f-pages').scrollTop = 0;
+  document.body.classList.add('sans-defil');
+  const nom = nomFichier();
+  pdfPret = documentPDF(window.PDFLib, pages, nom.replace(/\.pdf$/, '')).then(o => new File([o], nom, { type: 'application/pdf' }));
+  pdfPret.catch(() => {});
 }
-async function imprimer() {
-  if (!R || !R.ok) { toast('Rien à imprimer : version indisponible pour cet avion.'); return; }
+function fermerFeuille() { $('#feuille').hidden = true; $('#f-pages').innerHTML = ''; document.body.classList.remove('sans-defil'); pdfPret = null; }
+async function partager() {
   try {
-    const octets = await documentPDF(window.PDFLib, pagesEnCours(), `Centrage ${E.indicatif} ${E.trajet || ''}`);
-    const fichier = new File([octets], nomFichier(), { type: 'application/pdf' });
+    const fichier = await pdfPret;
     if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
       try { await navigator.share({ files: [fichier], title: fichier.name }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -421,20 +385,43 @@ async function imprimer() {
 }
 
 // ------------------------------------------------------------ liste des centrages
+// Ordre fixe : date du vol (la plus récente en haut), puis n° de vol croissant ; à égalité, ordre de création.
+const numVol = x => (/^\d+$/.test(x.vol || '') ? Number(x.vol) : Infinity);
+const parVol = (x, y) => numVol(x) - numVol(y) || (x.cree || 0) - (y.cree || 0);
+function trier(t) {
+  const d = x => serieDate(x.date) ?? -Infinity;
+  return [...t].sort((x, y) => d(y) - d(x) || parVol(x, y));
+}
+/** Étapes du jour : centrages de la même date, par n° de vol. */
+function etapesDuJour() {
+  const t = Stock.tous().filter(x => (x.date || '') === (E.date || ''));
+  if (!t.some(x => x.id === E.id)) t.push(E);
+  return t.sort(parVol);
+}
+function rendreEtapes() {
+  const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id);
+  $('#btn-liste').textContent = `Étape ${i + 1} / ${t.length}`;
+  $('#et-prec').disabled = i <= 0; $('#et-suiv').disabled = i >= t.length - 1;
+}
+function allerEtape(sens) {
+  sauver(); // l'étape en cours est enregistrée d'abord
+  const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id), x = t[i + sens];
+  if (!x) return;
+  E = Stock.lire(x.id) || x; sauver(); rendre();
+}
 function fenetreListe() {
-  const t = Stock.tous();
-  const date = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const t = trier(Stock.tous());
   const f = ouvrir(`<div class="entete-f"><h2>Centrages enregistrés</h2><button class="btn" id="l-n">Nouveau centrage</button></div>
-<ul class="liste-c">${t.map(x => `<li><span class="q"><b>${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</b> · ${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')} · ${echap(x.date || '')}<br><span class="note">modifié le ${date(x.modifie)}${x.id === E.id ? ' · ouvert' : ''}</span></span>
+<ul class="liste-c">${t.map(x => `<li data-id="${x.id}"><span class="q"><b>${echap(x.date || 'sans date')} · vol ${echap(x.vol || '—')}</b> · ${echap(x.trajet || 'sans trajet')}<br><span class="note">${echap(x.indicatif)} · ${NOM_VERSION[x.version]}${x.id === E.id ? ' · <b class="ouvert">ouvert</b>' : ''}</span></span>
 <button class="btn2" data-ouvrir="${x.id}">Ouvrir</button><button class="act vider" data-suppr="${x.id}" style="padding:7px 10px">Supprimer</button></li>`).join('') || '<li>Aucun centrage enregistré.</li>'}</ul>
-<div class="actions"><button class="act neutre" id="l-f" style="flex:1">Fermer</button></div>`);
+<div class="actions"><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`);
   f.querySelector('#l-f').onclick = fermer;
   f.querySelector('#l-n').onclick = () => { fermer(); E = nouvelEtat(E.indicatif); sauver(); rendre(); toast('Nouveau centrage.'); };
   f.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermer(); rendre(); });
   f.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
     if (!confirm('Supprimer ce centrage ?')) return;
     Stock.supprimer(b.dataset.suppr);
-    if (b.dataset.suppr === E.id) { E = Stock.tous()[0] || nouvelEtat(E.indicatif); sauver(); rendre(); }
+    if (b.dataset.suppr === E.id) { E = trier(Stock.tous())[0] || nouvelEtat(E.indicatif); sauver(); rendre(); }
     fenetreListe();
   });
 }
@@ -448,7 +435,7 @@ function fenetreCorbeille() {
 <div class="choix-corbeille">
 <button class="act vider" id="cb-tout"><b>Tout effacer</b><span>trajet, vol, équipage, carburants, chargement, CDM et remarques · date du jour · max du jour = max structure</span></button>
 <button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, CO, stewards, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
-<button class="act neutre" id="cb-annuler">Annuler</button></div>`);
+<button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
   f.querySelector('#cb-charge').onclick = () => { fermer(); effacer(false); toast('Chargement effacé.'); };
   f.querySelector('#cb-tout').onclick = () => { fermer(); effacer(true); toast('Centrage effacé.'); };
@@ -544,33 +531,25 @@ document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', (
   });
 }));
 $('#btn-etape').addEventListener('click', fenetreEtape);
-$('#btn-imprimer').addEventListener('click', imprimer);
-$('#btn-detail').addEventListener('click', fenetreDetail);
-$('#btn-cdm').addEventListener('click', fenetreCDM);
-$('#btn-apercu').addEventListener('click', fenetreApercu);
+$('#btn-feuille').addEventListener('click', ouvrirFeuille);
+$('#f-fermer').addEventListener('click', fermerFeuille);
+$('#f-partager').addEventListener('click', partager);
 $('#btn-liste').addEventListener('click', fenetreListe);
+$('#et-prec').addEventListener('click', () => allerEtape(-1));
+$('#et-suiv').addEventListener('click', () => allerEtape(1));
 $('#btn-corbeille').addEventListener('click', fenetreCorbeille);
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fermer(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if (!$('#fenetre').hidden) fermer(); else if (!$('#feuille').hidden) fermerFeuille(); } });
 // Jamais de zoom : Safari ignore parfois « user-scalable=no », on bloque donc aussi ses gestes de pincement.
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, ev => ev.preventDefault(), { passive: false });
 document.addEventListener('touchmove', ev => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });
 document.addEventListener('dblclick', ev => ev.preventDefault(), { passive: false });
 
-// « À propos » : écran seulement (l'impression ne reprend que les pages du tableur)
+// Avertissement : écran seulement (l'impression ne reprend que les pages du tableur)
 const REV = `Rév. ${REVISION_TABLEUR}`;
 const AVERTISSEMENT = `Outil personnel de vérification, basé sur le tableur ${REV}. Ne remplace pas le document officiel sans accord de la compagnie.`;
 $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
 $('#apropos').textContent = `Centrage Dash 8 — version ${VERSION} · ${AVERTISSEMENT}`;
-function fenetreAPropos() {
-  const f = ouvrir(`<div class="apropos-f"><div class="entete-f"><h2>À propos</h2><span class="note">version ${VERSION}</span></div>
-<p><b>Centrage Dash 8</b> — centrage des DASH 8 Q400 MR / MRE de la Sécurité civile.</p>
-<p>Tableur reproduit : « LFKB-LFOE », <b>${REV}</b> (${DATE_REVISION_TABLEUR}).</p>
-<p id="ap-texte">${AVERTISSEMENT}</p>
-<p class="note">Fonctionne sans réseau une fois ouvert. Les centrages restent sur cet appareil.</p>
-<div class="actions"><button class="act ok" id="ap-f">Fermer</button></div></div>`);
-  f.querySelector('#ap-f').onclick = fermer;
-}
-$('#btn-apropos').addEventListener('click', fenetreAPropos);
+
 
 // ------------------------------------------------------------ démarrage
 (async () => {

@@ -87,3 +87,19 @@ Remarques après essais sur iPad. Formules du moteur inchangées.
 - 15 nouveaux cas LibreOffice (passagers et bagages dans le même rang, 3 par version à rangs) : aucun écart.
   Fichiers de calcul inchangés : les 91 anciens cas n'ont pas été relancés.
 - Tests WebKit : 193 vérifications réussies.
+
+## 17/12/2026 — version 1.5
+
+Remarques après essais sur iPad. Aucun calcul changé.
+- Liste des centrages : ordre fixe (date du vol la plus récente en haut, puis n° de vol croissant) ; « ouvert » marqué.
+- Tous les boutons « Fermer » et « Annuler » : fond rouge, texte blanc.
+- « À propos », « CDM et remarques », « Détail du calcul », « Aperçu impression » et « Imprimer » supprimés.
+  Les anciennes données CDM, notes et signatures sont ignorées : tableaux vides à l'impression.
+- « Centrages » remplacé par « ‹ Étape 1 / 4 › » : étapes = centrages de la même date, par n° de vol ;
+  l'étape en cours est enregistrée avant de changer ; toucher « Étape » ouvre la liste.
+- Bandeau « Masse de base » en vert pastel, titre plus gros ; barres des masses de la masse de base (0 %) au max (100 %).
+- Bouton bleu « Feuille de centrage » : 4 pages A4 en plein écran, défilement au doigt, « Partager / Imprimer »
+  (feuille de partage de l'iPad) et « Fermer ». PDF nommé « <trajet> rév. 34.pdf » (ou « Centrage rév. 34.pdf »).
+  Le PDF est préparé à l'ouverture de l'écran, pour que la feuille de partage s'ouvre tout de suite au toucher.
+- Fichiers de calcul inchangés (vérifié avec git) ; cas LibreOffice non relancés.
+- Tests WebKit : 215 vérifications réussies.
