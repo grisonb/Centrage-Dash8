@@ -23,6 +23,10 @@ PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR
 - `js/dessins-avion.js` : plans cabine vectoriels qui remplacent les images du tableur à l'impression.
   Exception : la photo de l'avion de la page 1 (`images/avion-page1.jpg`, tirée du .ods par `outils/extraire-photo.mjs`).
 - `js/saisie.js` : mise en forme des saisies de la ligne vol (trajet, n° de vol, date, équipage).
+- `js/soutes-max.js` : max des soutes (tableau « MAX » de la page 4 du tableur), pour la fenêtre d'une soute.
+- Bagages des passagers d'un rang PAX : `E.bagages[version][case B] = { n, p }` (écran seulement) ; la case B reçoit n × p.
+- Cas comparatifs bagages : `genererCasBagages()` (tests/cas.mjs) → `donnees-privees/attendus-bagages.json`,
+  vérifiés par `ATTENDUS=donnees-privees/attendus-bagages.json node tests/moteur.test.mjs`.
 - `js/etat.js` (centrage saisi → cases du tableur), `js/cabine.js` (dessin interactif), `js/enveloppe.js`,
   `js/alertes.js`, `js/stockage.js`, `js/app.js` (écran et fenêtres).
 - `sw.js` : cache hors ligne ; **changer VERSION dans `sw.js` et `js/version.js` à chaque livraison**, et ajouter tout

@@ -67,3 +67,23 @@ Aucun calcul changé.
   Les pavés des soutes, palettes et retardant avaient déjà « Annuler ». CO et stewards n'ont pas de fenêtre (un toucher change directement).
 - Fichiers de calcul inchangés (vérifié avec git) : les 91 cas comparatifs n'ont pas été relancés.
 - Tests WebKit : 145 vérifications réussies.
+
+## 17/12/2026 — version 1.4
+
+Remarques après essais sur iPad. Formules du moteur inchangées.
+- Ligne vol : chaque case a la largeur de son contenu ; équipage limité à 4 trigrammes.
+- Case « Masses » : bandeau vert « Masse de base » avec le détail Vide + PNT + Penderie + Lest (somme vérifiée
+  pour tous les avions et toutes les versions) ; masses dans une pastille verte, orange ou rouge.
+- Max conditions du jour : « Max 26 308 kg » en rouge sous chaque libellé.
+- Résumé sur 2 lignes : adultes et enfants avec leur masse ; bagages + fret (cargo des sièges, CPT 3, CPT 4 sans
+  le lest, palettes ; pas le galley, le CPT 2 ni la penderie).
+- Fenêtre d'une soute : barres « masse / max » mises à jour pendant la frappe (max du tableau « MAX » de la page 4,
+  par avion ; « pas de max » quand le tableur écrit « - »). Données dans `js/soutes-max.js`.
+- Fenêtre d'un rang : « Annuler » sur fond rouge ; ligne « Bagages » (nombre de passagers avec bagage) et
+  poids par bagage tapé ; la case B du rang reçoit nombre × poids, comme dans le tableur. Valise et poids dessinés
+  sous le n° du rang. La fenêtre tient sans défilement sur un iPad 1080 × 810.
+- « Étape suivante » demande si l'on copie le chargement (Oui, copier / Non, cabine vide / Annuler) ;
+  trajet pré-rempli avec l'arrivée précédente, n° de vol + 1.
+- 15 nouveaux cas LibreOffice (passagers et bagages dans le même rang, 3 par version à rangs) : aucun écart.
+  Fichiers de calcul inchangés : les 91 anciens cas n'ont pas été relancés.
+- Tests WebKit : 193 vérifications réussies.

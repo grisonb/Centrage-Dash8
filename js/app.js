@@ -14,6 +14,7 @@ import {
 } from './etat.js';
 import * as Stock from './stockage.js';
 import { formater } from './saisie.js';
+import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 
 const $ = s => document.querySelector(s);
@@ -62,17 +63,25 @@ function comptePax(d, ch) {
 }
 const pluriel = (k, mot) => `${k} ${mot}${k > 1 ? 's' : ''}`;
 
-function resume(c) {
+// Bagages des passagers d'un rang PAX : { n, p } (nombre de bagages, poids par bagage), par version et par case B.
+// La case B du rang reçoit n × p (comme dans le tableur) ; ce détail ne sert qu'à l'écran.
+const bagages = (v = E.version) => ((E.bagages ??= {})[v] ??= {});
+// Un rang est CARGO s'il a des kg en B sans aucun passager ; sinon ses kg en B sont des bagages de passagers.
+const rangCargo = (ch, r) => (Number(ch[r.B]) || 0) > 0 && !(Number(ch[r.A]) || 0) && !(Number(ch[r.E]) || 0);
+
+/** Résumé en haut à droite, sur 2 lignes. */
+function resume() {
   const d = DEF[E.version], ch = charges(E);
   const n = k => Number(ch[k]) || 0;
-  const { a, e, bag } = comptePax(d, ch);
-  const fret = d.palettes.reduce((s, p) => s + n(p.cle), 0);
-  const morceaux = [];
-  if (d.rangs.length || a) morceaux.push(`${a} adulte${a > 1 ? 's' : ''}`, `${e} enfant${e > 1 ? 's' : ''}`);
-  if (d.rangs.length) morceaux.push(`${kg(bag)} kg bagages`);
-  if (d.palettes.length) morceaux.push(`${kg(fret)} kg palettes`);
-  if (d.retardant) morceaux.push(`${kg(n(d.retardant.cle))} kg en soute`);
-  return morceaux.join(' · ');
+  const { a, e } = comptePax(d, ch);
+  let bag = 0, fret = 0;
+  for (const r of d.rangs) { if (rangCargo(ch, r)) fret += n(r.B); else bag += n(r.B); }
+  fret += d.palettes.reduce((t, p) => t + n(p.cle), 0);
+  for (const s of d.soutes) if (s.id === 'cpt3' || s.id === 'cpt4') fret += n(s.cle); // CPT 4 sans le lest
+  const l1 = `${pluriel(a, 'adulte')} ${kg(a * 85)} kg + ${pluriel(e, 'enfant')} ${kg(e * 35)} kg`;
+  let l2 = `Bagages ${kg(bag)} kg + Fret ${kg(fret)} kg = ${kg(bag + fret)} kg`;
+  if (d.retardant) l2 += ` · ${d.retardant.nom} ${kg(n(d.retardant.cle))} kg`;
+  return `<span class="r1">${l1}</span><span class="r2">${l2}</span>`;
 }
 
 function jauge(nom, masse, max, rouge) {
@@ -81,7 +90,8 @@ function jauge(nom, masse, max, rouge) {
   const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
   const l = Math.max(0, Math.min(100, (masse / max) * 100));
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge, trait rouge au bout de la barre (= max)
-  return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span>${nom}</span><span class="m"><b style="color:${rouge || marge < 0 ? '#c4161c' : 'inherit'}">${kg(masse)} kg</b> <span class="mx">/ ${kg(max)} kg max</span></span></div>
+  const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
+  return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
 <div class="gb"><div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max"></span></div>
 <div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></div></div>`;
 }
@@ -92,7 +102,7 @@ function rendre() {
   if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option>${a}</option>`).join('');
   sel.value = E.indicatif;
   $('#immat').textContent = `${immat(E.indicatif)} · ${mrMre(E.indicatif)}`;
-  for (const id of CHAMPS_VOL) if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || '';
+  for (const id of CHAMPS_VOL) { if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || ''; ajusterLargeur($('#' + id)); }
   marquerDate();
 
   R = calculerTout();
@@ -105,7 +115,7 @@ function rendre() {
   }
   const { c, rouges, lire, env } = R;
   $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges);
-  $('#resume').textContent = resume(c);
+  $('#resume').innerHTML = resume();
 
   // carburant et max du jour
   const m = maxJour(E);
@@ -114,10 +124,12 @@ function rendre() {
   $('#v-dl').classList.toggle('clignote', E.clignote && (E.carbu.dl === null || E.carbu.dl === ''));
   $('#v-etape').classList.toggle('clignote', E.clignote && (E.carbu.etape === null || E.carbu.etape === ''));
   champ('zfw', m.zfw, rouges.has('W8')); champ('tow', m.tow, rouges.has('AC8')); champ('ldw', m.ldw, rouges.has('AI8'));
-  $('#s-zfw').textContent = `struct. ${kg(m.struct.zfw)}`; $('#s-tow').textContent = `struct. ${kg(m.struct.tow)}`; $('#s-ldw').textContent = `struct. ${kg(m.struct.ldw)}`;
+  $('#s-zfw').textContent = `Max ${kg(m.struct.zfw)} kg`; $('#s-tow').textContent = `Max ${kg(m.struct.tow)} kg`; $('#s-ldw').textContent = `Max ${kg(m.struct.ldw)} kg`;
 
   // masses
-  $('#jauges').innerHTML = jauge('Sans carburant', c.H35, c.D36, rouges.has('H35')) + jauge('Décollage', c.H39, c.D40, rouges.has('H39')) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'));
+  const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
+  $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de base</b><b class="v">${kg(c.H11)} kg</b></div>
+<div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35')) + jauge('Décollage', c.H39, c.D40, rouges.has('H39')) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'));
   const dispo = $('#dispo');
   dispo.classList.toggle('neg', c.T33 < 0);
   dispo.innerHTML = `<span><b style="font-size:15px">Charge disponible</b><br><span class="note">charge offerte ${kg(c.T29)} − charge marchande ${kg(c.T31)}</span></span><b class="gros">${kg(c.T33)} kg</b>`;
@@ -169,67 +181,129 @@ function pave(titre, valeur, ok, opt = {}) {
   let s = valeur === null || valeur === undefined || valeur === '' ? '' : String(Math.round(Number(valeur)));
   const f = ouvrir(`<div class="entete-f"><h2>${echap(titre)}</h2><span class="note">${echap(opt.info || 'kg')}</span></div>
 <div class="affiche${opt.avion ? '' : ' bleu'}" id="pv">${avecKg(s)}</div>${touches()}
+<div id="pv-barres">${opt.barres ? opt.barres(s) : ''}</div>
 ${opt.note ? `<div class="note" style="margin-top:6px">${echap(opt.note)}</div>` : ''}
 <div class="actions">${opt.remettre ? `<button class="act neutre" id="pv-r">${echap(opt.remettre)}</button>` : ''}<button class="act neutre" id="pv-a">Annuler</button><button class="act ok" id="pv-ok">OK</button></div>`);
   const aff = f.querySelector('#pv');
-  brancherClavier(f, () => s, x => { s = x; aff.innerHTML = avecKg(s); });
+  brancherClavier(f, () => s, x => { s = x; aff.innerHTML = avecKg(s); if (opt.barres) f.querySelector('#pv-barres').innerHTML = opt.barres(s); });
   f.querySelector('#pv-a').onclick = fermer;
   if (opt.remettre) f.querySelector('#pv-r').onclick = () => { fermer(); opt.surRemettre(); };
   f.querySelector('#pv-ok').onclick = () => { fermer(); ok(s === '' ? null : Number(s)); };
 }
 
-/** Fenêtre d'un rang (maquette v21). */
+/** Petite barre « masse / max » d'une soute (même style que la case Masses). max null : « pas de max ». */
+function barreSoute(nom, masse, max) {
+  if (max === null || max === undefined) {
+    return `<div class="bsoute" data-max="aucun"><div class="gl"><span class="nom">${echap(nom)}</span><span class="m"><b>${kg(masse)} kg</b><span class="sansmax">pas de max</span></span></div></div>`;
+  }
+  const marge = max - masse;
+  const coul = marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
+  const coulT = marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
+  const l = Math.max(0, Math.min(100, (masse / max) * 100));
+  return `<div class="bsoute" data-max="${max}"><div class="gl"><span class="nom">${echap(nom)}</span><span class="m"><b>${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
+<div class="gb"><div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max"></span></div>
+<div class="gs">${marge < 0 ? 'dépassement' : 'reste'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></div></div>`;
+}
+
+/** Barres de la fenêtre d'une soute, recalculées pendant la frappe (txt = valeur tapée). */
+function barresSoute(type, cle, txt) {
+  const v = E.version, d = DEF[v], c = R.c, x = Number(txt) || 0;
+  const mx = id => maxSoute(v, E.indicatif, id);
+  const note = `<div class="note">Max du tableur (${echap(E.indicatif)}, ${NOM_VERSION[v]}).</div>`;
+  if (type === 'palette') return barreSoute('Palette', x, mx('palette')) + note;
+  if (type === 'retardant') return barreSoute(d.retardant.nom, x, mx('retardant')) + note;
+  const so = d.soutes.find(t => t.id === cle);
+  const lest = c.H9;
+  const s3 = d.soutes.find(t => t.id === 'cpt3'), s4 = d.soutes.find(t => t.id === 'cpt4');
+  if (so.id === 'pend') return barreSoute(`Penderie (${so.base} de base + ${kg(x)})`, so.base + x, mx('pend')) + note;
+  if (so.id === 'cpt3' || so.id === 'cpt4') {
+    const v3 = so.id === 'cpt3' ? x : c['S' + s3.r], v4 = so.id === 'cpt4' ? x + lest : c['S' + s4.r];
+    let h = so.id === 'cpt3' ? barreSoute('CPT 3', v3, mx('cpt3')) : barreSoute(`CPT 4 (dont lest ${kg(lest)})`, v4, mx('cpt4'));
+    if (mx('cpt34') !== null) h += barreSoute(`CPT 3 + CPT 4 (dont lest ${kg(lest)})`, v3 + v4, mx('cpt34'));
+    return h + note;
+  }
+  const nom = c && so.nomCase && typeof c[so.nomCase] === 'string' ? c[so.nomCase] : so.nom;
+  return barreSoute(nom, x, mx(so.id)) + note;
+}
+
+/** Fenêtre d'un rang (maquette v23 : passagers, bagages des passagers, ou cargo). */
 function fenetreRang(i) {
-  const d = DEF[E.version], rg = d.rangs[i], ch = charges(E);
+  const d = DEF[E.version], rg = d.rangs[i], ch = charges(E), bg = bagages();
   const n = k => Number(ch[k]) || 0;
   const nom = j => (R.c && R.c['I' + d.rangs[j].r] !== undefined ? R.c['I' + d.rangs[j].r] : j + 1);
-  const st = { mode: n(rg.B) > 0 ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: n(rg.B) ? String(n(rg.B)) : '', repro: new Set() };
+  const cargo = rangCargo(ch, rg), meta = bg[rg.B];
+  const st = { mode: cargo ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: cargo ? String(n(rg.B)) : '',
+    n: !cargo && n(rg.B) ? (meta ? meta.n : 1) : 0, p: !cargo && n(rg.B) ? String(meta ? meta.p : n(rg.B)) : '',
+    clavier: false, repro: new Set() };
   const f = ouvrir('<div id="rg"></div>');
   const zone = f.querySelector('#rg');
+  const poidsManquant = () => st.mode === 'pax' && st.n > 0 && !(Number(st.p) > 0);
   // ce que fera « OK » : le rang et les rangs cochés reçoivent le chargement (sauf manque de sièges)
-  const appliquer = cible => {
+  const appliquer = (cible, cibleBag = null) => {
     const refus = [];
     for (const j of [i, ...st.repro]) {
       const r = d.rangs[j];
       if (st.mode === 'pax' && st.a + st.e > r.sieges) { refus.push(nom(j)); continue; }
       delete cible[r.A]; delete cible[r.E]; delete cible[r.B];
-      if (st.mode === 'pax') { if (st.a) cible[r.A] = st.a; if (st.e) cible[r.E] = st.e; } else if (Number(st.b)) cible[r.B] = Number(st.b);
+      if (cibleBag) delete cibleBag[r.B];
+      if (st.mode === 'pax') {
+        if (st.a) cible[r.A] = st.a; if (st.e) cible[r.E] = st.e;
+        if (st.n && Number(st.p)) { cible[r.B] = st.n * Number(st.p); if (cibleBag) cibleBag[r.B] = { n: st.n, p: Number(st.p) }; }
+      } else if (Number(st.b)) cible[r.B] = Number(st.b);
     }
     return refus;
   };
+  // pendant la frappe du poids : mise à jour sur place (le pavé reste branché)
+  function majPoids() {
+    const bagT = st.n * (Number(st.p) || 0);
+    const bp = zone.querySelector('#rg-p');
+    bp.innerHTML = avecKg(st.p); bp.classList.toggle('manque', poidsManquant());
+    zone.querySelector('#rg-bt').textContent = `= ${kg(bagT)} kg pour le rang`;
+    zone.querySelector('#rg-tot').innerHTML = `Total du rang : ${st.a} × 85 + ${st.e} × 35 + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b> = <b>${kg(st.a * 85 + st.e * 35 + bagT)} kg</b>`;
+  }
   function dessin() {
     const sieges = rg.sieges;
+    st.n = Math.min(st.n, st.a + st.e);
     const btn = (type, k) => {
-      const dis = type === 'a' ? k + st.e > sieges : st.a + k > sieges;
-      const on = (type === 'a' ? st.a : st.e) === k;
+      const dis = type === 'a' ? k + st.e > sieges : type === 'e' ? st.a + k > sieges : k > st.a + st.e;
+      const on = st[type === 'g' ? 'n' : type] === k;
       return `<button class="nbt${on ? ' ' + type : ''}" data-${type}="${k}"${dis ? ' disabled' : ''}>${k}</button>`;
     };
     const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
     const choisis = [...st.repro].sort((x, y) => x - y).map(nom);
-    const quoi = st.mode === 'pax' ? `${st.a} adulte${st.a > 1 ? 's' : ''} et ${st.e} enfant${st.e > 1 ? 's' : ''}` : `${st.b || 0} kg`;
+    const bagT = st.n * (Number(st.p) || 0);
+    const quoi = st.mode === 'pax' ? `${pluriel(st.a, 'adulte')} et ${pluriel(st.e, 'enfant')}${st.n ? ` (${st.n} × ${kg(Number(st.p) || 0)} kg de bagages)` : ''}` : `${st.b || 0} kg`;
     const apres = { ...ch }; appliquer(apres);
     const t = comptePax(d, apres);
     zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="total-avion" id="rg-total"><b>Total avion : ${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div></div>
 <div class="bascule"><button data-mode="pax" class="${st.mode === 'pax' ? 'pax' : ''}">PAX</button><button data-mode="cargo" class="${st.mode === 'cargo' ? 'cargo' : ''}">CARGO</button></div>
 ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('a', k)).join('')}</div>
 <div class="lab">Enfants <span class="note">(35 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('e', k)).join('')}</div>
-<div class="note" style="margin-top:8px">Total du rang : ${st.a} × 85 + ${st.e} × 35 = <b>${st.a * 85 + st.e * 35} kg</b></div>`
+<div class="lab">Bagages <span class="note">(nombre de passagers avec bagage)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('g', k)).join('')}</div>
+${st.n ? `<div class="poids-ligne"><span>Poids par bagage</span><button class="poids-bag${poidsManquant() ? ' manque' : ''}${st.clavier ? ' actif' : ''}" id="rg-p">${avecKg(st.p)}</button><span class="brun" id="rg-bt">= ${kg(bagT)} kg pour le rang</span></div>
+${st.clavier ? `<div class="pave-petit">${touches()}</div>` : ''}` : ''}
+<div class="note" id="rg-tot" style="margin-top:6px">Total du rang : ${st.a} × 85 + ${st.e} × 35${st.n ? ` + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT)} kg</b></div>`
     : `<div class="lab">Cargo sur les sièges du rang (kg)</div><div class="affiche" id="rg-b">${avecKg(st.b)}</div>${touches()}
 <div class="note" style="margin-top:6px">Les sièges s'affichent en marron avec une valise.</div>`}
 <div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
 ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis.join(', ')} reçoivent aussi ${quoi}. Retoucher un rang le désélectionne.</div>` : ''}
-<div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act neutre" id="rg-a">Annuler</button><button class="act ok" id="rg-ok">OK</button></div>`;
-    zone.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; dessin(); });
+<div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act annuler" id="rg-a">Annuler</button><button class="act ok" id="rg-ok">OK</button></div>`;
+    zone.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; st.clavier = false; dessin(); });
     zone.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.a = Number(b.dataset.a); dessin(); });
     zone.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.e = Number(b.dataset.e); dessin(); });
+    zone.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { st.n = Number(b.dataset.g); if (st.n && !(Number(st.p) > 0)) st.clavier = true; dessin(); });
     zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const j = Number(b.dataset.j); st.repro.has(j) ? st.repro.delete(j) : st.repro.add(j); dessin(); });
+    const bp = zone.querySelector('#rg-p');
+    if (bp) bp.onclick = () => { st.clavier = !st.clavier; dessin(); };
     if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = avecKg(x); });
-    zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; }); };
+    else if (st.clavier) brancherClavier(zone, () => st.p, x => { st.p = x; majPoids(); });
+    zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; delete bg[r.B]; }); };
     zone.querySelector('#rg-a').onclick = fermer; // rien ne change, rangs cochés compris
     zone.querySelector('#rg-ok').onclick = () => {
+      if (poidsManquant()) { st.clavier = true; dessin(); toast('Tape le poids par bagage (ou mets Bagages à 0).'); return; }
       let refus = [];
       fermer();
-      changer(() => { refus = appliquer(ch); });
+      changer(() => { refus = appliquer(ch, bg); });
       if (refus.length) toast(`Pas assez de sièges au rang ${refus.join(', ')} : rang laissé tel quel.`);
     };
   }
@@ -252,13 +326,13 @@ function touchCabine(k) {
     const s = d.soutes.find(x => x.id === arg);
     const nom = R.c && s.nomCase && typeof R.c[s.nomCase] === 'string' ? R.c[s.nomCase] : s.nom;
     const info = s.base ? `kg en plus des ${s.base} kg de base` : s.lest ? `kg, sans le lest (${kg(R.c.H9)} kg ajoutés)` : 'kg';
-    return pave(nom + (s.sous ? ` (${s.sous})` : ''), ch[s.cle], v => changer(() => { if (v) ch[s.cle] = v; else delete ch[s.cle]; }), { info, avion: true });
+    return pave(nom + (s.sous ? ` (${s.sous})` : ''), ch[s.cle], v => changer(() => { if (v) ch[s.cle] = v; else delete ch[s.cle]; }), { info, avion: true, barres: t => barresSoute('soute', s.id, t) });
   }
   if (type === 'palette') {
     const p = d.palettes.find(x => x.cle === arg);
-    return pave(`Palette ${p.n}`, ch[p.cle], v => changer(() => { if (v) ch[p.cle] = v; else delete ch[p.cle]; }), { avion: true });
+    return pave(`Palette ${p.n}`, ch[p.cle], v => changer(() => { if (v) ch[p.cle] = v; else delete ch[p.cle]; }), { avion: true, barres: t => barresSoute('palette', p.cle, t) });
   }
-  if (type === 'retardant') return pave(d.retardant.nom, ch[d.retardant.cle], v => changer(() => { if (v) ch[d.retardant.cle] = v; else delete ch[d.retardant.cle]; }), { avion: true });
+  if (type === 'retardant') return pave(d.retardant.nom, ch[d.retardant.cle], v => changer(() => { if (v) ch[d.retardant.cle] = v; else delete ch[d.retardant.cle]; }), { avion: true, barres: t => barresSoute('retardant', null, t) });
 }
 
 // ------------------------------------------------------------ détail du calcul (feuilles du tableur)
@@ -383,12 +457,36 @@ function effacer(tout) {
   const neuf = nouvelEtat(E.indicatif);
   const garde = JSON.parse(JSON.stringify(E));
   garde.id = neuf.id; garde.cree = garde.modifie = Date.now();
-  garde.charges = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
+  garde.charges = {}; garde.bagages = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
   if (tout) {
     Object.assign(garde, { trajet: '', vol: '', equipage: '', date: aujourdhui(), carbu: { dl: null, etape: null }, maxJour: {},
       cdm: neuf.cdm, conditions: neuf.conditions, si: neuf.si, notes: neuf.notes, prepare: '', approuve: '', clignote: false });
   }
   E = garde; sauver(); rendre();
+}
+
+// ------------------------------------------------------------ étape suivante
+// L'étape précédente reste enregistrée (nouveau centrage, nouvel id). Avion, version, date, équipage, max du jour,
+// CDM et remarques sont gardés ; carburants vidés (ils clignotent) ; trajet = arrivée précédente en départ ; vol + 1.
+function fenetreEtape() {
+  const f = ouvrir(`<div class="entete-f"><h2>Étape suivante</h2><span class="note">${echap(E.trajet || '')}</span></div>
+<p style="margin:6px 0 12px;font-size:17px;font-weight:700">Copier le chargement de l'étape précédente ?</p>
+<div class="choix-corbeille">
+<button class="act ok" id="et-oui"><b>Oui, copier</b><span>rangs (avec bagages), CO, stewards, soutes, penderie</span></button>
+<button class="act neutre" id="et-non"><b>Non, cabine vide</b><span>chargement vidé, penderie à 30 kg</span></button>
+<button class="act annuler" id="et-annuler">Annuler</button></div>`);
+  f.querySelector('#et-annuler').onclick = fermer;
+  f.querySelector('#et-oui').onclick = () => { fermer(); etape(true); };
+  f.querySelector('#et-non').onclick = () => { fermer(); etape(false); };
+}
+function etape(copier) {
+  const x = etapeSuivante(E);
+  if (!copier) { x.charges = {}; x.bagages = {}; }
+  const arr = (E.trajet || '').split('-')[1] || '';
+  x.trajet = arr.length === 4 ? arr + '-' : '';
+  x.vol = /^\d+$/.test(E.vol || '') ? String(Number(E.vol) + 1) : E.vol || '';
+  E = x; sauver(); rendre();
+  toast(copier ? 'Étape suivante : chargement copié. Tape l\'arrivée et les carburants (en jaune).' : 'Étape suivante : cabine vide. Tape l\'arrivée et les carburants (en jaune).');
 }
 
 // ------------------------------------------------------------ événements
@@ -401,6 +499,15 @@ $('#versions').addEventListener('click', ev => {
 });
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
+// Largeur de chaque case = son contenu complet (exemple type), avec la même petite marge ; s'élargit si besoin.
+const MODELES_VOL = { trajet: 'LFTH-LFKB', vol: '88', date: '17/12/26', equipage: 'AAA/BBB/CCC/DDD' };
+const mesureur = document.createElement('canvas').getContext('2d');
+function ajusterLargeur(el) {
+  const cs = getComputedStyle(el);
+  mesureur.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const t = Math.max(mesureur.measureText(MODELES_VOL[el.id]).width, mesureur.measureText(el.value).width, mesureur.measureText(el.placeholder).width);
+  el.style.width = Math.ceil(t + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) + 2) + 'px';
+}
 // date impossible (ex. 32/13/26) ou incomplète : case rouge
 function marquerDate(fini = document.activeElement !== $('#date')) {
   const t = $('#date').value;
@@ -414,6 +521,7 @@ for (const id of CHAMPS_VOL) {
     if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (e) { /* rien */ } }
     E[id] = r.texte.replace(/[-/]$/, ''); // séparateur de fin non gardé (ni à l'impression)
     if (id === 'date') marquerDate(false);
+    ajusterLargeur(el);
     sauver(); // rien d'autre à redessiner
   });
   el.addEventListener('blur', () => { if (id === 'date') marquerDate(true); });
@@ -435,10 +543,7 @@ document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', (
     remettre: 'Max structural', surRemettre: () => changer(() => { if (E.maxJour[E.version]) delete E.maxJour[E.version][ch]; }),
   });
 }));
-$('#btn-etape').addEventListener('click', () => {
-  E = etapeSuivante(E); sauver(); rendre();
-  toast('Étape suivante : centrage copié. Saisis les carburants (en jaune).');
-});
+$('#btn-etape').addEventListener('click', fenetreEtape);
 $('#btn-imprimer').addEventListener('click', imprimer);
 $('#btn-detail').addEventListener('click', fenetreDetail);
 $('#btn-cdm').addEventListener('click', fenetreCDM);

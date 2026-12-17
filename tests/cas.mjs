@@ -147,6 +147,40 @@ export function genererCas() {
   return cas;
 }
 
+// v1.4 : cas « passagers ET bagages dans le même rang » (colonne B = nombre de bagages × poids),
+// 3 par version qui a des rangs passagers. Exemples inventés.
+export function genererCasBagages() {
+  const cas = [];
+  const RANGS = {
+    'Pax': { r: Array.from({ length: 16 }, (_, i) => 82 + i), cap: () => 4, co: { P77: 1 }, st: { P78: 1, P79: 1 } },
+    'Pax +Tank': { r: Array.from({ length: 16 }, (_, i) => 82 + i), cap: () => 4, co: { R77: 1 }, st: { P78: 1, P79: 0 } },
+    'Combi': { r: [84, 85, 86, 87, 88, 89], cap: i => [1, 2, 4, 4, 4, 4][i], co: { P80: 1 }, st: { P81: 1 } },
+    'Combi + Tank': { r: [84, 85, 86, 87, 88, 89], cap: i => [1, 2, 4, 4, 4, 4][i], co: { R80: 1 }, st: { P81: 1 } },
+    'ECA': { r: [84, 85, 86, 87], cap: () => 4, co: { P80: 1 }, st: { P81: 1 } },
+  };
+  for (const [v, def] of Object.entries(RANGS)) {
+    const rnd = alea(61 + Object.keys(RANGS).indexOf(v)); const av = avionsDe(v); const pick = i => av[(i * 3 + 1) % av.length];
+    const rangs = mode => {
+      const e = {};
+      def.r.forEach((r, i) => {
+        const cap = def.cap(i);
+        const a = mode === 'plein' ? cap : Math.floor(rnd() * (cap + 1));
+        const en = mode === 'plein' ? 0 : Math.floor(rnd() * (cap - a + 1));
+        if (a) e['O' + r] = a; if (en) e['P' + r] = en;
+        const n = mode === 'plein' ? cap : Math.floor(rnd() * (a + en + 1)); // passagers qui ont un bagage
+        const poids = mode === 'lourd' ? 15 + Math.floor(rnd() * 16) : 5 + Math.floor(rnd() * 20);
+        if (n && (a + en)) e['Q' + r] = n * poids;
+      });
+      return e;
+    };
+    const id = k => `${v.replace(/[^A-Za-z]/g, '')}-bag${k}`;
+    cas.push({ id: id(1), version: v, note: 'rangs pleins, 1 bagage par passager', entrees: { ...base(v, pick(0), 4500, 1800), ...def.co, ...def.st, ...rangs('plein') } });
+    cas.push({ id: id(2), version: v, note: 'passagers et bagages au hasard', entrees: { ...base(v, pick(1), 3200, 1200), ...def.st, ...rangs('alea') } });
+    cas.push({ id: id(3), version: v, note: 'bagages lourds, carburant fort', entrees: { ...base(v, pick(2), 5600, 3900), ...def.co, ...rangs('lourd') } });
+  }
+  return cas;
+}
+
 // Cases de saisie à vider avant chaque cas, par version (cases non protégées du tableur).
 export const CASES_SAISIE = (() => {
   const commun = ['W8', 'AC8', 'AI8', 'AI9', 'H13', ...Array.from({ length: 11 }, (_, i) => 'U' + (38 + i))];

@@ -11,10 +11,10 @@ const FORMATS = {
   trajet: { garder: lettres, max: 8, groupes: [4, 4], sep: '-' },
   // jj/mm/aa
   date: { garder: chiffres, max: 6, groupes: [2, 2, 2], sep: '/' },
-  // 5 trigrammes au plus : AAA/BBB/CCC/DDD/EEE
-  equipage: { garder: lettres, max: 15, groupes: [3, 3, 3, 3, 3], sep: '/' },
+  // 4 trigrammes au plus : AAA/BBB/CCC/DDD
+  equipage: { garder: lettres, max: 12, groupes: [3, 3, 3, 3], sep: '/' },
   // n° de vol : chiffres seulement
-  vol: { garder: chiffres, max: 4, groupes: [4], sep: '' },
+  vol: { garder: chiffres, max: 3, groupes: [3], sep: '' },
 };
 
 function grouper(utiles, f, efface) {

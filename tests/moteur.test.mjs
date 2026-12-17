@@ -7,7 +7,8 @@ import path from 'node:path';
 import { CALCULS } from '../js/moteur.js';
 
 const RACINE = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-const fichier = path.join(RACINE, 'donnees-privees', 'attendus.json');
+// ATTENDUS=fichier : autre jeu de cas (ex. donnees-privees/attendus-bagages.json)
+const fichier = process.env.ATTENDUS ? path.resolve(process.env.ATTENDUS) : path.join(RACINE, 'donnees-privees', 'attendus.json');
 if (!fs.existsSync(fichier)) {
   console.log('Pas de valeurs attendues : lancer d\'abord « node outils/attendus-libreoffice.mjs » (fichier privé).');
   process.exit(0);
