@@ -1,0 +1,6 @@
+# Données privées : tableur, exports PDF, trigrammes, centrages réels
+donnees-privees/
+*.ods
+*.pdf
+node_modules/
+tests/sorties/

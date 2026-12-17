@@ -1,0 +1,17 @@
+{
+  "name": "centrage-dash8",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Centrage DASH 8 Q400 MR / MRE – PWA iPad hors ligne",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/moteur.test.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^0.1.65",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38",
+    "playwright": "^1.49.1"
+  }
+}
