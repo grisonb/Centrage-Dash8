@@ -17,3 +17,10 @@
   - quitter un champ texte redessinait la cabine et faisait perdre le toucher suivant ;
   - le pavé numérique ajoutait les chiffres à l'ancienne valeur (4500 → 450 080) : la première touche remplace désormais ;
   - message d'enveloppe « 13,80 % trop avant, limite 13,8 % » : 3 décimales quand l'arrondi tombe sur la limite.
+
+## 17/12/2026 — publication
+
+- Dépôt public grisonb/Centrage-Dash8 créé avec l'accord écrit de l'utilisateur, GitHub Pages activé :
+  https://grisonb.github.io/Centrage-Dash8/
+- Vérifié avant publication : ni .ods, ni PDF, ni trigrammes suivis par git.
+- `tests/en-ligne.cjs` : le site publié s'ouvre dans WebKit, calcule et fonctionne hors ligne.
