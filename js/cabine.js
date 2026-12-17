@@ -1,0 +1,138 @@
+// Dessin vectoriel de la cabine sur l'écran principal (maquette v20), pour chaque version.
+// Chaque élément touchable porte data-k : "rang:i", "co", "steward:<case>", "soute:<id>", "palette:<case>", "retardant".
+import { DEF } from './etat.js';
+
+const L = '#2b3440';
+const COUL = { v: '#fff', A: '#1d5fd1', E: '#e07b00', B: '#8a5a2b', S: '#0f8a7a', N: '#2b3440' };
+const kg = n => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
+
+function siege(cx, cy, etat, dosAvant = false) {
+  const x = cx - 22, y = cy - 16, f = COUL[etat];
+  let s = `<g stroke="${L}" stroke-width="2.5" stroke-linejoin="round"><rect x="${x}" y="${y}" width="44" height="32" rx="6" fill="${f}"/>` +
+    `<rect x="${dosAvant ? x : x + 34}" y="${y - 1}" width="10" height="34" rx="4" fill="${f}"/>` +
+    `<line x1="${x + 3}" y1="${y + 6}" x2="${x + 33}" y2="${y + 6}" stroke-width="1.5"/><line x1="${x + 3}" y1="${y + 26}" x2="${x + 33}" y2="${y + 26}" stroke-width="1.5"/></g>`;
+  if (etat === 'B') s += `<g fill="none" stroke="#fff" stroke-width="2.5"><rect x="${cx - 17}" y="${cy - 7}" width="26" height="17" rx="3"/><path d="M${cx - 9},${cy - 7} v-4 h10 v4"/></g>`;
+  else if (etat !== 'v' && etat !== 'N') s += `<text x="${dosAvant ? cx + 4 : cx - 4}" y="${cy + 9}" font-size="24" text-anchor="middle" fill="#fff" font-weight="800">${etat}</text>`;
+  return s;
+}
+
+function fuselage() {
+  return `<g fill="none" stroke="${L}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+<path d="M290,30 L1930,30 C2010,34 2070,50 2095,80 C2112,110 2112,170 2095,200 C2070,230 2010,246 1930,250 L290,250 C190,250 70,215 12,140 C70,65 190,30 290,30 Z" fill="#fff"/>
+<line x1="290" y1="30" x2="290" y2="250"/><line x1="300" y1="30" x2="300" y2="250" stroke-width="1.5"/>
+<path d="M270,48 L205,62 L150,140 L205,218 L270,232"/><path d="M285,60 L225,72 L180,140 L225,208 L285,220" stroke-width="1.5"/>
+<path d="M60,140 C90,100 130,75 170,64" stroke-width="1.5"/><path d="M60,140 C90,180 130,205 170,216" stroke-width="1.5"/>
+<line x1="1795" y1="30" x2="1795" y2="250"/><line x1="1805" y1="30" x2="1805" y2="250" stroke-width="1.5"/>
+<path d="M1810,48 L1930,48 L1930,232 L1810,232" stroke-width="1.5"/><path d="M1930,62 L2050,88 L2050,192 L1930,218" stroke-width="1.5"/></g>`;
+}
+
+const rougeCadre = (rouge, x, y, l, h, rx = 6) => (rouge ? `<rect x="${x - 4}" y="${y - 4}" width="${l + 8}" height="${h + 8}" rx="${rx}" fill="none" stroke="#c4161c" stroke-width="5"/>` : '');
+
+function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22) {
+  return `<g data-k="soute:${s.id}" class="touche"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="4" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
+    `<text x="${x + l / 2}" y="${y + h / 2 - (sous ? 10 : 2)}" font-size="${t1}" text-anchor="middle" fill="#1d3fa8" font-weight="800">${titre}</text>` +
+    `<text x="${x + l / 2}" y="${y + h / 2 + t2 - (sous ? 8 : 0)}" font-size="${t2}" text-anchor="middle" font-weight="800" fill="${L}">${valeur}</text>` +
+    (sous ? `<text x="${x + l / 2}" y="${y + h / 2 + t2 + 16}" font-size="16" text-anchor="middle" fill="#56657a" font-weight="700">${sous}</text>` : '') +
+    rougeCadre(rouge, x, y, l, h) + '</g>';
+}
+
+/**
+ * SVG de la cabine. v : version, ch : charges (cases), c : résultat du moteur, rouges : cases rouges.
+ */
+export function svgCabine(v, ch, c, rouges) {
+  const d = DEF[v];
+  const g = [`<svg viewBox="0 0 2122 300" class="cabine" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">`, fuselage()];
+  const val = k => Number(ch[k]) || 0;
+  const rouge = r => r && ['O', 'P', 'Q', 'S'].some(col => rouges.has(col + r));
+  const so = id => d.soutes.find(s => s.id === id);
+  const masseSoute = s => (c ? c['S' + s.r] : (s.base || 0) + val(s.cle));
+
+  // CO (siège du cockpit) : vide → adulte → enfant
+  const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
+  g.push(`<g data-k="co" class="touche"><rect x="195" y="105" width="80" height="70" fill="transparent"/>${co === 'v' ? '' : siege(235, 140, co)}` +
+    `<text x="235" y="${co === 'v' ? 150 : 100}" font-size="${co === 'v' ? 30 : 22}" text-anchor="middle" font-weight="800" fill="#1d3fa8">CO</text>${rougeCadre(rouge(d.co.A.slice(1)), 205, 118, 60, 44)}</g>`);
+
+  // Penderie (P) : 30 kg + saisie
+  const pend = so('pend');
+  g.push(`<g data-k="soute:pend" class="touche"><rect x="347" y="167" width="44" height="66" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
+    `<text x="369" y="195" font-size="24" text-anchor="middle" fill="#1d3fa8" font-weight="800">P</text>` +
+    `<text x="369" y="222" font-size="18" text-anchor="middle" font-weight="700">${kg(masseSoute(pend))}</text>${rougeCadre(rouge(pend.r), 347, 167, 44, 66)}</g>`);
+
+  // Stewards
+  for (const s of d.stewards) {
+    const occ = val(s.cle) > 0;
+    if (s.pos === 'av') {
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="400" y="175" width="70" height="80" fill="transparent"/>${siege(430, 200, occ ? 'S' : 'v', true)}` +
+        `<text x="430" y="244" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${s.nom}</text></g>`);
+    } else {
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="1730" y="100" width="70" height="70" fill="transparent"/>${siege(1770, 140, occ ? 'S' : 'v')}` +
+        `<text x="1745" y="112" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${s.nom}</text></g>`);
+    }
+  }
+
+  // Soutes avant (CPT1/Galley, CPT2)
+  const av = d.soutes.filter(s => ['galley', 'cpt1', 'cpt2'].includes(s.id));
+  av.forEach((s, i) => {
+    const nom = (c && s.nomCase && typeof c[s.nomCase] === 'string' ? c[s.nomCase] : s.nom).replace(/^GALLEY$/i, 'Galley');
+    g.push(boiteSoute(s, 372 + i * 75, 42, 72, 70, nom, kg(masseSoute(s)), null, rouge(s.r), Math.min(17, 112 / nom.length), 20));
+  });
+
+  // Soutes arrière
+  const c3 = so('cpt3'), c4 = so('cpt4');
+  g.push(boiteSoute(c3, 1812, 50, 116, 180, 'CPT 3', kg(masseSoute(c3)) + ' kg', c3.sous, rouge(c3.r), 30, 24));
+  const lest = c ? c.H9 : 0;
+  g.push(`<g data-k="soute:cpt4" class="touche"><path d="M1932,64 L2048,90 L2048,190 L1932,216 Z" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
+    `<text x="1990" y="124" font-size="28" text-anchor="middle" fill="#1d3fa8" font-weight="800">CPT 4</text>` +
+    `<text x="1990" y="154" font-size="22" text-anchor="middle" font-weight="700">${kg(masseSoute(c4))} kg</text>` +
+    `<text x="1990" y="178" font-size="15" text-anchor="middle" fill="#56657a" font-weight="700">dont lest ${kg(lest)}</text>` +
+    (c4.sous ? `<text x="1990" y="198" font-size="14" text-anchor="middle" fill="#56657a">${c4.sous}</text>` : '') +
+    (rouge(c4.r) ? `<path d="M1928,58 L2052,86 L2052,194 L1928,222 Z" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
+
+  // Rangs de sièges
+  const nR = d.rangs.length;
+  const x0 = v === 'Pax' || v === 'Pax +Tank' ? 640 : 560, pas = 67;
+  if (nR) g.push(`<text x="${x0 - 65}" y="137" font-size="20" text-anchor="middle" font-weight="700" fill="#56657a">RANG</text>`);
+  d.rangs.forEach((rg, i) => {
+    const cx = x0 + i * pas;
+    const a = val(rg.A), e = val(rg.E), b = val(rg.B);
+    const ys = rg.sieges === 4 ? [62, 97, 183, 218] : rg.sieges === 2 ? [183, 218] : [218];
+    const nom = c && c['I' + rg.r] !== undefined ? c['I' + rg.r] : i + 1;
+    let s = `<g data-k="rang:${i}" class="touche"><rect x="${cx - 32}" y="40" width="64" height="200" fill="transparent"/>`;
+    ys.forEach((cy, j) => { s += siege(cx, cy, b > 0 ? 'B' : j < a ? 'A' : j < a + e ? 'E' : 'v'); });
+    s += `<text x="${cx}" y="137" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
+    if (b > 0) s += `<text x="${cx}" y="159" font-size="17" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
+    if (rouge(rg.r)) s += `<rect x="${cx - 31}" y="36" width="62" height="208" rx="8" fill="none" stroke="#c4161c" stroke-width="5"/>`;
+    g.push(s + '</g>');
+  });
+  // Zone hélice (affichage seulement)
+  if (d.helice !== undefined) {
+    const cx = x0 + d.helice * pas;
+    for (const y0 of [40, 161]) g.push(`<rect x="${cx - 33}" y="${y0}" width="66" height="78" rx="8" fill="none" stroke="#d11" stroke-width="3" stroke-dasharray="9 6" pointer-events="none"/>`);
+    g.push(`<text x="${cx}" y="282" font-size="17" text-anchor="middle" fill="#d11" font-weight="800">zone hélice</text>`);
+  }
+
+  // Palettes
+  if (d.palettes.length) {
+    const debut = nR ? x0 + nR * pas + 10 : 520, fin = 1785;
+    const l = (fin - debut) / d.palettes.length;
+    d.palettes.forEach((p, i) => {
+      const x = debut + i * l, m = val(p.cle);
+      g.push(`<g data-k="palette:${p.cle}" class="touche"><rect x="${x + 3}" y="58" width="${l - 6}" height="164" rx="6" fill="${m ? '#efe2d2' : '#fff'}" stroke="${m ? '#8a5a2b' : '#9aa5b2'}" stroke-width="2.5"/>` +
+        `<text x="${x + l / 2}" y="${l < 110 ? 120 : 125}" font-size="${l < 110 ? 32 : 40}" text-anchor="middle" font-weight="800" fill="${L}">${p.n}</text>` +
+        `<text x="${x + l / 2}" y="175" font-size="${l < 110 ? 18 : 22}" text-anchor="middle" font-weight="800" fill="#8a5a2b">${m ? kg(m) : ''}</text>` +
+        `<text x="${x + l / 2}" y="198" font-size="15" text-anchor="middle" fill="#7a8696">${m ? 'kg' : ''}</text>` +
+        (rouge(p.r) ? `<rect x="${x}" y="54" width="${l}" height="172" rx="8" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
+    });
+  }
+
+  // Soute à retardant (ABE)
+  if (d.retardant) {
+    const m = val(d.retardant.cle);
+    g.push(`<g data-k="retardant" class="touche"><rect x="760" y="60" width="760" height="160" rx="6" fill="${m ? '#e6f0fb' : '#fff'}" stroke="${L}" stroke-width="5"/>` +
+      `<text x="1140" y="125" font-size="30" text-anchor="middle" font-weight="800" fill="${L}">SOUTE À RETARDANT OU EAU</text>` +
+      `<text x="1140" y="180" font-size="36" text-anchor="middle" font-weight="800" fill="#1d5fd1">${kg(m)} kg</text>` +
+      (rouge(d.retardant.r) ? `<rect x="754" y="54" width="772" height="172" rx="8" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
+  }
+  g.push('</svg>');
+  return g.join('');
+}

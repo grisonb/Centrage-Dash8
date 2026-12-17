@@ -1,0 +1,395 @@
+// Centrage Dash 8 — écran principal, fenêtres et impression.
+import { VERSION } from './version.js';
+import { VERSIONS, calculer } from './moteur.js';
+import { lecteurFeuille, casesRouges } from './feuille.js';
+import { pagesImpression } from './impression.js';
+import { pageSVG, documentPDF, polices } from './rendu.js';
+import { dessinImage } from './dessins-avion.js';
+import { svgCabine } from './cabine.js';
+import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
+import { alertesTableur } from './alertes.js';
+import {
+  DEF, AVIONS, nouvelEtat, charges, maxJour, saisiesMoteur, saisiesFeuille, etapeSuivante,
+  immat, mrMre, versionDisponible,
+} from './etat.js';
+import * as Stock from './stockage.js';
+
+const $ = s => document.querySelector(s);
+const kg = n => (n === null || n === undefined || n === '' || Number.isNaN(Number(n)) ? '' : Math.round(Number(n)).toLocaleString('fr-FR').replace(/ | /g, ' '));
+const pct = n => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '—');
+const echap = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const NOM_VERSION = { 'Pax': 'Pax', 'Pax +Tank': 'Pax + Tank', 'Fret': 'Fret', 'Combi': 'Combi', 'Combi + Tank': 'Combi + Tank', 'ECA': 'ECA', 'ABE': 'ABE' };
+
+let E = Stock.courant() || nouvelEtat();
+let R = null; // dernier calcul : { ok, c, lire, rouges, env }
+let mesure = null; // mesure des textes (polices du PDF), chargée au démarrage
+
+function sauver() { Stock.enregistrer(E); }
+function toast(t, ms = 3500) {
+  const el = $('#toast'); el.textContent = t; el.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { el.hidden = true; }, ms);
+}
+
+// ------------------------------------------------------------ calcul
+function calculerTout() {
+  const v = E.version;
+  const res = calculer(v, saisiesMoteur(E));
+  if (!res.ok) return { ok: false, message: res.message };
+  const lire = lecteurFeuille(v, saisiesFeuille(E), res.c, E.indicatif);
+  const rouges = casesRouges(v, lire);
+  return { ok: true, c: res.c, lire, rouges, env: enveloppe(v, lire) };
+}
+
+// ------------------------------------------------------------ affichage
+function rendreVersions() {
+  $('#versions').innerHTML = VERSIONS.map(v => {
+    const dispo = versionDisponible(v, E.indicatif);
+    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}">${NOM_VERSION[v]}</button>`;
+  }).join('');
+}
+
+function resume(c) {
+  const d = DEF[E.version], ch = charges(E);
+  const n = k => Number(ch[k]) || 0;
+  let a = n(d.co.A), e = n(d.co.E), bag = 0;
+  for (const r of d.rangs) { a += n(r.A); e += n(r.E); bag += n(r.B); }
+  const fret = d.palettes.reduce((s, p) => s + n(p.cle), 0);
+  const morceaux = [];
+  if (d.rangs.length || a) morceaux.push(`${a} adulte${a > 1 ? 's' : ''}`, `${e} enfant${e > 1 ? 's' : ''}`);
+  if (d.rangs.length) morceaux.push(`${kg(bag)} kg bagages`);
+  if (d.palettes.length) morceaux.push(`${kg(fret)} kg palettes`);
+  if (d.retardant) morceaux.push(`${kg(n(d.retardant.cle))} kg en soute`);
+  return morceaux.join(' · ');
+}
+
+function jauge(nom, masse, max, rouge) {
+  const marge = max - masse;
+  const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
+  const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
+  const l = Math.max(0, Math.min(100, (masse / max) * 100));
+  return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span>${nom}</span><b style="color:${rouge || marge < 0 ? '#c4161c' : 'inherit'}">${kg(masse)} kg</b></div>
+<div class="gb"><div class="fill" style="width:${l}%;background:${coul}"></div></div>
+<div class="gs"><span>max ${kg(max)}</span><span>${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></span></div></div>`;
+}
+
+function rendre() {
+  rendreVersions();
+  const sel = $('#indicatif');
+  if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option>${a}</option>`).join('');
+  sel.value = E.indicatif;
+  $('#immat').textContent = `${immat(E.indicatif)} · ${mrMre(E.indicatif)}`;
+  for (const id of ['trajet', 'vol', 'date', 'equipage']) if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || '';
+
+  R = calculerTout();
+  $('#indispo').hidden = R.ok;
+  $('#principal').hidden = !R.ok;
+  if (!R.ok) {
+    $('#indispo').textContent = `${R.message} Choisis une autre version ou un autre avion.`;
+    $('#cabine').innerHTML = ''; $('#alertes-tableur').hidden = true; $('#resume').textContent = '';
+    return;
+  }
+  const { c, rouges, lire, env } = R;
+  $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges);
+  $('#resume').textContent = resume(c);
+
+  // carburant et max du jour
+  const m = maxJour(E);
+  const champ = (id, val, rouge) => { const b = $('#v-' + id); b.textContent = kg(val); b.classList.toggle('rouge', !!rouge); };
+  champ('dl', E.carbu.dl); champ('etape', E.carbu.etape);
+  $('#v-dl').classList.toggle('clignote', E.clignote && (E.carbu.dl === null || E.carbu.dl === ''));
+  $('#v-etape').classList.toggle('clignote', E.clignote && (E.carbu.etape === null || E.carbu.etape === ''));
+  champ('zfw', m.zfw, rouges.has('W8')); champ('tow', m.tow, rouges.has('AC8')); champ('ldw', m.ldw, rouges.has('AI8'));
+  $('#s-zfw').textContent = `struct. ${kg(m.struct.zfw)}`; $('#s-tow').textContent = `struct. ${kg(m.struct.tow)}`; $('#s-ldw').textContent = `struct. ${kg(m.struct.ldw)}`;
+
+  // masses
+  $('#jauges').innerHTML = jauge('Sans carburant', c.H35, c.D36, rouges.has('H35')) + jauge('Décollage', c.H39, c.D40, rouges.has('H39')) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'));
+  const dispo = $('#dispo');
+  dispo.classList.toggle('neg', c.T33 < 0);
+  dispo.innerHTML = `<span><b style="font-size:15px">Charge disponible</b><br><span class="note">charge offerte ${kg(c.T29)} − charge marchande ${kg(c.T31)}</span></span><b class="gros">${kg(c.T33)} kg</b>`;
+
+  // centrage
+  const hors = controleEnveloppe(env);
+  $('#mac-dl span').textContent = pct(c.AK45); $('#mac-att span').textContent = pct(c.AK46);
+  $('#mac-dl').classList.toggle('hors', hors.some(t => t.startsWith('Décollage')));
+  $('#mac-att').classList.toggle('hors', hors.some(t => t.startsWith('Atterrissage')));
+  $('#graphe').innerHTML = svgEnveloppe(env);
+  $('#verdict').innerHTML = hors.length ? `<div class="ko">⚠ Hors enveloppe${hors.map(t => `<div>${echap(t)}</div>`).join('')}</div>` : `<div class="ok">✓ Dans l'enveloppe</div>`;
+
+  // alertes du tableur
+  const al = alertesTableur(rouges, lire);
+  const zone = $('#alertes-tableur');
+  zone.hidden = !al.length;
+  zone.innerHTML = al.length ? `Cases rouges du tableur :<ul style="margin:2px 0 0;padding:0">${al.map(t => `<li>${echap(t)}</li>`).join('')}</ul>` : '';
+}
+
+function changer(fn) { fn(); sauver(); rendre(); }
+
+// ------------------------------------------------------------ fenêtres
+function ouvrir(html, large = false) {
+  const f = $('#fenetre');
+  f.innerHTML = html; f.classList.toggle('large', large);
+  f.hidden = false; $('#voile').hidden = false;
+  f.scrollTop = 0;
+  return f;
+}
+function fermer() { $('#fenetre').hidden = true; $('#voile').hidden = true; $('#fenetre').innerHTML = ''; }
+$('#voile').addEventListener('click', fermer);
+
+const CLAVIER = ['1', '2', '3', '4', '5', '⌫', '6', '7', '8', '9', '0', 'C'];
+const touches = () => `<div class="kp">${CLAVIER.map(t => `<button data-t="${t}"${t === 'C' ? ' class="c"' : ''}>${t}</button>`).join('')}</div>`;
+function brancherClavier(f, lireV, ecrireV) {
+  let neuf = true; // la première touche chiffre remplace la valeur affichée (comme une calculatrice)
+  f.querySelectorAll('.kp button').forEach(b => b.addEventListener('click', () => {
+    let s = lireV();
+    const t = b.dataset.t;
+    if (/\d/.test(t) && neuf) s = '';
+    neuf = false;
+    if (t === 'C') s = ''; else if (t === '⌫') s = s.slice(0, -1); else if (s.length < 6) s = (s === '0' ? '' : s) + t;
+    ecrireV(s);
+  }));
+}
+
+/** Pavé numérique en kg. */
+function pave(titre, valeur, ok, opt = {}) {
+  let s = valeur === null || valeur === undefined || valeur === '' ? '' : String(Math.round(Number(valeur)));
+  const f = ouvrir(`<div class="entete-f"><h2>${echap(titre)}</h2><span class="note">${echap(opt.info || 'kg')}</span></div>
+<div class="affiche" id="pv">${s}</div>${touches()}
+${opt.note ? `<div class="note" style="margin-top:6px">${echap(opt.note)}</div>` : ''}
+<div class="actions">${opt.remettre ? `<button class="act neutre" id="pv-r">${echap(opt.remettre)}</button>` : ''}<button class="act neutre" id="pv-a">Annuler</button><button class="act ok" id="pv-ok">OK</button></div>`);
+  const aff = f.querySelector('#pv');
+  brancherClavier(f, () => s, x => { s = x; aff.textContent = s; });
+  f.querySelector('#pv-a').onclick = fermer;
+  if (opt.remettre) f.querySelector('#pv-r').onclick = () => { fermer(); opt.surRemettre(); };
+  f.querySelector('#pv-ok').onclick = () => { fermer(); ok(s === '' ? null : Number(s)); };
+}
+
+/** Fenêtre d'un rang (maquette v21). */
+function fenetreRang(i) {
+  const d = DEF[E.version], rg = d.rangs[i], ch = charges(E);
+  const n = k => Number(ch[k]) || 0;
+  const nom = j => (R.c && R.c['I' + d.rangs[j].r] !== undefined ? R.c['I' + d.rangs[j].r] : j + 1);
+  const st = { mode: n(rg.B) > 0 ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: n(rg.B) ? String(n(rg.B)) : '', repro: new Set() };
+  const f = ouvrir('<div id="rg"></div>');
+  const zone = f.querySelector('#rg');
+  function dessin() {
+    const sieges = rg.sieges;
+    const btn = (type, k) => {
+      const dis = type === 'a' ? k + st.e > sieges : st.a + k > sieges;
+      const on = (type === 'a' ? st.a : st.e) === k;
+      return `<button class="nbt${on ? ' ' + type : ''}" data-${type}="${k}"${dis ? ' disabled' : ''}>${k}</button>`;
+    };
+    const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
+    const choisis = [...st.repro].sort((x, y) => x - y).map(nom);
+    const quoi = st.mode === 'pax' ? `${st.a} adulte${st.a > 1 ? 's' : ''} et ${st.e} enfant${st.e > 1 ? 's' : ''}` : `${st.b || 0} kg`;
+    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><span class="note">${sieges} siège${sieges > 1 ? 's' : ''}</span></div>
+<div class="bascule"><button data-mode="pax" class="${st.mode === 'pax' ? 'pax' : ''}">PAX</button><button data-mode="cargo" class="${st.mode === 'cargo' ? 'cargo' : ''}">CARGO</button></div>
+${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('a', k)).join('')}</div>
+<div class="lab">Enfants <span class="note">(35 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('e', k)).join('')}</div>
+<div class="note" style="margin-top:8px">Total du rang : ${st.a} × 85 + ${st.e} × 35 = <b>${st.a * 85 + st.e * 35} kg</b></div>`
+    : `<div class="lab">Cargo sur les sièges du rang (kg)</div><div class="affiche" id="rg-b">${st.b}</div>${touches()}
+<div class="note" style="margin-top:6px">Les sièges s'affichent en marron avec une valise.</div>`}
+<div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
+${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis.join(', ')} reçoivent aussi ${quoi}. Retoucher un rang le désélectionne.</div>` : ''}
+<div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act ok" id="rg-ok">OK</button></div>`;
+    zone.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; dessin(); });
+    zone.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.a = Number(b.dataset.a); dessin(); });
+    zone.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.e = Number(b.dataset.e); dessin(); });
+    zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const j = Number(b.dataset.j); st.repro.has(j) ? st.repro.delete(j) : st.repro.add(j); dessin(); });
+    if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').textContent = x; });
+    zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; }); };
+    zone.querySelector('#rg-ok').onclick = () => {
+      const refus = [];
+      fermer();
+      changer(() => {
+        for (const j of [i, ...st.repro]) {
+          const r = d.rangs[j];
+          if (st.mode === 'pax' && st.a + st.e > r.sieges) { refus.push(nom(j)); continue; }
+          delete ch[r.A]; delete ch[r.E]; delete ch[r.B];
+          if (st.mode === 'pax') { if (st.a) ch[r.A] = st.a; if (st.e) ch[r.E] = st.e; } else if (Number(st.b)) ch[r.B] = Number(st.b);
+        }
+      });
+      if (refus.length) toast(`Pas assez de sièges au rang ${refus.join(', ')} : rang laissé tel quel.`);
+    };
+  }
+  dessin();
+}
+
+function touchCabine(k) {
+  const d = DEF[E.version], ch = charges(E);
+  const [type, arg] = k.split(':');
+  if (type === 'rang') return fenetreRang(Number(arg));
+  if (type === 'co') {
+    return changer(() => {
+      const a = Number(ch[d.co.A]) || 0, e = Number(ch[d.co.E]) || 0;
+      delete ch[d.co.A]; delete ch[d.co.E];
+      if (!a && !e) ch[d.co.A] = 1; else if (a) ch[d.co.E] = 1;
+    });
+  }
+  if (type === 'steward') return changer(() => { if (Number(ch[arg])) delete ch[arg]; else ch[arg] = 1; });
+  if (type === 'soute') {
+    const s = d.soutes.find(x => x.id === arg);
+    const nom = R.c && s.nomCase && typeof R.c[s.nomCase] === 'string' ? R.c[s.nomCase] : s.nom;
+    const info = s.base ? `kg en plus des ${s.base} kg de base` : s.lest ? `kg, sans le lest (${kg(R.c.H9)} kg ajoutés)` : 'kg';
+    return pave(nom + (s.sous ? ` (${s.sous})` : ''), ch[s.cle], v => changer(() => { if (v) ch[s.cle] = v; else delete ch[s.cle]; }), { info });
+  }
+  if (type === 'palette') {
+    const p = d.palettes.find(x => x.cle === arg);
+    return pave(`Palette ${p.n}`, ch[p.cle], v => changer(() => { if (v) ch[p.cle] = v; else delete ch[p.cle]; }));
+  }
+  if (type === 'retardant') return pave(d.retardant.nom, ch[d.retardant.cle], v => changer(() => { if (v) ch[d.retardant.cle] = v; else delete ch[d.retardant.cle]; }));
+}
+
+// ------------------------------------------------------------ détail du calcul (feuilles du tableur)
+function pagesEnCours() {
+  const v = E.version;
+  return pagesImpression(v, R.lire, R.rouges, mesure, dessinImage);
+}
+function fenetreDetail() {
+  if (!R.ok) return;
+  const pages = pagesEnCours();
+  const vue = (p, y1, y2) => pageSVG(p, 'class="graphe"', [0, y1 * p.hauteur, p.largeur, (y2 - y1) * p.hauteur]);
+  const f = ouvrir(`<div class="entete-f"><h2>Détail du calcul — ${NOM_VERSION[E.version]}</h2><div><button class="chip on" data-o="1">Feuille de chargement</button> <button class="chip" data-o="2">Feuille de centrage</button> <button class="act neutre" id="d-f">Fermer</button></div></div>
+<div class="note">Les feuilles du tableur, remplies avec ce centrage (cases roses = cases rouges du tableur).</div><div id="d-p"></div>`, true);
+  const montrer = o => {
+    f.querySelectorAll('[data-o]').forEach(b => b.classList.toggle('on', b.dataset.o === String(o)));
+    f.querySelector('#d-p').innerHTML = o === 1 ? vue(pages[0], 0.02, 0.8) : vue(pages[1], 0.02, 0.92);
+  };
+  f.querySelectorAll('[data-o]').forEach(b => b.onclick = () => montrer(Number(b.dataset.o)));
+  f.querySelector('#d-f').onclick = fermer;
+  montrer(1);
+}
+
+// ------------------------------------------------------------ CDM et remarques
+function fenetreCDM() {
+  const ligneCDM = (l, i) => `<tr><td><input class="saisie-t" data-cdm="${i}.dest" value="${echap(l.dest)}"></td><td><input class="saisie-t" data-cdm="${i}.spec" value="${echap(l.spec)}"></td>
+<td><input class="saisie-t" data-cdm="${i}.cpt" value="${echap(l.cpt)}" style="width:60px"></td><td><input class="saisie-t" data-cdm="${i}.masse" value="${echap(l.masse)}" inputmode="numeric" style="width:80px;text-align:right"></td></tr>`;
+  const total = () => E.cdm.reduce((s, l) => s + (Number(l.masse) || 0), 0);
+  const f = ouvrir(`<div class="entete-f"><h2>CDM et remarques</h2><button class="act ok" id="c-f" style="flex:0 0 auto">Fermer</button></div>
+<div class="grille2" style="grid-template-columns:1fr 1fr">
+<div><div class="lab">Changement de dernière minute <span class="note">(noté seulement : ne change pas le calcul, comme le tableur)</span></div>
+<table class="t cdm"><tr><th>Dest</th><th>Spécification</th><th>Cl / Cpt</th><th>Masse +/−</th></tr>${E.cdm.map(ligneCDM).join('')}
+<tr><td colspan="3" class="n">TOTAL DES C D M</td><td class="n" id="c-t">${kg(total())}</td></tr></table></div>
+<div><div class="lab">Conditions de centrage et d'occupation des sièges</div>
+<table class="t cdm"><tr><th style="width:80px">Rang</th><th>Restriction</th></tr>${E.conditions.map((l, i) => `<tr><td><input class="saisie-t" data-cond="${i}.rang" value="${echap(l.rang)}"></td><td><input class="saisie-t" data-cond="${i}.restriction" value="${echap(l.restriction)}"></td></tr>`).join('')}</table>
+<div class="lab">SI</div><table class="t cdm">${E.si.map((l, i) => `<tr><td><input class="saisie-t" data-si="${i}" value="${echap(l)}"></td></tr>`).join('')}</table></div></div>
+<div class="grille2" style="grid-template-columns:1fr 1fr"><div><div class="lab">Notes</div><table class="t cdm">${E.notes.map((l, i) => `<tr><td><input class="saisie-t" data-note="${i}" value="${echap(l)}"></td></tr>`).join('')}</table></div>
+<div><div class="lab">Préparé par</div><table class="t cdm"><tr><td><input class="saisie-t" id="c-prep" value="${echap(E.prepare)}"></td></tr></table>
+<div class="lab">Approuvé par</div><table class="t cdm"><tr><td><input class="saisie-t" id="c-app" value="${echap(E.approuve)}"></td></tr></table></div></div>`, true);
+  f.addEventListener('input', ev => {
+    const t = ev.target;
+    if (t.dataset.cdm) { const [i, k] = t.dataset.cdm.split('.'); E.cdm[i][k] = k === 'masse' ? t.value.replace(/[^0-9\-]/g, '') : t.value; if (k === 'masse') { t.value = E.cdm[i][k]; f.querySelector('#c-t').textContent = kg(total()); } }
+    else if (t.dataset.cond) { const [i, k] = t.dataset.cond.split('.'); E.conditions[i][k] = t.value; }
+    else if (t.dataset.si) E.si[t.dataset.si] = t.value;
+    else if (t.dataset.note) E.notes[t.dataset.note] = t.value;
+    else if (t.id === 'c-prep') E.prepare = t.value;
+    else if (t.id === 'c-app') E.approuve = t.value;
+    sauver();
+  });
+  f.querySelector('#c-f').onclick = () => { fermer(); rendre(); };
+}
+
+// ------------------------------------------------------------ impression
+function nomFichier() {
+  const s = `Centrage ${E.indicatif} ${NOM_VERSION[E.version]} ${E.trajet || ''} ${(E.date || '').replace(/\//g, '-')}`.replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s + '.pdf';
+}
+function fenetreApercu() {
+  if (!R.ok) return;
+  const pages = pagesEnCours();
+  const f = ouvrir(`<div class="entete-f"><h2>Aperçu impression — 4 pages A4</h2><div><button class="btn" id="a-i">Imprimer (4 pages)</button> <button class="act neutre" id="a-f">Fermer</button></div></div>
+<div class="note">Touche une page pour l'agrandir.</div><div class="apercu-pages" id="a-p">${pages.map(p => pageSVG(p)).join('')}</div>`, true);
+  f.querySelector('#a-f').onclick = fermer;
+  f.querySelector('#a-i').onclick = imprimer;
+  const zone = f.querySelector('#a-p');
+  zone.querySelectorAll('svg').forEach((s, i) => s.addEventListener('click', () => {
+    if (zone.classList.toggle('zoom')) zone.innerHTML = pageSVG(pages[i]);
+    else zone.innerHTML = pages.map(p => pageSVG(p)).join('');
+    zone.querySelectorAll('svg').forEach((s2, j) => s2.addEventListener('click', () => { zone.classList.remove('zoom'); fenetreApercu(); }));
+  }));
+}
+async function imprimer() {
+  if (!R || !R.ok) { toast('Rien à imprimer : version indisponible pour cet avion.'); return; }
+  try {
+    const octets = await documentPDF(window.PDFLib, pagesEnCours(), `Centrage ${E.indicatif} ${E.trajet || ''}`);
+    const fichier = new File([octets], nomFichier(), { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
+      try { await navigator.share({ files: [fichier], title: fichier.name }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const url = URL.createObjectURL(fichier);
+    const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.download = fichier.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) {
+    toast('Le PDF n\'a pas pu être créé : ' + e.message, 6000);
+  }
+}
+
+// ------------------------------------------------------------ liste des centrages
+function fenetreListe() {
+  const t = Stock.tous();
+  const date = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const f = ouvrir(`<div class="entete-f"><h2>Centrages enregistrés</h2><button class="btn" id="l-n">Nouveau centrage</button></div>
+<ul class="liste-c">${t.map(x => `<li><span class="q"><b>${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</b> · ${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')} · ${echap(x.date || '')}<br><span class="note">modifié le ${date(x.modifie)}${x.id === E.id ? ' · ouvert' : ''}</span></span>
+<button class="btn2" data-ouvrir="${x.id}">Ouvrir</button><button class="act vider" data-suppr="${x.id}" style="padding:7px 10px">Supprimer</button></li>`).join('') || '<li>Aucun centrage enregistré.</li>'}</ul>
+<div class="actions"><button class="act neutre" id="l-f" style="flex:1">Fermer</button></div>`);
+  f.querySelector('#l-f').onclick = fermer;
+  f.querySelector('#l-n').onclick = () => { fermer(); E = nouvelEtat(E.indicatif); sauver(); rendre(); toast('Nouveau centrage.'); };
+  f.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermer(); rendre(); });
+  f.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer ce centrage ?')) return;
+    Stock.supprimer(b.dataset.suppr);
+    if (b.dataset.suppr === E.id) { E = Stock.tous()[0] || nouvelEtat(E.indicatif); sauver(); rendre(); }
+    fenetreListe();
+  });
+}
+
+// ------------------------------------------------------------ événements
+$('#versions').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-version]');
+  if (!b) return;
+  const v = b.dataset.version;
+  if (!versionDisponible(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas pour ${E.indicatif} dans le tableur.`); return; }
+  changer(() => { E.version = v; });
+});
+$('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
+for (const id of ['trajet', 'vol', 'date', 'equipage']) {
+  $('#' + id).addEventListener('input', ev => { E[id] = ev.target.value; sauver(); }); // rien d'autre à redessiner
+}
+$('#cabine').addEventListener('click', ev => { const g = ev.target.closest('[data-k]'); if (g) touchCabine(g.dataset.k); });
+document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', () => {
+  const ch = b.dataset.champ;
+  if (ch === 'dl' || ch === 'etape') {
+    const titre = ch === 'dl' ? 'Carburant au décollage' : 'Carburant d\'étape';
+    return pave(titre, E.carbu[ch], v => changer(() => {
+      E.carbu[ch] = v;
+      if (E.carbu.dl !== null && E.carbu.etape !== null) E.clignote = false;
+    }));
+  }
+  const m = maxJour(E);
+  const titres = { zfw: 'Max sans carburant du jour', tow: 'Max décollage du jour', ldw: 'Max atterrissage du jour' };
+  pave(titres[ch], m[ch], v => changer(() => { (E.maxJour[E.version] ??= {})[ch] = v ?? undefined; }), {
+    note: `Maximum structural de ${E.indicatif} : ${kg(m.struct[ch])} kg.`,
+    remettre: 'Max structural', surRemettre: () => changer(() => { if (E.maxJour[E.version]) delete E.maxJour[E.version][ch]; }),
+  });
+}));
+$('#btn-etape').addEventListener('click', () => {
+  E = etapeSuivante(E); sauver(); rendre();
+  toast('Étape suivante : centrage copié. Saisis les carburants (en jaune).');
+});
+$('#btn-imprimer').addEventListener('click', imprimer);
+$('#btn-detail').addEventListener('click', fenetreDetail);
+$('#btn-cdm').addEventListener('click', fenetreCDM);
+$('#btn-apercu').addEventListener('click', fenetreApercu);
+$('#btn-liste').addEventListener('click', fenetreListe);
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fermer(); });
+
+$('#apropos').textContent = `Centrage Dash 8 — version ${VERSION} · Outil personnel de vérification, basé sur le tableur Rév 34. Ne remplace pas le document officiel sans accord de la compagnie.`;
+
+// ------------------------------------------------------------ démarrage
+(async () => {
+  try { mesure = (await polices(window.PDFLib)).mesure; } catch (e) { mesure = (s, t) => String(s).length * t * 0.5; }
+  sauver();
+  rendre();
+  window.__app = { etat: () => E, calcul: () => R }; // pour les tests
+})();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

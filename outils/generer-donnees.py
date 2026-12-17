@@ -5,7 +5,8 @@ Pour chaque case « Valeurs » utilisée par une feuille de version, on rejoue l
 recherche du tableur (IF([$Feuille.U4]=[.Bn];[.Cn];[.suivante])) pour chaque indicatif
 MILAN 73 à 80 : on obtient exactement la valeur que le tableur utilise, reprise telle quelle.
 
-Usage : python3 outils/generer-donnees.py donnees-privees/cases js/donnees.js
+Usage : python3 outils/generer-donnees.py donnees-privees/cases js/donnees.js donnees-privees/ods
+(le 3e argument ajoute les cases « Valeurs » lues par les graphiques d'enveloppe : coins, lignes de masses max)
 """
 import sys, os, re, json
 
@@ -66,6 +67,27 @@ def main():
         txt = open(os.path.join(dossier, fich + '.txt'), encoding='utf-8').read()
         for m in re.finditer(r"\$'(Valeurs[^']+)'\.([A-Z]+\d+)", txt):
             utilisees.setdefault(m.group(1), set()).add(m.group(2))
+    # cases lues par les graphiques (sauf le point sans carburant, calculé par le moteur)
+    if len(sys.argv) > 3:
+        ods = sys.argv[3]
+        for d in sorted(os.listdir(ods)):
+            fc = os.path.join(ods, d, 'content.xml')
+            if not d.startswith('Object') or not os.path.exists(fc):
+                continue
+            txt = open(fc, encoding='utf-8').read().replace('&apos;', "'")
+            for m in re.finditer(r"'(Valeurs[^']+)'\.\$?([A-Z]+)\$?(\d+)(?::'[^']+'\.\$?([A-Z]+)\$?(\d+))?", txt):
+                fv = m.group(1)
+                a1 = (m.group(2), int(m.group(3)))
+                a2 = (m.group(4), int(m.group(5))) if m.group(4) else a1
+                cols = [a1[0]] if a1[0] == a2[0] else [a1[0], a2[0]]
+                for col in cols:
+                    for r in range(a1[1], a2[1] + 1):
+                        adr = f'{col}{r}'
+                        try:
+                            evaluer(valeurs[fv], adr, 'MILAN 80')
+                        except RuntimeError:
+                            continue  # point sans carburant : calculé par le moteur
+                        utilisees.setdefault(fv, set()).add(adr)
     res = {}
     for fv, adrs in sorted(utilisees.items()):
         res[fv] = {}

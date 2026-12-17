@@ -1,0 +1,34 @@
+# Centrage Dash 8 — notes pour Claude
+
+PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR / MRE de la Sécurité civile,
+**à l'identique** du tableur officiel « LFKB-LFOE rev 34 ». L'utilisateur est pilote, pas développeur :
+écrire en français simple.
+
+## Règles absolues
+- Dépôt **public**. Les données avions (masses, bras, limites, immatriculations MILAN 73 à 80) peuvent être dans le code.
+- N'entrent **jamais** dans git : le .ods, ses exports PDF, les trigrammes d'équipage, des centrages réels.
+  Tout cela va dans `donnees-privees/` (ignoré). Avant tout commit : `git ls-files` et vérifier.
+- Ne jamais chercher ni contourner le mot de passe des feuilles protégées.
+- Aucun push ni création de dépôt GitHub sans le « OK » écrit de l'utilisateur.
+- Les chiffres doivent rester identiques au tableur : masses au kg, % MAC à 1e-6. Les erreurs du tableur sont
+  reproduites (voir ERREURS-TABLEUR.md).
+
+## Organisation
+- `js/moteur.js` : une fonction de calcul par version, cases nommées comme le tableur (c.H35, c.AK45…). Pleine précision.
+- `js/donnees.js` : valeurs des feuilles « Valeurs … » par indicatif (généré par `outils/generer-donnees.py`).
+- `js/feuille.js` : lecteur de cases (saisies → moteur → formules du modèle) et cases rouges (mises en forme conditionnelles).
+- `js/modele-impression.js` : modèle des 4 pages imprimées (généré par `outils/extraire-impression.py` depuis le .ods privé).
+- `js/impression.js` (mise en page façon LibreOffice) → `js/rendu.js` (SVG pour l'écran, PDF via pdf-lib).
+- `js/dessins-avion.js` : plans cabine vectoriels qui remplacent les images du tableur à l'impression.
+- `js/etat.js` (centrage saisi → cases du tableur), `js/cabine.js` (dessin interactif), `js/enveloppe.js`,
+  `js/alertes.js`, `js/stockage.js`, `js/app.js` (écran et fenêtres).
+- `sw.js` : cache hors ligne ; **changer VERSION dans `sw.js` et `js/version.js` à chaque livraison**, et ajouter tout
+  nouveau fichier à la liste FICHIERS.
+
+## Tests
+- `npm test` : moteur et toutes les cases des feuilles comparés aux valeurs recalculées par LibreOffice
+  (`donnees-privees/attendus.json`, produit par `outils/attendus-libreoffice.mjs` avec le LibreOffice Windows en UNO).
+- `npm run test:app` : tests WebKit (Playwright côté Windows via `outils/nodew.sh`), profil iPad.
+- `npm run comparer-impression -- --sans-lo` : PDF appli contre PDF LibreOffice, images côte à côte dans
+  `donnees-privees/impression/`.
+- LibreOffice n'est pas installé dans WSL : on utilise celui de Windows (python.exe de LibreOffice + UNO).
