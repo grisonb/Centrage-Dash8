@@ -11,7 +11,8 @@ PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR
 - Ne jamais chercher ni contourner le mot de passe des feuilles protégées.
 - Aucun push ni création de dépôt GitHub sans le « OK » écrit de l'utilisateur.
 - Les chiffres doivent rester identiques au tableur : masses au kg, % MAC à 1e-6. Les erreurs du tableur sont
-  reproduites (voir ERREURS-TABLEUR.md).
+  reproduites ; leur liste est dans un fichier **privé** (`donnees-privees/ERREURS-TABLEUR.md`).
+  Ne jamais publier cette liste (ni dans un fichier suivi, ni dans un message de commit).
 
 ## Organisation
 - `js/moteur.js` : une fonction de calcul par version, cases nommées comme le tableur (c.H35, c.AK45…). Pleine précision.

@@ -36,7 +36,20 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('7 versions', await p.locator('#versions .chip').count(), 7);
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
-  vrai('version 1.0 et avertissement affichés', /version 1\.0 .*Ne remplace pas le document officiel/.test(await p.textContent('#apropos')));
+  const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.1 · Rév. 34');
+  vrai('pied d\'écran : version 1.1 et avertissement', (await p.textContent('#apropos')).includes('version 1.1 · ' + PHRASE));
+  await p.click('#btn-apropos');
+  verif('À propos : phrase exacte', await p.textContent('#ap-texte'), PHRASE);
+  vrai('À propos : Rév. 34 du 02 juin 2026', (await p.textContent('#fenetre')).includes('Rév. 34 (02 juin 2026)'));
+  await capture('00-a-propos');
+  await p.click('#ap-f');
+  verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
+    ['icones/app-152.png', 'icones/app-16.png', 'icones/app-167.png', 'icones/app-180.png', 'icones/app-180.png', 'icones/app-32.png']);
+  for (const ic of ['16', '32', '152', '167', '180', '192', '512']) {
+    const t = await p.evaluate(async n => { const r = await fetch(`icones/app-${n}.png`); const im = await createImageBitmap(await r.blob()); return [r.status, im.width, im.height]; }, ic);
+    verif(`icône ${ic} px`, t, [200, +ic, +ic]);
+  }
   await p.selectOption('#indicatif', 'MILAN 73');
   const imm73 = await p.textContent('#immat');
   vrai('MILAN 73 : immatriculation et MR', /^F\w+ · MR$/.test(imm73), imm73);
@@ -186,6 +199,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Impression');
   await p.click('#btn-apercu');
   verif('aperçu : 4 pages', await p.locator('#a-p svg').count(), 4);
+  const txtApercu = await p.textContent('#a-p');
+  vrai('impression sans « À propos » ni avertissement de l\'appli', !/Outil personnel|Rév\. 34|À propos/.test(txtApercu));
+  vrai('impression inchangée : pied de page du tableur', txtApercu.includes('Rév 34 – 02 JUIN 2026'));
   await capture('09-apercu');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#a-i')]);
   const fpdf = path.join(SORTIES, 'impression.pdf');

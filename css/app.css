@@ -6,15 +6,19 @@ body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #ee
 button { font: inherit; color: inherit; cursor: pointer; }
 input, select { font: inherit; }
 
-.bar { min-height: 48px; background: #e3e8ee; display: flex; align-items: center; padding: 6px 12px; gap: 8px; border-bottom: 1px solid #c9d1db;
+.bar { min-height: 48px; background: #e3e8ee; display: flex; align-items: center; padding: 6px 10px; gap: 6px; border-bottom: 1px solid #c9d1db;
   position: sticky; top: 0; z-index: 5; padding-top: max(6px, env(safe-area-inset-top)); }
 .bar .t { font-weight: 700; margin-right: 6px; white-space: nowrap; }
-.chips { display: flex; gap: 6px; flex-wrap: wrap; }
-.chip { padding: 6px 11px; border-radius: 16px; background: #fff; border: 1px solid #b9c4d0; font-size: 13px; white-space: nowrap; }
+.bar .rev { font-weight: 600; font-size: 12px; color: #fff; background: #56657a; border-radius: 6px; padding: 2px 6px; margin-left: 4px; vertical-align: 2px; }
+.btn2.info { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-family: Georgia, serif; font-style: italic; font-weight: 700; font-size: 18px; flex: 0 0 auto; }
+@media (max-width: 1200px) { .bar .t .nom { display: none; } }
+.apropos-f p { margin: 8px 0; line-height: 1.4; }
+.chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip { padding: 6px 9px; border-radius: 16px; background: #fff; border: 1px solid #b9c4d0; font-size: 13px; white-space: nowrap; }
 .chip.on { background: #0b4f8a; color: #fff; border-color: #0b4f8a; font-weight: 700; }
 .chip.off { color: #a8b1bc; border-style: dashed; }
-.btn { padding: 8px 14px; border-radius: 8px; background: #0b4f8a; color: #fff; font-weight: 700; border: 0; white-space: nowrap; }
-.btn2 { padding: 7px 12px; border-radius: 8px; background: #fff; border: 1px solid #0b4f8a; color: #0b4f8a; font-weight: 600; white-space: nowrap; }
+.btn { padding: 8px 12px; border-radius: 8px; background: #0b4f8a; color: #fff; font-weight: 700; border: 0; white-space: nowrap; }
+.btn2 { padding: 7px 10px; border-radius: 8px; background: #fff; border: 1px solid #0b4f8a; color: #0b4f8a; font-weight: 600; white-space: nowrap; }
 #btn-liste { margin-left: auto; }
 
 .card { background: #fff; border-radius: 10px; border: 1px solid #d5dce4; }

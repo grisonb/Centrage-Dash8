@@ -1,5 +1,5 @@
 // Centrage Dash 8 — écran principal, fenêtres et impression.
-import { VERSION } from './version.js';
+import { VERSION, REVISION_TABLEUR, DATE_REVISION_TABLEUR } from './version.js';
 import { VERSIONS, calculer } from './moteur.js';
 import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
@@ -383,7 +383,21 @@ $('#btn-apercu').addEventListener('click', fenetreApercu);
 $('#btn-liste').addEventListener('click', fenetreListe);
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape') fermer(); });
 
-$('#apropos').textContent = `Centrage Dash 8 — version ${VERSION} · Outil personnel de vérification, basé sur le tableur Rév 34. Ne remplace pas le document officiel sans accord de la compagnie.`;
+// « À propos » : écran seulement (l'impression ne reprend que les pages du tableur)
+const REV = `Rév. ${REVISION_TABLEUR}`;
+const AVERTISSEMENT = `Outil personnel de vérification, basé sur le tableur ${REV}. Ne remplace pas le document officiel sans accord de la compagnie.`;
+$('#rev-titre').textContent = `v${VERSION} · ${REV}`;
+$('#apropos').textContent = `Centrage Dash 8 — version ${VERSION} · ${AVERTISSEMENT}`;
+function fenetreAPropos() {
+  const f = ouvrir(`<div class="apropos-f"><div class="entete-f"><h2>À propos</h2><span class="note">version ${VERSION}</span></div>
+<p><b>Centrage Dash 8</b> — centrage des DASH 8 Q400 MR / MRE de la Sécurité civile.</p>
+<p>Tableur reproduit : « LFKB-LFOE », <b>${REV}</b> (${DATE_REVISION_TABLEUR}).</p>
+<p id="ap-texte">${AVERTISSEMENT}</p>
+<p class="note">Fonctionne sans réseau une fois ouvert. Les centrages restent sur cet appareil.</p>
+<div class="actions"><button class="act ok" id="ap-f">Fermer</button></div></div>`);
+  f.querySelector('#ap-f').onclick = fermer;
+}
+$('#btn-apropos').addEventListener('click', fenetreAPropos);
 
 // ------------------------------------------------------------ démarrage
 (async () => {

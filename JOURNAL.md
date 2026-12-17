@@ -24,3 +24,15 @@
   https://grisonb.github.io/Centrage-Dash8/
 - Vérifié avant publication : ni .ods, ni PDF, ni trigrammes suivis par git.
 - `tests/en-ligne.cjs` : le site publié s'ouvre dans WebKit, calcule et fonctionne hors ligne.
+
+## 17/12/2026 — version 1.1
+
+- La liste des erreurs du tableur devient privée (`donnees-privees/`) et a été retirée de tout l'historique git.
+  Les erreurs restent reproduites à l'identique par l'appli.
+- Contrôle de confidentialité des fichiers suivis : aucun nom, adresse, téléphone, mail, trigramme ni logo.
+- Icônes de l'appli toutes tirées de l'icône de référence (16, 32, 152, 167, 180, 192, 512 px).
+- « v1.1 · Rév. 34 » affiché dans le bandeau ; bouton ⓘ « À propos » avec la phrase d'avertissement (écran seulement).
+  Révision du tableur écrite à un seul endroit : `js/version.js`.
+- Bandeau tenant sur une ligne de 1024 à 1366 px de large (tous les iPad en paysage).
+- Fichiers de calcul inchangés (moteur, données, formules, impression) : les 91 cas comparatifs n'ont pas été relancés.
+- Tests WebKit : 92 vérifications réussies.
