@@ -78,7 +78,7 @@ function etape(id, vol, charges, extra = {}) {
   await charger([etape('e-1', 5, {})], 'e-1');
   await ouvrirRang(2); await p.click('#rg [data-mode="cargo"]');
   verif('ligne « Sièges occupés par le cargo (sur les 4 du rang) », 4 boutons, défaut 4', [(await p.textContent('#rg')).includes('Sièges occupés par le cargo (sur les 4 du rang)'), await p.locator('#rg .nc-bt').count(), await p.getAttribute('#rg .nc-bt.on', 'data-nc')], [true, 4, '4']);
-  verif('boutons 1 à 4 avec petits sièges dessinés (marron = cargo, même ordre que le dessin)', await p.$$eval('#rg .nc-bt', t => t.map(x => x.querySelector('b').textContent + ':' + [...x.querySelectorAll('.nc-mini i')].map(i => (i.classList.contains('p') ? 'C' : '-')).join(''))), ['1:C---', '2:C--C', '3:CC-C', '4:CCCC']);
+  verif('boutons 1 à 4 avec petits sièges dessinés (marron = cargo, même ordre que le dessin)', await p.$$eval('#rg .nc-bt', t => t.map(x => x.querySelector('b').textContent + ':' + [...x.querySelectorAll('.nc-mini i')].map(i => (i.classList.contains('p') ? 'C' : '-')).join(''))), ['1:C---', '2:CC--', '3:CC-C', '4:CCCC']);
   vrai('la ligne est au-dessus de la case kg', await p.evaluate(() => document.querySelector('.nc-ligne').getBoundingClientRect().bottom <= document.querySelector('#rg-b').getBoundingClientRect().top));
   const hCargo = await p.$eval('#rg-b', x => Math.round(x.getBoundingClientRect().height));
   await taper('#rg', '120'); await p.click('#rg [data-nc="2"]');
@@ -86,14 +86,14 @@ function etape(id, vol, charges, extra = {}) {
   await p.screenshot({ path: 'tests/sorties/v115-rang-cargo.png' });
   verif('C87 fenêtre du rang CARGO entière à 1080 × 810', (await fenetreEntiere()).entiere, true);
   await p.click('#rg-ok');
-  verif('dessin : 2 sièges marron avec valise (hublots), les 2 autres vides', await rang(2), 'BvvB');
-  verif('enregistré : place des sièges du cargo', (await etat()).sieges.Pax.Q84, ['C', '', '', 'C']);
+  verif('dessin : 2 sièges marron avec valise (v1.16 C92 : côte à côte, côté haut), les 2 autres vides', await rang(2), 'BBvv');
+  verif('enregistré : place des sièges du cargo', (await etat()).sieges.Pax.Q84, ['C', 'C', '', '']);
   const calcs = [];
   for (const k of [1, 2, 3, 4]) {
     await ouvrirRang(2); await p.click(`#rg [data-nc="${k}"]`); await p.click('#rg-ok');
     calcs.push([await rang(2), await calc()]);
   }
-  verif('dessin selon N : 1 hublot haut, 2 hublots, 3 = + couloir haut, 4 plein', calcs.map(x => x[0]), ['Bvvv', 'BvvB', 'BBvB', 'BBBB']);
+  verif('dessin selon N (v1.16 C92) : 1 hublot haut, 2 côte à côte côté haut, 3 = + hublot bas, 4 plein', calcs.map(x => x[0]), ['Bvvv', 'BBvv', 'BBvB', 'BBBB']);
   verif('calcul IDENTIQUE quel que soit N (masse au bras du rang)', calcs.every(x => x[1] === calcs[0][1]), true);
   verif('N = 4 : rien de mémorisé (comme avant)', (await etat()).sieges.Pax.Q84 ?? null, null);
   vrai('masse 120 kg au-dessus du rang', (await p.textContent('[data-k="rang:2"].masse')).replace(/\s/g, '') === '120kg');
@@ -222,7 +222,7 @@ function etape(id, vol, charges, extra = {}) {
   verif('Fret : 14 palettes, n° tout en haut de chaque case', [pf.length, pf.every(x => x.nHaut)], [14, true]);
   if (!pf.every(x => x.nHaut)) console.log('   ', JSON.stringify(pf.map(x => [x.ecartN, x.hCase])));
   verif('masse à la verticale, un chiffre par ligne puis « kg » (500, 1250, 7, 30)', pf.slice(0, 4).map(x => x.lignes.join('/')), ['5/0/0/kg', '1/2/5/0/kg', '7/kg', '3/0/kg']);
-  verif('chiffres alignés (même x), de haut en bas, « kg » plus petit, marron du cargo, dans la case', pf.slice(0, 4).map(x => [x.vertical, x.kgPetit, x.couleur, x.dedans]), Array(4).fill([true, true, '#8a5a2b', true]));
+  verif('chiffres alignés (même x), de haut en bas, « kg » plus petit, bleu du n° (v1.16 C90), dans la case', pf.slice(0, 4).map(x => [x.vertical, x.kgPetit, x.couleur, x.dedans]), Array(4).fill([true, true, '#2b3440', true]));
   verif('même taille de chiffres pour toutes les palettes chargées', new Set(pf.filter(x => x.taille).map(x => x.taille)).size, 1);
   verif('palette vide : n° seul, fond blanc ; chargée : fond marron clair', [pf[5].lignes.length, pf[5].fond, pf[0].fond], [0, '#fff', '#efe2d2']);
   await p.screenshot({ path: 'tests/sorties/v115-palettes-fret.png' });

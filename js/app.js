@@ -5,7 +5,7 @@ import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
-import { svgCabine, siegeMini, SERRE_MAX } from './cabine.js';
+import { svgCabine, siegeMini, SERRE_MAX, hauteurVue } from './cabine.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import { alertesTableur } from './alertes.js';
 import {
@@ -19,7 +19,7 @@ import * as Sync from './synchro.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
-import { placer, convertir as siegesConvertis, migrer as migrerSieges } from './sieges.js';
+import { placer, placerCargo, convertir as siegesConvertis, migrer as migrerSieges } from './sieges.js';
 
 const $ = s => document.querySelector(s);
 const kg = n => (n === null || n === undefined || n === '' || Number.isNaN(Number(n)) ? '' : Math.round(Number(n)).toLocaleString('fr-FR').replace(/ | /g, ' '));
@@ -122,7 +122,8 @@ function lireSieges(rg, ch = charges(E), v = E.version) {
   const sacs = arr.filter(estSac);
   // CARGO : kg en B sans aucun passager ni bagage posé sur un siège ; sinon les kg en B sont des bagages
   const cargo = b > 0 && !a && !e && !sacs.length;
-  if (cargo && !arr.includes('C')) arr = placer(rg.sieges, Array(rg.sieges).fill('C'));
+  // v1.16 (C92) : rang cargo toujours dessiné dans l'ordre du cargo (anciens rangs « 2 = les deux hublots » redessinés côte à côte)
+  if (cargo) arr = placerCargo(rg.sieges, arr.includes('C') ? arr.filter(x => x === 'C').length : rg.sieges);
   if (!cargo) arr = arr.map(x => (x === 'C' ? '' : x));
   return { arr, sacs, cargo, nCargo: cargo ? arr.filter(x => x === 'C').length : 0 };
 }
@@ -197,7 +198,7 @@ function rendre() {
     return;
   }
   const { c, rouges, lire, env } = R;
-  dessinerCabine(0);
+  dessinerCabine(serreAvion); // v1.16 : même resserrement qu'avant ; ajusterAvion le corrige seulement s'il le faut
   $('#resume').textContent = resume();
   ajusterResume();
 
@@ -254,17 +255,27 @@ function dessinerCabine(serre) {
   $('#cabine').innerHTML = svgCabine(E.version, charges(E), R.c, R.rouges, rg => lireSieges(rg), serre);
 }
 const excesPage = () => document.documentElement.scrollHeight - document.documentElement.clientHeight;
+// v1.16 (C91) : avant, chaque mesure redessinait l'avion en grand « pour voir » puis le resserrait. Sur PC (vraies barres
+// de défilement de Chrome Windows), quand l'avion en grand faisait juste dépasser la page, la barre apparaissait, la
+// largeur changeait, l'observateur de taille relançait la mesure… : l'avion était redessiné jusqu'à 120 fois par
+// seconde, les sièges remplacés entre l'appui et le relâchement de la souris, et Chrome n'envoyait plus le clic.
+// Maintenant : pour mesurer, le dessin EXISTANT prend un instant la hauteur qu'il aurait sans resserrement (aucun siège
+// remplacé), on lit le vrai dépassement de la page, on remet sa taille ; le resserrement est alors calculé (hauteur du
+// dessin connue sans dessiner) et l'avion n'est redessiné que s'il change. La place de la barre de défilement est
+// toujours réservée (app.css : scrollbar-gutter).
 function ajusterAvion() {
   let svg = $('#cabine svg');
   if (!svg) return;
-  if (serreAvion) { dessinerCabine(0); svg = $('#cabine svg'); }
   svg.style.maxHeight = '';
-  let exces = excesPage();
-  if (exces > 0) {
-    const echelle = svg.getBoundingClientRect().height / svg.viewBox.baseVal.height; // points par unité du dessin
-    dessinerCabine(Math.min(SERRE_MAX, Math.ceil(exces / echelle) + 1));
-    svg = $('#cabine svg'); exces = excesPage();
-  }
+  const echelle = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width; // points par unité du dessin
+  if (!(echelle > 0)) return;
+  svg.style.height = (hauteurVue(0) * echelle) + 'px';
+  const exces0 = excesPage();                                                     // dépassement sans resserrer
+  svg.style.height = '';
+  let serre = 0;
+  if (exces0 > 0) while (serre < SERRE_MAX && exces0 - (hauteurVue(0) - hauteurVue(serre)) * echelle > -0.5) serre++;
+  if (serre !== serreAvion) { dessinerCabine(serre); svg = $('#cabine svg'); }
+  const exces = excesPage();
   if (exces > 0) svg.style.maxHeight = Math.max(140, Math.floor(svg.getBoundingClientRect().height - exces)) + 'px';
 }
 let ajustement = 0;
@@ -401,7 +412,7 @@ function fenetreRang(i) {
         cible[r.B] = Number(st.b);
         // v1.15 (C81) : cargo sur N sièges (placés dans l'ordre C82) ; tous les sièges : rien de mémorisé (comme avant)
         const k = Math.min(st.nc, r.sieges);
-        if (cibleSieges && k < r.sieges) cibleSieges[r.B] = placer(r.sieges, Array(k).fill('C'));
+        if (cibleSieges && k < r.sieges) cibleSieges[r.B] = placerCargo(r.sieges, k);
       }
     }
     return refus;
@@ -427,8 +438,8 @@ function fenetreRang(i) {
     const bagT = st.n * (Number(st.p) || 0);
     const quoi = st.mode === 'pax' ? `${pluriel(st.a, 'adulte')} et ${pluriel(st.e, 'enfant')}${st.n ? ` (${st.n} × ${kg(Number(st.p) || 0)} kg de bagages)` : ''}` : `${st.b || 0} kg sur ${pluriel(st.nc, 'siège')}`;
     // C81 : boutons 1 à N (petits sièges dessinés de haut en bas du rang, marron = occupés par le cargo, dans l'ordre
-    // C82 comme sur le dessin : 2 = les deux hublots, 3 = + couloir côté haut)
-    const btnCargo = k => `<button class="nc-bt${st.nc === k ? ' on' : ''}" data-nc="${k}"><b>${k}</b><span class="nc-mini">${placer(rg.sieges, Array(k).fill('C')).map(x => `<i${x === 'C' ? ' class="p"' : ''}></i>`).join('')}</span></button>`;
+    // du cargo comme sur le dessin, v1.16 C92 : 2 = hublot + couloir côté haut, 3 = + hublot côté bas)
+    const btnCargo = k => `<button class="nc-bt${st.nc === k ? ' on' : ''}" data-nc="${k}"><b>${k}</b><span class="nc-mini">${placerCargo(rg.sieges, k).map(x => `<i${x === 'C' ? ' class="p"' : ''}></i>`).join('')}</span></button>`;
     const apres = { ...ch }; appliquer(apres);
     const t = comptePax(d, apres);
     zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="total-avion" id="rg-total"><b>Total avion : ${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div></div>
@@ -791,7 +802,6 @@ function resumeEtape(e) {
   try { const r = calculer(e.version, saisiesMoteur(sansCDM(e))); if (r.ok) dl = Math.round(r.c.H39); } catch (_) { /* version indisponible */ }
   return { pax: a + en, dl };
 }
-const ligneVersion = v => `${heure(v.quand)} · ${echap(v.tri)} · ${v.supprime ? 'supprimée' : `${v.pax ?? '?'} pax · D/L ${v.dl === null || v.dl === undefined ? '—' : kg(v.dl) + ' kg'}`}`;
 function rendreMenu() {
   const r = Sync.reglages();
   if (document.activeElement !== $('#m-tri')) $('#m-tri').value = r.tri;
@@ -812,14 +822,52 @@ function rendreMenu() {
     if (Sync.nonExportee(mo)) h += '<div class="non-exp" id="m-nonexp"><i></i>non exporté</div>';
   }
   z.innerHTML = h;
-  // historique de l'étape ouverte (NAS, 7 jours) : consultable seulement
-  $('#m-h-fdm').textContent = E.fdm ? `(FDM ${E.fdm})` : '';
-  const hist = ((r.histo[E.fdm] || {})[E.id]) || [];
-  const mod = Sync.modifiee(E) && Sync.fdmValide(f);
+  // v1.16 (C94) : historique de la MISSION (un export = une ligne, NAS 7 jours) ; toucher une ligne : aperçu + Reprendre
+  $('#m-h-fdm').textContent = mo.fdm ? `(FDM ${mo.fdm})` : '';
+  histoAffiche = Sync.fdmValide(f) ? Sync.historiqueMission(mo) : [];
   let lh = '';
-  if (mod && hist.length) { const y = resumeEtape(E); lh += `<div class="locale"><span class="q">Sur cet iPad · non exporté · ${y.pax} pax · D/L ${y.dl === null ? '—' : kg(y.dl) + ' kg'}</span></div>`; }
-  lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : ''}</div>`).join('');
-  $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version exportée : touche Exporter.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
+  if (histoAffiche.length && Sync.nonExportee(mo)) {
+    const t = Missions.etapesDe(mo.id), pax = t.reduce((a, e) => a + resumeEtape(e).pax, 0);
+    lh += `<div class="locale"><span class="q">Sur cet iPad · non exporté · ${pluriel(t.length, 'étape')} · ${pax} pax</span></div>`;
+  }
+  lh += histoAffiche.map((v, k) => `<button class="ligne-h${v.actuelle ? ' actuelle' : ''}${v.dispo ? '' : ' absente'}" data-h="${k}"><span class="q">${ligneMission(v)}</span>${v.actuelle ? '<b class="marque">actuelle</b>' : '<span class="fl">›</span>'}</button>`).join('');
+  $('#m-hist').innerHTML = lh || `<div class="vide">${mo.fdm ? 'Aucune version exportée : touche Exporter.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
+}
+let histoAffiche = [];
+const paxVersion = v => v.etapes.reduce((a, e) => a + (Number(e.pax) || 0), 0);
+const ligneMission = v => `${heure(v.quand)} · ${echap(v.tri)} · ${pluriel(v.etapes.length, 'étape')} · ${paxVersion(v)} pax`;
+// v1.16 (C94) : aperçu d'une version de l'historique (heure, trigramme, pax et masse au décollage par étape)
+function fenetreVersion(v) {
+  const mo = M();
+  const lignes = v.etapes.map(e => ({ e, vol: Sync.volCopie(mo.fdm, e.id, e.n) }))
+    .sort((a, b) => (Number(a.vol) || 999) - (Number(b.vol) || 999))
+    .map(({ e, vol }, k) => `<div class="ap-l"><b>Étape ${echap(vol || String(k + 1))}</b><span>${e.pax ?? '?'} pax · D/L ${e.dl === null || e.dl === undefined ? '—' : kg(e.dl) + ' kg'}</span></div>`).join('');
+  const f = ouvrir(`<div class="entete-f"><h2>Version de ${heure(v.quand)}</h2></div>
+<div id="ap-version"><p class="ap-tete" id="ap-tete">Exportée à ${heure(v.quand)} par <b>${echap(v.tri)}</b> · ${pluriel(v.etapes.length, 'étape')} · ${paxVersion(v)} pax</p>
+<div class="ap-liste">${lignes}</div>
+${v.dispo ? '<p class="note">Reprendre remplace la mission sur cet iPad ; rien ne change sur le NAS avant Exporter.</p>' : '<p class="note ko" id="ap-absente">Cette version n\'est pas sur cet iPad (jamais exportée, importée ni vue ici) : elle ne peut pas être reprise.</p>'}</div>
+<div class="actions"><button class="act annuler" id="ap-non">Annuler</button><button class="act ok" id="ap-oui"${v.dispo ? '' : ' disabled'}>Reprendre cette version</button></div>`, 'centree');
+  f.classList.add('devant'); $('#voile').classList.add('devant');
+  f.querySelector('#ap-non').onclick = () => fermer();
+  f.querySelector('#ap-oui').onclick = () => { fermer(); lancerReprise(v); };
+}
+async function lancerReprise(v) {
+  if (echange) return;
+  const mission = M();
+  try {
+    sauver();
+    const nAvant = numero(E);
+    const res = await Sync.reprendre({ mission, version: v, confirmerPerte: () => fenetreConfirmer({
+      titre: 'Reprendre cette version ?', texte: 'Tes modifications depuis ton dernier export seront perdues. Reprendre quand même ?', oui: 'Reprendre quand même' }) });
+    if (res.annule) { toast('Rien n\'a changé.'); return; }
+    const t = trierEtapes(Missions.etapesDe(mission.id));
+    E = (nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission);
+    sauver(); rendre();
+    toast(`Version de ${heure(v.quand)} reprise sur cet iPad : non exportée (rien n'a changé sur le NAS).`, 5000);
+  } catch (err) {
+    toast(err instanceof Sync.ErreurSynchro ? err.message : 'Reprise impossible.', 6000);
+  }
+  if (!$('#menu').hidden) rendreMenu();
 }
 function ouvrirMenu() {
   messageMdp('');
@@ -893,6 +941,7 @@ $('#voile-menu').addEventListener('click', fermerMenu);
 $('#m-fermer').addEventListener('click', fermerMenu);
 $('#m-exporter').addEventListener('click', () => lancerExport());
 $('#m-importer').addEventListener('click', () => lancerImport());
+$('#m-hist').addEventListener('click', ev => { const b = ev.target.closest('[data-h]'); if (b && histoAffiche[Number(b.dataset.h)]) fenetreVersion(histoAffiche[Number(b.dataset.h)]); });
 $('#m-tri').addEventListener('input', ev => {
   const el = ev.target, r = formater('tri', el.value);
   if (el.value !== r.texte) el.value = r.texte;

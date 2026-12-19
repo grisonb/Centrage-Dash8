@@ -11,6 +11,15 @@
 //   à la première modification de l'étape ; avant, elle est faite seulement pour l'affichage (« convertir »).
 export const ORDRE_SIEGES = 2;
 export const ordreRemplissage = n => (n === 4 ? [0, 3, 1, 2] : n === 2 ? [1, 0] : Array.from({ length: n }, (_, j) => j));
+// v1.16 (C92) : CARGO, rang de 4 : 1 = hublot côté haut ; 2 = hublot + couloir côté haut (côte à côte) ; 3 = ces deux
+// + hublot côté bas ; 4 = plein. Les passagers gardent l'ordre ci-dessus (2 personnes = les deux hublots).
+export const ordreCargo = n => (n === 4 ? [0, 1, 3, 2] : ordreRemplissage(n));
+/** Sièges d'un rang cargo : k sièges 'C' dans l'ordre du cargo. Toujours recalculé : le cargo n'est jamais placé au doigt. */
+export function placerCargo(n, k) {
+  const arr = Array(n).fill(''), o = ordreCargo(n);
+  for (let i = 0; i < Math.min(k, n); i++) arr[o[i]] = 'C';
+  return arr;
+}
 /** Tableau des n sièges, la liste placée dans l'ordre de remplissage ('' = vide). */
 export function placer(n, liste) {
   const arr = Array(n).fill(''), o = ordreRemplissage(n);
@@ -48,5 +57,7 @@ export function migrer(e) {
 /** Sièges d'un rang remis sur n sièges (autre version : rang de 2 au lieu de 4…) en gardant leur contenu. */
 export function adapter(t, n) {
   if (!Array.isArray(t) || t.length === n) return t;
-  return placer(n, t.filter(plein));
+  const occ = t.filter(plein);
+  if (occ.length && occ.every(x => x === 'C')) return placerCargo(n, occ.length); // v1.16 : cargo dans son ordre
+  return placer(n, occ);
 }

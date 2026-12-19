@@ -83,17 +83,23 @@ let Y_PLUS = FB + 20 + R_PLUS;                      // cercles « + » (450)
 const SL = 67, SH = 57, PAS = 73;
 let YS4, YS2, YS1, ALLEE;
 /** Géométrie du dessin (moitié du fuselage = allée / 2 + 2 sièges + écart d'une paire + paroi), « serre » unités reprises. */
-function regler(serre) {
-  let s = serre;
+function mesures(serre) {
+  let s = Math.max(0, Math.min(SERRE_MAX, Math.round(serre)));
   const g = Math.min(s, 16); s -= g; const c = Math.min(s, 8); s -= c; const pl = Math.min(s, 20); s -= pl; const a = Math.min(s, 23);
   const ecart = 18 - g / 2, paroi = 14 - c / 2, demi = (82 - a) / 2;
   const moitie = demi + 2 * SH + ecart + paroi;     // 187 sans rien reprendre
-  K = (2 * moitie) / 220; C = 28 + moitie;
   // rangée des « + » : écart au fuselage 20 → 10, rayon 28 → 24, marge du bas 6 → 4 (82 → 62 unités)
-  const f = pl / 20, ecartPlus = 20 - 10 * f, margePlus = 6 - 2 * f;
-  R_PLUS = 28 - 4 * f;
+  const f = pl / 20, ecartPlus = 20 - 10 * f, margePlus = 6 - 2 * f, rPlus = 28 - 4 * f;
+  return { ecart, demi, moitie, ecartPlus, rPlus, haut: r1(37 + 2 * moitie + ecartPlus + 2 * rPlus + margePlus) };
+}
+/** v1.16 (C91) : hauteur du dessin (unités) pour ce resserrement, SANS rien dessiner (choix de la taille de l'avion). */
+export const hauteurVue = serre => mesures(serre).haut;
+function regler(serre) {
+  const { ecart, demi, moitie, ecartPlus, rPlus, haut } = mesures(serre);
+  K = (2 * moitie) / 220; C = 28 + moitie;
+  R_PLUS = rPlus;
   FH = Y(30); FB = Y(250); Y_PLUS = FB + ecartPlus + R_PLUS;
-  const haut = r1(37 + 2 * moitie + ecartPlus + 2 * R_PLUS + margePlus); VUE = `9 -9 2102 ${haut}`; BAS_VUE = -9 + haut;
+  VUE = `9 -9 2102 ${haut}`; BAS_VUE = -9 + haut;
   const i = demi + SH / 2, o = i + SH + ecart;
   YS4 = [C - o, C - i, C + i, C + o]; YS2 = [YS4[2], YS4[3]]; YS1 = [YS4[3]];
   ALLEE = C;                                        // milieu de l'allée
@@ -239,7 +245,7 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
 
   // Palettes
   // v1.15 (C84) : n° de palette tout en haut de la case ; masse en GROS et à la verticale, un chiffre par ligne puis
-  // « kg » plus petit dessous (500 → 5 / 0 / 0 / kg) ; chiffres gras, centrés, marron du cargo, même taille pour toutes les
+  // « kg » plus petit dessous (500 → 5 / 0 / 0 / kg) ; chiffres gras, centrés, même taille pour toutes les
   // palettes (calée sur la masse la plus longue et la largeur de la case) ; vide : n° seul ; chargée : fond marron clair
   if (d.palettes.length) {
     const debut = nR ? x0 + nR * pas + 10 : 520, fin = 1785;
@@ -256,7 +262,7 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
         `<text class="pal-n" x="${cx}" y="${r1(yH + 8 + 0.74 * tN)}" font-size="${tN}" text-anchor="middle" font-weight="800" fill="${L}">${p.n}</text>`;
       if (m) {
         const c = chiffres(m), hTot = (c.length * LIGNE + KGL) * tM, y0 = haut0 + (dispo - hTot) / 2;
-        t += `<text class="pal-m" data-masse="${Math.round(m)}" font-size="${tM}" text-anchor="middle" font-weight="800" fill="#8a5a2b">` +
+        t += `<text class="pal-m" data-masse="${Math.round(m)}" font-size="${tM}" text-anchor="middle" font-weight="800" fill="${L}">` + // v1.16 (C90) : même bleu marine que le n° de palette, « kg » compris
           c.map((ch, k) => `<tspan x="${cx}" y="${r1(y0 + (k * LIGNE + 0.78) * tM)}">${ch}</tspan>`).join('') +
           `<tspan x="${cx}" y="${r1(y0 + (c.length * LIGNE + 0.62) * tM)}" font-size="${r1(tM * 0.52)}" font-weight="700">kg</tspan></text>`;
       }

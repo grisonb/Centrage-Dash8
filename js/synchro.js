@@ -26,6 +26,12 @@ export const ADRESSE_NAS = 'https://grisonb.synology.me/carnet-api';
 export const MDP_MIN = 10;
 export const EN_TETE_MDP = 'X-Centrage-Mdp';
 const CLE = 'centrage-dash8.synchro';
+// v1.16 (C94) : copies COMPLÈTES des versions d'étapes vues par cet iPad (exportées, importées, ou vues par le bandeau),
+// gardées 7 jours comme le NAS : { fdm: { id: { n: { q: quand (s, heure du NAS), t: trigramme, d: texte JSON } } } }.
+// Le NAS v2 ne renvoie les données que de la DERNIÈRE version ; pour « Reprendre » une version plus ancienne sans rien
+// écrire sur le NAS, l'iPad se sert de ces copies.
+const CLE_COPIES = 'centrage-dash8.copies';
+const SEPT_JOURS = 7 * 86400;
 export const DELAI_MS = 15000;
 export const MESSAGE_NAS = 'Le NAS ne répond pas, réessaie plus tard.';
 
@@ -104,6 +110,7 @@ export function oublierMission(fdm, idMission = null) {
     if (fdm) { delete r.derniere[fdm]; delete r.echec[fdm]; delete r.histo[fdm]; if (r.refus) delete r.refus[fdm]; if (r.vu) delete r.vu[fdm]; r.suppr = r.suppr.filter(x => x.fdm !== fdm); }
     for (const [k, x] of Object.entries(r.exp || {})) if (k === idMission || (fdm && x.fdm === fdm)) delete r.exp[k];
   });
+  if (fdm) { const c = lireJson(CLE_COPIES, {}); delete c[fdm]; ecrireJson(CLE_COPIES, c); }
 }
 
 // ---------- appel au NAS ----------
@@ -226,6 +233,90 @@ function retenir(mission, rep, signe, quoi) {
   });
 }
 
+// ---------- v1.16 (C94) : copies et historique de la mission ----------
+/** Garde les copies reçues ou envoyées : liste [{id, n, quand, tri, dj (texte JSON)}] ; purge au-delà de 7 jours. */
+function garderCopies(fdm, liste, maintenant) {
+  const c = lireJson(CLE_COPIES, {}), m = (c[fdm] ??= {});
+  for (const x of liste) {
+    if (!ID_OK.test(x.id) || typeof x.dj !== 'string' || !Number.isFinite(Number(x.n))) continue;
+    (m[x.id] ??= {})[Number(x.n)] = { q: Number(x.quand) || 0, t: String(x.tri || ''), d: x.dj };
+  }
+  const limite = (Number(maintenant) || Date.now() / 1000) - SEPT_JOURS;
+  for (const [f, mf] of Object.entries(c)) {
+    for (const [id, vs] of Object.entries(mf || {})) {
+      for (const [n, v] of Object.entries(vs || {})) if (!(Number(v.q) >= limite)) delete vs[n];
+      if (!Object.keys(vs || {}).length) delete mf[id];
+    }
+    if (!Object.keys(mf || {}).length) delete c[f];
+  }
+  ecrireJson(CLE_COPIES, c);
+}
+/** Copies d'une réponse du NAS (étapes dont les données sont arrivées). */
+const copiesDe = rep => Object.entries((rep && rep.etapes) || {}).filter(([, et]) => et && et.dernier && typeof et.donnees === 'string')
+  .map(([id, et]) => ({ id, n: et.dernier.n, quand: et.dernier.quand, tri: et.dernier.tri, dj: et.donnees }));
+const copie = (fdm, id, n) => ((lireJson(CLE_COPIES, {})[fdm] || {})[id] || {})[Number(n)] || null;
+/** N° de l'étape (n° de vol) dans une copie, pour l'aperçu ; null si la copie n'est pas sur l'iPad. */
+export function volCopie(fdm, id, n) {
+  const c = copie(fdm, id, n);
+  try { const d = c && JSON.parse(c.d); return d && d.vol ? String(d.vol) : null; } catch (_) { return null; }
+}
+/**
+ * Historique de la MISSION (plus récent d'abord), reconstitué depuis l'historique de chaque étape gardé au dernier
+ * échange : chaque export écrit toutes les étapes à la même heure ; la mission à l'heure T = pour chaque étape, sa
+ * dernière version jusqu'à T, si elle n'est pas supprimée. dispo : cet iPad a la copie complète de chaque étape.
+ */
+export function historiqueMission(m) {
+  const r = reglages(), h = (m && r.histo[m.fdm]) || {};
+  const heures = new Map();
+  for (const vs of Object.values(h)) for (const v of vs || []) if (!heures.has(Number(v.quand))) heures.set(Number(v.quand), String(v.tri || ''));
+  const x = etatExport(m, r), actuelleOk = x && !nonExportee(m);
+  return [...heures.entries()].sort((a, b) => b[0] - a[0]).map(([quand, tri]) => {
+    const etapes = [];
+    for (const [id, vs] of Object.entries(h)) {
+      if (!ID_OK.test(id)) continue;
+      const v = (vs || []).filter(y => Number(y.quand) <= quand).sort((a, b) => Number(b.n) - Number(a.n))[0];
+      if (v && !v.supprime) etapes.push({ id, n: Number(v.n), pax: v.pax ?? null, dl: v.dl ?? null });
+    }
+    const dispo = etapes.length > 0 && etapes.every(e => !!copie(m.fdm, e.id, e.n));
+    const actuelle = !!actuelleOk && etapes.length > 0 && etapes.every(e => Number((x.connus || {})[e.id]) === e.n)
+      && Object.entries(x.connus || {}).every(([id, n]) => etapes.some(e => e.id === id) || ((h[id] || []).find(y => Number(y.n) === Number(n)) || {}).supprime);
+    return { quand, tri, etapes, dispo, actuelle };
+  });
+}
+/**
+ * « Reprendre cette version » : remplace la mission de l'iPad par la version choisie de l'historique (copies gardées
+ * sur l'iPad), comme Importer, SANS aucun appel au NAS. confirmerPerte() si des modifications seraient perdues. La
+ * mission est ensuite « non exportée » ; rien ne change sur le NAS avant Exporter.
+ */
+export async function reprendre({ mission, version, confirmerPerte = async () => false } = {}) {
+  const fdm = mission && mission.fdm;
+  const recues = [];
+  let nom = null;
+  for (const e of (version && version.etapes) || []) {
+    const c = copie(fdm, e.id, e.n);
+    let d = null;
+    try { d = c && JSON.parse(c.d); } catch (_) { d = null; }
+    if (!d || typeof d !== 'object' || Array.isArray(d)) throw new ErreurSynchro('Cette version n\'est pas sur cet iPad : seules les versions exportées, importées ou vues ici peuvent être reprises.');
+    if (typeof d.nomMission === 'string' && nom === null) nom = d.nomMission;
+    delete d.nomMission;
+    recues.push({ id: e.id, d, c, n: e.n });
+  }
+  if (!recues.length) throw new ErreurSynchro('Version vide : rien à reprendre.');
+  if (aPerdre(mission) && !(await confirmerPerte())) return { annule: true, etapes: [] };
+  for (const e of etapesDeLaMission(mission)) Stock.supprimer(e.id);
+  const maintenant = Date.now();
+  for (const { id, d, c, n } of recues) {
+    const e = { ...d, id, fdm, mission: mission.id };
+    e.sync = { n, tri: c.t, quand: c.q, signe: signature(e) };
+    e.modifie = maintenant;
+    Stock.remplacer(e);
+  }
+  if (nom !== null) Missions.modifier(mission.id, m => { m.nom = nom; });
+  // « non exporté » jusqu'au prochain Exporter ; les n° connus du dernier échange restent (question de remplacement juste)
+  modifierReglages(r => { const x = (r.exp || {})[mission.id]; if (x && x.fdm === fdm) x.signe = `reprise ${version.quand}`; });
+  return { etapes: recues.map(x => x.id), nom };
+}
+
 /**
  * Exporter : envoie TOUTE la mission (elle devient la version du NAS pour cette FDM). Le NAS est lu d'abord : si
  * quelqu'un a exporté depuis mon dernier import / export, confirmer({tri, quand}) doit renvoyer true (sinon rien n'est
@@ -265,6 +356,8 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
       loc.sync = { n: Number(et.dernier.n), tri: et.dernier.tri, quand: et.dernier.quand, signe: signes[e.id] };
       Stock.remplacer(loc);
     }
+    garderCopies(fdm, envois.filter(e => !e.supprime && rep.etapes && rep.etapes[e.id] && rep.etapes[e.id].dernier)
+      .map(e => ({ id: e.id, n: rep.etapes[e.id].dernier.n, quand: rep.etapes[e.id].dernier.quand, tri: rep.etapes[e.id].dernier.tri, dj: JSON.stringify(e.donnees) })), rep.maintenant);
     retenir(mission, rep, signe, 'export');
     return { envoyees: locales.length, supprimees };
   } catch (err) {
@@ -283,6 +376,7 @@ export async function importer({ mission, confirmerPerte = async () => false } =
   const r = reglages(), fdm = mission.fdm;
   try {
     const rep = await lire(fdm, r.tri, {}, mdp);
+    garderCopies(fdm, copiesDe(rep), rep.maintenant);
     const recues = [];
     let nom = null;
     for (const [id, et] of Object.entries(rep.etapes || {})) {
@@ -330,6 +424,11 @@ export async function verifier(mission) {
   if (!verificationPossible(mission)) return null;
   const r = reglages(), x = etatExport(mission, r);
   const rep = await lire(mission.fdm, r.tri, x.connus || {}, String(r.mdp).trim());
+  // v1.16 (C94) : dans la MÊME réponse, le NAS envoie les données des étapes changées depuis mes n° connus : l'iPad en
+  // garde une copie en silence (rien n'est appliqué, rien n'est écrit sur le NAS) et met l'historique à jour
+  garderCopies(mission.fdm, copiesDe(rep), rep.maintenant);
+  { const histo = {}; for (const [id, et] of Object.entries(rep.etapes || {})) if (ID_OK.test(id) && et && Array.isArray(et.historique)) histo[id] = et.historique;
+    modifierReglages(y => { y.histo[mission.fdm] = histo; }); }
   const c = changementDepuis(rep, x);
   if (!c || Number((r.vu || {})[mission.fdm] || 0) >= c.quand) return null;
   return c;

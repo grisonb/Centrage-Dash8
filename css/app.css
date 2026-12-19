@@ -7,6 +7,9 @@ html, body, * { touch-action: pan-x pan-y; }
 .bar input, .main input { -webkit-user-select: text; user-select: text; }
 body { overflow-x: hidden; overflow-x: clip; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* v1.16 (C91) : sur PC, la place de la barre de défilement est toujours réservée (sa largeur ne change plus quand elle
+   apparaît : plus de boucle de redessin de l'avion) ; sans effet sur iPad (barres par-dessus le contenu) */
+html { scrollbar-gutter: stable; }
 html, body { margin: 0; }
 body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #eef2f6; color: #1b2533; font-size: 14px;
   padding-bottom: env(safe-area-inset-bottom); -webkit-text-size-adjust: 100%;
@@ -280,11 +283,13 @@ body.sans-defil { overflow: hidden; }
 .fenetre:has(.cadre-kp) { width: 520px; }
 /* C81 : nombre de sièges occupés par le cargo (petits sièges dessinés : marron = cargo) */
 .nc-ligne { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
-.nc-bt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 8px; border-radius: 11px; border: 2px solid #c9d3df; background: #eef2f6; color: #1b2533; }
+.nc-bt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 5px 0 7px; border-radius: 11px; border: 3px solid #c9d3df; background: #eef2f6; color: #1b2533; }
 .nc-bt b { font-size: 22px; line-height: 1; }
-.nc-mini { display: flex; gap: 3px; } .nc-mini i { width: 13px; height: 12px; border: 1.5px solid #2b3440; border-radius: 3px; background: #fff; }
-.nc-mini i.p { background: #8a5a2b; }
-.nc-bt.on { background: #8a5a2b; border-color: #8a5a2b; color: #fff; } .nc-bt.on .nc-mini i { border-color: #fff; background: #fff; } .nc-bt.on .nc-mini i.p { background: #e8c9a0; }
+/* v1.16 (C93) : petits sièges ≈ 20 % plus gros (16 × 14,5 au lieu de 13 × 12) ; occupé = marron foncé plein, vide = blanc
+   bordé gris, sur TOUS les boutons ; bouton choisi : fond beige, bordure marron foncé de 3 points, chiffre marron foncé */
+.nc-mini { display: flex; gap: 4px; } .nc-mini i { width: 16px; height: 14.5px; border: 1.5px solid #8a96a6; border-radius: 3px; background: #fff; }
+.nc-mini i.p { background: #6b4220; border-color: #6b4220; }
+.nc-bt.on { background: #efe2d2; border-color: #6b4220; color: #6b4220; }
 .act.annuler { background: #d32f2f; color: #fff; }
 .nbt:disabled { background: #f3f5f8; color: #b6bec8; cursor: default; }
 .ch { display: inline-block; min-width: 40px; text-align: center; padding: 7px 4px; border-radius: 8px; background: #eef2f6; font-weight: 700; margin: 0 4px 4px 0; border: 2px solid transparent; }
@@ -396,3 +401,15 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #rg .cadre-kp { padding: 8px 12px 10px; }
 #rg .note { line-height: 1.3; }
 .info-palette { font-size: 15px; font-weight: 700; color: #0b3f7a; margin: 6px 0 2px; white-space: nowrap; }
+/* v1.16 (C94) : lignes de l'Historique de la mission touchables, aperçu d'une version */
+.m-liste > .ligne-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 10px; border-radius: 8px; font-size: 14.5px; text-align: left;
+  background: #fff; border: 1px solid #d5dde7; color: #1b2533; margin-bottom: 5px; font-family: inherit; }
+.m-liste > .ligne-h.actuelle { background: #e3f6e8; border-color: #8fd1a2; }
+.m-liste > .ligne-h.absente { color: #7a8696; }
+.m-liste > .ligne-h .fl { color: #0b4f8a; font-size: 22px; font-weight: 800; line-height: 1; }
+#ap-version .ap-tete { margin: 4px 0 10px; font-size: 17px; }
+#ap-version .ap-liste { max-height: 300px; overflow-y: auto; border: 1px solid #e1e7ee; border-radius: 10px; }
+#ap-version .ap-l { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; font-size: 16px; }
+#ap-version .ap-l:nth-child(even) { background: #f3f6fa; }
+#ap-version .note.ko { color: #c4161c; font-weight: 700; }
+#ap-oui:disabled { opacity: .45; }

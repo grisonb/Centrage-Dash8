@@ -68,7 +68,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // le mot de passe n'apparaît nulle part dans la page : ni dans une case, ni dans le HTML
   const mdpVisible = (p, m) => p.evaluate(m => [...document.querySelectorAll('input, textarea')].some(x => x.value.includes(m)) || document.documentElement.outerHTML.includes(m) || document.body.innerText.includes(m), m);
   const FAUX = 'Mot de passe incorrect (au moins 10 caractères).';
-  const histo = p => p.$$eval('#m-hist > div', t => t.map(x => x.textContent.replace(/\d\d:\d\d/, 'hh:mm').replace(/\s+/g, ' ').trim()));
+  const histo = p => p.$$eval('#m-hist > *', t => t.map(x => x.textContent.replace(/\d\d:\d\d/, 'hh:mm').replace(/\s+/g, ' ').trim()));
 
   console.log('— Menu ☰ et réglages');
   verif('aucune pastille sans n° de FDM', await pastille(A), 'aucune');
@@ -77,7 +77,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C66/C69/C71 menu en sections : feuille, mission, connexion mission, historique, mot de passe, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
     ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
   verif('C66 titres des sections (gris, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color])),
-    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
+    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de la mission', 'uppercase', 'rgb(86, 101, 122)']]);
   const tete = await A.evaluate(() => { const t = document.querySelector('#m-mdp-tete'); return [t.querySelector('.titre').textContent, getComputedStyle(t.querySelector('.titre')).textTransform, getComputedStyle(t.querySelector('.titre')).color]; });
   verif('C71 titre de la section déroulante : MOT DE PASSE, gris, majuscules', tete, ['Mot de passe', 'uppercase', 'rgb(86, 101, 122)']);
   const sec = await A.$$eval('#menu .m-sec:not(.deroulant)', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
@@ -147,7 +147,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('Exporter : « Mission exportée : 1 étape. »', await toast(A), 'Mission exportée : 1 étape.');
   verif('pastille verte : exporté', await pastille(A), 'vert');
   vrai('« Dernier export hh:mm par ABC » (heure de Paris), plus de « non exporté »', /^Dernier export \d\d:\d\d par ABC$/.test(await A.textContent('#m-dernier')) && !(await A.isVisible('#m-nonexp')), await A.textContent('#m-etat'));
-  verif('historique : une version, actuelle, sans bouton « Revenir » (consultable seulement)', [(await histo(A)).length, (await histo(A))[0].endsWith('actuelle'), await A.locator('#m-hist [data-revenir], #m-hist button').count()], [1, true, 0]);
+  verif('historique de la mission (v1.16 C94) : une version, actuelle, ligne touchable, pas de « Revenir »', [(await histo(A)).length, (await histo(A))[0].endsWith('actuelle'), await A.locator('#m-hist [data-revenir]').count(), await A.locator('#m-hist button[data-h]').count()], [1, true, 0, 1]);
   const idEtape = (await etat(A)).id;
   await fermerMenu(A);
   await saisir(B, '#m-tri', 'XYZ');

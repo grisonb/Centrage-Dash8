@@ -314,3 +314,24 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   (« Nouvelle version exportée par XYZ à 17:30 », bouton Importer, croix) et ne change jamais rien seul ; il est
   placé sous la barre du haut. Vérifié avec le vrai centrage-sync.php v2 en local, sans le modifier.
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 19/12/2026 — version 1.16
+
+- Bug : sur PC (Chrome Windows, souris), le dessin de l'avion ne réagissait plus aux clics, depuis la 1.14. Cause : le
+  recalcul de la taille de l'avion (1.14, C78 et C72) redessinait l'avion en grand « pour voir » puis le resserrait.
+  Avec les vraies barres de défilement de Chrome Windows, quand l'avion en grand faisait juste dépasser la page, la barre
+  apparaissait puis disparaissait sans fin : l'avion était redessiné jusqu'à 120 fois par seconde, les sièges remplacés
+  entre l'appui et le relâchement de la souris, et Chrome n'envoyait plus le clic (au doigt, l'iPad envoie le toucher
+  d'un coup : pas touché). Typiquement : fenêtre Chrome plein écran sur un écran 1920 × 1080 (1920 × 960 utiles).
+  Correction : le resserrement est calculé sans dessiner, l'avion n'est redessiné que s'il change, et la place de la
+  barre de défilement est toujours réservée sur PC. Test avec de vrais clics de souris (Chromium avec barres de
+  défilement, 4 tailles de fenêtre) et de vrais touchers (WebKit) : il échoue sur la 1.15 et passe en 1.16.
+- Cargo : « 2 » = deux sièges côte à côte (hublot + couloir du côté haut) ; 3 = + hublot côté bas ; passagers inchangés.
+  Anciens rangs cargo redessinés. Bouton choisi : fond beige, bordure marron foncé ; petits sièges 20 % plus gros.
+- Palettes : chiffres et « kg » dans le bleu du n° de palette.
+- Historique de la MISSION dans le menu (un export = une ligne), lignes touchables : aperçu et « Reprendre cette
+  version ». Le NAS v2 ne renvoie les données que de la dernière version : chaque iPad garde donc 7 jours une copie
+  complète des versions qu'il exporte, importe, ou que le bandeau voit passer (même demande au NAS, aucune en plus).
+  Une version jamais vue par cet iPad ne peut pas être reprise (message clair). Reprendre ne fait aucun appel au NAS ;
+  la mission est ensuite « non exportée ».
+- Aucun calcul, aucune impression, rien côté NAS ne change.
