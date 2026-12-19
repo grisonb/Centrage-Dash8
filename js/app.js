@@ -770,7 +770,7 @@ function fenetreConflit(conflits) {
     const f = ouvrir(`<div class="entete-f"><h2>Version plus récente sur le NAS</h2></div>
 <p class="conflit-txt">Le NAS a une version plus récente : ${echap(v.tri)} à ${heure(v.quand)} (${echap(libelleEtape(v))}, ${court(v)})</p>
 ${conflits.length > 1 ? `<ul class="conflit-liste">${conflits.slice(1).map(x => `<li>${echap(x.tri)} à ${heure(x.quand)} (${echap(libelleEtape(x))}, ${court(x)})</li>`).join('')}</ul>` : ''}
-<p class="note-copie">« Récupérer la sienne » : tes changements pas encore envoyés restent récupérables dans l'Historique. « Envoyer la mienne » : ta version devient la dernière, la sienne reste dans l'Historique.</p>
+<p class="note-copie">« Récupérer la sienne » : sa version reste la dernière sur le NAS ; la tienne n'est pas envoyée, elle est gardée sur cet iPad (Historique, bouton « Reprendre »). « Envoyer la mienne » : ta version devient la dernière, la sienne reste dans l'Historique.</p>
 <div class="actions trois"><button class="act ok" id="cf-sienne">Récupérer la sienne</button><button class="act neutre" id="cf-mienne">Envoyer la mienne</button><button class="act annuler" id="cf-annuler">Annuler</button></div>`, 'centree');
     f.classList.add('devant'); $('#voile').classList.add('devant');
     let choix = 'annuler';
@@ -814,8 +814,12 @@ function rendreMenu() {
   const hist = ((r.histo[E.fdm] || {})[E.id]) || [];
   let lh = '';
   if (mod && hist.length) { const x = resumeEtape(E); lh += `<div class="locale"><span class="q">Sur cet iPad · pas encore envoyé · ${x.pax} pax · D/L ${x.dl === null ? '—' : kg(x.dl) + ' kg'}</span></div>`; }
+  // v1.14 (C80) : versions gardées sur cet iPad (« Récupérer la sienne ») : jamais envoyées, « Reprendre » les remet
+  const garde = Sync.gardees(E.id);
+  lh += garde.map((g, i) => `<div class="locale"><span class="q">Sur cet iPad · gardée sur cet iPad ${heureMs(g.quand)} (pas envoyée) · ${g.pax ?? '?'} pax · D/L ${g.dl === null || g.dl === undefined ? '—' : kg(g.dl) + ' kg'}</span><button class="lien" data-reprendre="${i}">Reprendre</button></div>`).join('');
   lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : v.supprime ? '' : `<button class="lien" data-revenir="${v.n}">Revenir</button>`}</div>`).join('');
   $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version envoyée : touche MAJ.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
+  $('#m-hist').querySelectorAll('[data-reprendre]').forEach(b => b.onclick = () => reprendreGardee(Number(b.dataset.reprendre)));
   $('#m-hist').querySelectorAll('[data-revenir]').forEach(b => b.onclick = () => revenir(Number(b.dataset.revenir), hist.find(v => v.n === Number(b.dataset.revenir))));
 }
 function ouvrirMenu() {
@@ -853,7 +857,7 @@ async function lancerMaj(revenirA = null, { recuperer = false } = {}) {
     }
     sauver(); rendre();
     let t = revenirA ? 'Version reprise : elle devient la dernière version.' : `MAJ faite : ${res.envoyees} envoyée${res.envoyees > 1 ? 's' : ''}, ${res.recues} reçue${res.recues > 1 ? 's' : ''}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''}` : ''}.`;
-    if (res.recuperees) t += ' Version de l\'autre iPad récupérée ; la tienne reste dans l\'historique.';
+    if (res.recuperees) t += ' Version de l\'autre iPad récupérée ; la tienne est gardée sur cet iPad (Historique, bouton Reprendre).';
     if (res.ecrasees.length) t += ` Ta version a remplacé celle de ${res.ecrasees.map(x => `${x.tri} (${heure(x.quand)})`).join(', ')} : elle reste dans l'historique.`;
     toast(t, res.ecrasees.length || res.recuperees ? 8000 : 3500);
   } catch (err) {
@@ -862,6 +866,16 @@ async function lancerMaj(revenirA = null, { recuperer = false } = {}) {
     b.disabled = false; b.classList.remove('tourne'); majPastille(); rendreMenu();
     if (Sync.reglages().refusMdp) deroulerMdp(true); // le NAS vient de refuser le mot de passe
   }
+}
+/** « Reprendre » une version gardée sur cet iPad : elle revient à l'écran et partira à la prochaine MAJ. */
+function reprendreGardee(i) {
+  const g = Sync.gardees(E.id)[i];
+  if (!g || !confirm(`Reprendre ta version gardée de ${heureMs(g.quand)} ?\nElle remplace l'écran et partira à ta prochaine MAJ.`)) return;
+  const garde = { id: E.id, fdm: E.fdm, mission: E.mission, sync: E.sync, cree: E.cree };
+  E = { ...g.donnees, ...garde };
+  Sync.oublierGardee(E.id, i);
+  sauver(); rendre(); rendreMenu();
+  toast('Ta version est reprise : touche MAJ pour l\'envoyer.');
 }
 function revenir(n, v) {
   if (!v) return;

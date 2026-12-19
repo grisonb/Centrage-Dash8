@@ -148,10 +148,11 @@ const FDM = '024/2030';
   await menu(A); await A.click('#m-maj'); await A.locator('#cf-sienne').waitFor(); await A.click('#cf-sienne'); await majFin(A); await A.waitForTimeout(200);
   await relire();
   const vs = versions(id).slice(nv);
-  verif('Récupérer la sienne : ma version part d\'abord (Historique), puis la sienne redevient la dernière', [vs.length, vs[0].tri, vs[1] && vs[1].revenuDe === versions(id)[nv - 1].n], [2, 'ABC', true]);
+  // ma version n'est PAS envoyée : la dernière version du NAS reste la sienne (trigramme XYZ)
+  verif('Récupérer la sienne : rien n\'est envoyé pour cette étape, la dernière version du NAS reste celle de XYZ', [vs.length, versions(id).at(-1).tri], [0, 'XYZ']);
   await menu(A);
   const hist = await A.$$eval('#m-hist > div', t => t.map(x => x.textContent));
-  verif('A a maintenant la version de B ; la mienne est dans l\'Historique de l\'étape (bouton Revenir)', [JSON.stringify((await etat(A)).charges) === sienne, hist.filter(x => x.includes('ABC')).length >= 1, await A.locator('#m-hist button').count() >= 1], [true, true, true]);
+  verif('A a maintenant la version de B ; la sienne est gardée sur cet iPad (Historique, bouton Reprendre)', [JSON.stringify((await etat(A)).charges) === sienne, hist.some(x => x.includes('gardée sur cet iPad')), await A.locator('#m-hist [data-reprendre]').count()], [true, true, 1]);
   await fermerMenu(A);
 
   console.log('— MAJ sans conflit : pas de question');

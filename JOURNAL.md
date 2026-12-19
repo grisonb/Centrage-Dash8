@@ -276,7 +276,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   trigramme : pastille orange + bandeau « Modifié par XYZ à 16:05 (étape 3) » avec Récupérer / Refuser. Rien ne change
   tout seul ; arrêt à l'arrière-plan et après un refus du mot de passe ; NAS injoignable : silence.
 - MAJ : si le NAS a, pour une étape que j'envoie, une version plus récente faite par un autre iPad, question avec
-  « Récupérer la sienne » (la mienne part d'abord et reste dans l'Historique), « Envoyer la mienne », « Annuler ».
+  « Récupérer la sienne », « Envoyer la mienne », « Annuler ». « Récupérer la sienne » n'envoie RIEN pour cette étape :
+  sa version (déjà lue sur le NAS) remplace la mienne sur l'iPad, et la mienne est gardée sur cet iPad seulement
+  (Historique, bouton « Reprendre »). Ainsi la dernière version du NAS reste la sienne, avec son trigramme : l'autre
+  iPad ne reçoit rien et ne voit pas « modifié par » moi (un « revenir » du NAS v2 aurait porté mon trigramme).
+  Vérifié par un test à deux iPads, sur le faux NAS et avec le vrai script PHP v2 en local.
 - Sièges plus hauts à l'écran : 31 × 26,4 points (20,3 avant) ; allée 42 points et 9 points entre les sièges d'une
   paire gardés, fuselage plus haut. Dans le pire cas (alertes rouges affichées, il ne reste qu'environ 1 point) les
   sièges gardent leur taille : les écarts se resserrent d'abord, puis l'allée (30 points), sans défilement.

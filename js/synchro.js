@@ -187,11 +187,31 @@ export function refuser(fdm, liste) {
 }
 export const refusees = fdm => refusDe(reglages(), fdm);
 
+// v1.14 (C80) : versions GARDÉES sur cet iPad (jamais envoyées) : ma version d'une étape quand je choisis « Récupérer la
+// sienne ». Elle n'est pas envoyée au NAS (sinon la dernière version du NAS porterait mon trigramme et l'autre iPad
+// recevrait « modifié par » moi) ; elle reste récupérable dans l'Historique de l'étape (bouton « Reprendre »).
+const CLE_GARDEES = 'centrage-dash8.gardees';
+const lireGardees = () => { try { return JSON.parse(localStorage.getItem(CLE_GARDEES) || '{}') || {}; } catch (_) { return {}; } };
+function garder(e, res) {
+  const g = lireGardees();
+  g[e.id] = [{ quand: Date.now(), pax: res.pax ?? null, dl: res.dl ?? null, donnees: contenu(e) }, ...(g[e.id] || [])].slice(0, 5);
+  localStorage.setItem(CLE_GARDEES, JSON.stringify(g));
+}
+/** Versions gardées sur cet iPad pour une étape (la plus récente d'abord). */
+export const gardees = id => lireGardees()[id] || [];
+/** Retire la version gardée n° i (après « Reprendre »). */
+export function oublierGardee(id, i) {
+  const g = lireGardees(); if (!g[id]) return;
+  g[id].splice(i, 1); if (!g[id].length) delete g[id];
+  localStorage.setItem(CLE_GARDEES, JSON.stringify(g));
+}
+
 /**
  * MAJ. v1.14 (C80) : s'il y a quelque chose à envoyer, le NAS est d'abord lu (sans rien envoyer) ; si une étape que
  * j'envoie a, sur le NAS, une version plus récente que celle que j'ai reçue ou envoyée en dernier, faite par un AUTRE
- * iPad, « decider(conflits) » est appelée : 'mienne' (ma version part et devient la dernière), 'sienne' (ma version part
- * d'abord, pour rester dans l'Historique, puis la sienne redevient la dernière et arrive sur l'iPad) ou 'annuler'.
+ * iPad, « decider(conflits) » est appelée : 'mienne' (ma version part et devient la dernière), 'sienne' (sa version,
+ * lue sur le NAS, remplace la mienne sur l'iPad ; la mienne n'est PAS envoyée, elle est gardée sur cet iPad : la
+ * dernière version du NAS reste la sienne, avec son trigramme) ou 'annuler'.
  */
 export async function maj({ mission, resume = () => ({}), revenir = null, decider = null } = {}) {
   const r = reglages();
@@ -218,7 +238,7 @@ export async function maj({ mission, resume = () => ({}), revenir = null, decide
   const suppr = r.suppr.filter(x => x.fdm === fdm);
   const connus = {};
   for (const e of locales) connus[e.id] = (e.sync && e.sync.n) || 0;
-  let rep, sienne = [];
+  let rep, recuperees = 0;
   try {
     // C80 : lecture d'abord (seulement s'il y a des étapes à envoyer)
     if (decider && envoyees.length && !revenir) {
@@ -228,7 +248,30 @@ export async function maj({ mission, resume = () => ({}), revenir = null, decide
       if (conflits.length) {
         const choix = await decider(conflits);
         if (choix !== 'mienne' && choix !== 'sienne') return { annulee: true };
-        if (choix === 'sienne') sienne = conflits.filter(v => !v.supprime);
+        if (choix === 'sienne') {
+          for (const v of conflits) {
+            const loc = Stock.lire(v.id);
+            if (!loc) continue;
+            let res = {};
+            try { res = resume(loc) || {}; } catch (_) { /* rien */ }
+            garder(loc, res); // ma version : gardée sur cet iPad seulement
+            const et = lu.etapes[v.id];
+            if (v.supprime) Stock.supprimer(v.id);
+            else {
+              let d = null;
+              try { d = JSON.parse(et.donnees); } catch (_) { d = null; }
+              if (!d || typeof d !== 'object') continue; // pas de contenu lisible : rien n'est touché
+              const e = { ...d, id: v.id, fdm, mission: mission.id };
+              e.sync = { n: v.n, tri: v.tri, quand: v.quand, signe: signature(e) };
+              Stock.remplacer(e);
+            }
+            connus[v.id] = v.n;
+            recuperees++;
+          }
+          const ids2 = new Set(conflits.map(v => v.id));
+          for (let i = envoyees.length - 1; i >= 0; i--) if (ids2.has(envoyees[i].id)) envoyees.splice(i, 1);
+          modifierReglages(x => { if (x.refus && x.refus[fdm]) for (const v of conflits) delete x.refus[fdm][v.id]; });
+        }
       }
     }
     const signeEnvoi = {}; // signature au moment de l'envoi : ce qui change PENDANT la MAJ reste « à envoyer »
@@ -240,19 +283,8 @@ export async function maj({ mission, resume = () => ({}), revenir = null, decide
     });
     for (const s of suppr) envois.push({ id: s.id, base: s.n || 0, supprime: true });
     rep = await appeler('maj', { fdm, tri: r.tri, envois, connus, revenir }, mdp);
-    const bilan = { envoyees: envois.length, recues: 0, supprimees: 0, ecrasees: [] };
+    const bilan = { envoyees: envois.length, recues: recuperees, supprimees: 0, ecrasees: [], recuperees };
     const histo = traiter(rep, mission, signeEnvoi, bilan);
-    // « Récupérer la sienne » : sa version redevient la dernière (« revenir »), la mienne reste dans l'Historique
-    for (const v of sienne) {
-      const c2 = {};
-      for (const e of etapesMission(mission)) c2[e.id] = (e.sync && e.sync.n) || 0;
-      const loc = Stock.lire(v.id), s2 = {};
-      if (loc) s2[v.id] = signature(loc);
-      const r2 = await appeler('maj', { fdm, tri: r.tri, envois: [], connus: c2, revenir: { id: v.id, n: v.n } }, mdp);
-      Object.assign(histo, traiter(r2, mission, s2, bilan));
-      bilan.ecrasees = bilan.ecrasees.filter(x => x.id !== v.id);
-      bilan.recuperees = (bilan.recuperees || 0) + 1;
-    }
     modifierReglages(x => {
       x.derniere[fdm] = Date.now();
       delete x.echec[fdm];
