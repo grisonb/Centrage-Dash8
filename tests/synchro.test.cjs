@@ -1,6 +1,8 @@
 // v1.8 (C37) : synchro entre DEUX iPads simulés (deux navigateurs WebKit séparés) sur un faux NAS local.
 // v1.9 (C41, C43) : adresse du NAS écrite dans l'appli (appels interceptés dans le navigateur : jamais le vrai NAS),
 // mot de passe de l'équipe (INVENTÉ, propre aux tests), blocage après 5 essais faux, NAS encore en version 1.
+// v1.15 (C88) : plus de MAJ : « Exporter » (toute la mission devient la version du NAS) et « Importer » (toute la mission
+// de l'iPad remplacée), confirmations, aucune fusion automatique ; les anciens tests MAJ / C80 sont remplacés ici.
 // Trigrammes INVENTÉS (ABC, XYZ, KLM). Lancer : outils/nodew.sh tests/synchro.test.cjs
 // Avec le vrai script PHP en local : sh donnees-privees/nas-centrage-sync/tests/avec-vrai-php.sh
 const path = require('node:path');
@@ -36,7 +38,18 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const saisir = async (p, sel, t) => { if (sel.startsWith('#m-')) await menu(p); await p.fill(sel, ''); await p.locator(sel).pressSequentially(t); await p.$eval(sel, el => el.blur()); };
   const pastille = p => p.evaluate(() => { const x = document.querySelector('#pastille-sync'); return x.hidden ? 'aucune' : x.className.replace('pastille-sync ', ''); });
   const toast = p => p.textContent('#toast');
-  const maj = async p => { await menu(p); await p.click('#m-maj'); await p.waitForFunction(() => !document.querySelector('#m-maj').disabled); };
+  // v1.15 (C88) : Exporter / Importer ; une confirmation éventuelle reçoit « reponse » (#cf-oui ou #cf-non) ; renvoie son texte
+  const finEchange = p => p.waitForFunction(() => !document.querySelector('#m-exporter').disabled);
+  const echanger = async (p, bouton, reponse = '#cf-non') => {
+    await menu(p); await p.click(bouton);
+    await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled || !!document.querySelector('#cf-oui'));
+    let question = null;
+    if (await p.locator('#cf-oui').count()) { question = await p.textContent('#cf-texte'); await p.click(reponse); await finEchange(p); }
+    await p.waitForTimeout(50);
+    return question;
+  };
+  const exporter = (p, reponse) => echanger(p, '#m-exporter', reponse);
+  const importer = (p, reponse) => echanger(p, '#m-importer', reponse);
   const etat = p => p.evaluate(() => window.__app.etat());
   const dessin = p => p.$$eval('[data-k^="siege:"], [data-k="co"]', t => t.map(x => x.dataset.etat).join(''));
   // v1.12 (C61) : le mot de passe s'enregistre seulement par « Valider » (ou Entrée), vérifié par le NAS (faux NAS ici)
@@ -69,11 +82,11 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C71 titre de la section déroulante : MOT DE PASSE, gris, majuscules', tete, ['Mot de passe', 'uppercase', 'rgb(86, 101, 122)']);
   const sec = await A.$$eval('#menu .m-sec:not(.deroulant)', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
   vrai('C66 un trait et 16 à 20 pt entre les sections', sec.slice(1).every(([e, t]) => e >= 16 && e <= 20 && t === 'solid'), JSON.stringify(sec));
-  verif('C66 dans « Connexion mission » : Trigramme, FDM, ligne MAJ', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-maj']);
-  const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-maj'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
-  // v1.14 (C70) : le texte est aligné à DROITE, collé au bouton vert (10 à 12 pt)
-  vrai('C70 ligne MAJ : texte aligné à droite, collé au bouton (10 à 12 pt), bouton aligné sur le bord droit des cases', lm.maj.left - lm.etat.right >= 10 && lm.maj.left - lm.etat.right <= 12 && Math.abs(lm.maj.right - lm.tri.right) < 1 && Math.abs(lm.maj.right - lm.fdm.right) < 1 && await A.$eval('#m-etat', x => getComputedStyle(x).textAlign) === 'right', JSON.stringify([lm.maj.left - lm.etat.right, lm.maj.right, lm.tri.right]));
-  verif('C67 même bouton MAJ (vert, flèche ronde)', await A.$eval('#m-maj', b => [getComputedStyle(b).backgroundColor, !!b.querySelector('svg'), b.getAttribute('aria-label')]), ['rgb(26, 158, 74)', true, 'MAJ']);
+  verif('C66/C88 dans « Connexion mission » : Trigramme, FDM, Exporter, Importer', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-exporter', 'm-importer']);
+  const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-exporter'), imp: R('#m-importer'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
+  // v1.14 (C70), v1.15 (C88) : texte à gauche, aligné à droite contre les boutons ; Exporter et Importer côte à côte
+  vrai('C70/C88 ligne Exporter / Importer : texte collé aux boutons (10 à 12 pt), boutons côte à côte, Importer sur le bord droit des cases', lm.maj.left - lm.etat.right >= 10 && lm.maj.left - lm.etat.right <= 12 && lm.imp.left > lm.maj.right && Math.abs(lm.imp.top - lm.maj.top) < 1 && Math.abs(lm.imp.right - lm.fdm.right) < 1, JSON.stringify(lm));
+  verif('C88 Exporter vert, Importer bleu, plus de bouton MAJ', [await A.$eval('#m-exporter', b => getComputedStyle(b).backgroundColor), await A.$eval('#m-importer', b => getComputedStyle(b).backgroundColor), await A.locator('#m-maj').count()], ['rgb(26, 158, 74)', 'rgb(29, 95, 209)', 0]);
   const lib = await A.evaluate(() => [['#m-tri', '#m-tri'], ['#m-fdm', '#m-fdm'], ['label[for="m-mdp"]', '#m-mdp']].map(([l, c]) => {
     const champ = document.querySelector(c), lab = l.startsWith('#') ? champ.closest('label').querySelector('span') : document.querySelector(l);
     const rl = lab.getBoundingClientRect(), rc = champ.getBoundingClientRect();
@@ -90,24 +103,25 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await saisir(A, '#m-fdm', '0232030');
   verif('FDM « 0232030 » tapé en entier → 023/2030 (année modifiable)', await A.inputValue('#m-fdm'), '023/2030');
   verif('FDM : clavier chiffres', await A.getAttribute('#m-fdm', 'inputmode'), 'numeric');
-  verif('pastille orange : étape pas encore envoyée', await pastille(A), 'orange');
+  verif('pastille orange : mission pas encore exportée', await pastille(A), 'orange');
+  verif('C88 « Rien d\'exporté pour cette FDM » et « non exporté »', [await A.textContent('#m-dernier'), await A.isVisible('#m-nonexp')], ['Rien d\'exporté pour cette FDM', true]);
   verif('C43 plus de case « Adresse du NAS » dans le menu', [await A.locator('#m-nas').count(), (await A.textContent('#menu')).includes('Adresse du NAS')], [0, false]);
   verif('C41 case « Mot de passe » masquée, sans texte dedans ni petit texte gris (C44, C51)', [await A.getAttribute('#m-mdp', 'type'), await A.getAttribute('#m-mdp', 'placeholder'), await A.locator('#m-mdp-note').count()], ['password', null, 0]);
   await A.evaluate(() => { const r = JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}'); r.adresse = 'https://ancienne.exemple.test'; localStorage.setItem('centrage-dash8.synchro', JSON.stringify(r)); });
-  await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  vrai('C41 MAJ sans mot de passe : message clair (au moins 10 caractères)', (await toast(A)).includes('mot de passe de l\'équipe (au moins 10 caractères)'), await toast(A));
+  await exporter(A);
+  vrai('C41 Exporter sans mot de passe : message clair (au moins 10 caractères)', (await toast(A)).includes('mot de passe de l\'équipe (au moins 10 caractères)'), await toast(A));
   vrai('C43 adresse tapée en 1.8 ignorée : appel à l\'adresse écrite dans l\'appli', s.etat.appelsNas >= 1);
-  verif('C61 « Valider » bleu, à droite de la case, grisé tant que la case est vide', await A.evaluate(() => { const v = document.querySelector('#m-valider'), c = document.querySelector('#m-mdp').getBoundingClientRect(); return [v.disabled, v.textContent, v.getBoundingClientRect().left > c.right, getComputedStyle(v).backgroundColor !== getComputedStyle(document.querySelector('#m-maj')).backgroundColor]; }), [true, 'Valider', true, true]);
+  verif('C61 « Valider » bleu, à droite de la case, grisé tant que la case est vide', await A.evaluate(() => { const v = document.querySelector('#m-valider'), c = document.querySelector('#m-mdp').getBoundingClientRect(); return [v.disabled, v.textContent, v.getBoundingClientRect().left > c.right, getComputedStyle(v).backgroundColor !== getComputedStyle(document.querySelector('#m-exporter')).backgroundColor]; }), [true, 'Valider', true, true]);
   await saisir(A, '#m-mdp', 'court');
   verif('C61 Valider actif dès qu\'un mot de passe est tapé', await A.$eval('#m-valider', v => v.disabled), false);
   const vc = await valider(A, 'court');
   verif('C61 trop court : message rouge, aucun appel au NAS, rien de gardé', [vc.msg, vc.rouge, vc.appels, await mdpGarde(A)], [FAUX, true, 0, null]);
   await garderMdp(A, 'court'); // comme un mot de passe gardé par une ancienne version
-  await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  vrai('C41 MAJ avec un mot de passe trop court : refusée sur l\'iPad', (await toast(A)).startsWith('Mot de passe trop court : au moins 10 caractères'), await toast(A));
+  await exporter(A);
+  vrai('C41 Exporter avec un mot de passe trop court : refusé sur l\'iPad', (await toast(A)).startsWith('Mot de passe trop court : au moins 10 caractères'), await toast(A));
   await A.click('#m-oublier');
-  await saisir(B, '#m-fdm', '0232030'); await menu(B); await B.click('#m-maj');
-  vrai('MAJ sans trigramme : message clair', (await toast(B)).includes('trigramme'));
+  await saisir(B, '#m-fdm', '0232030'); await importer(B);
+  vrai('Importer sans trigramme : message clair', (await toast(B)).includes('trigramme'));
   await fermerMenu(B);
 
   console.log('— NAS pas installé');
@@ -121,96 +135,93 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await A.click('[data-k="siege:0:0"]'); await A.click('[data-k="siege:1:2"]'); await A.click('[data-k="siege:1:2"]');
   await A.fill('#trajet', 'LFAA-LFBB'); await A.fill('#vol', '12');
   const avantA = await etat(A);
-  await maj(A);
+  await exporter(A);
   verif('NAS absent : « Le NAS ne répond pas, réessaie plus tard »', await toast(A), 'Le NAS ne répond pas, réessaie plus tard.');
   verif('NAS absent : pastille rouge', await pastille(A), 'rouge');
   verif('NAS absent : rien n\'est perdu', (await etat(A)).charges, avantA.charges);
   vrai('NAS absent : message dans le menu', (await A.textContent('#m-etat')).includes('Le NAS ne répond pas'));
 
-  console.log('— Envoi et réception');
+  console.log('— Exporter puis Importer sur l\'autre iPad (C88)');
   s.etat.nasAbsent = false;
-  await maj(A);
-  vrai('MAJ réussie : 1 envoyée', (await toast(A)).startsWith('MAJ faite : 1 envoyée'), await toast(A));
-  verif('pastille verte : à jour', await pastille(A), 'vert');
-  vrai('« Dernière MAJ hh:mm » et « modifié par ABC »', /Dernière MAJ \d\d:\d\d/.test(await A.textContent('#m-etat')) && (await A.textContent('#m-etat')).includes('modifié par ABC à'));
-  verif('historique : une version, actuelle', await histo(A), ['hh:mm · ABC · 2 pax · D/L ' + (await A.textContent('#m-hist .q')).split('D/L ')[1] + 'actuelle']);
+  await exporter(A);
+  verif('Exporter : « Mission exportée : 1 étape. »', await toast(A), 'Mission exportée : 1 étape.');
+  verif('pastille verte : exporté', await pastille(A), 'vert');
+  vrai('« Dernier export hh:mm par ABC » (heure de Paris), plus de « non exporté »', /^Dernier export \d\d:\d\d par ABC$/.test(await A.textContent('#m-dernier')) && !(await A.isVisible('#m-nonexp')), await A.textContent('#m-etat'));
+  verif('historique : une version, actuelle, sans bouton « Revenir » (consultable seulement)', [(await histo(A)).length, (await histo(A))[0].endsWith('actuelle'), await A.locator('#m-hist [data-revenir], #m-hist button').count()], [1, true, 0]);
   const idEtape = (await etat(A)).id;
   await fermerMenu(A);
-  // iPad B (autre trigramme) : reçoit l'étape
   await saisir(B, '#m-tri', 'XYZ');
   const vb = await valider(B, MDP_TEST, { entree: true });
   verif('C61 touche Entrée = Valider (un seul appel)', [vb.msg, vb.appels], ['Mot de passe accepté', 1]);
-  await maj(B);
-  const msgB = await toast(B); await liste(B);
-  vrai('B reçoit l\'étape de A', msgB.includes('1 reçue') && (await B.locator(`#l-liste [data-id="${idEtape}"]`).count()) === 1, msgB);
-  // v1.14 : la page vierge de B est retirée et l'étape reçue s'ouvre d'elle-même
-  if (await B.locator(`#l-liste [data-ouvrir="${idEtape}"]`).count()) await B.click(`#l-liste [data-ouvrir="${idEtape}"]`); else await fermerListe(B);
+  const qB = await importer(B);
+  verif('Importer sur B (rien à perdre : page vierge) : sans question, « Mission importée : 1 étape. »', [qB, await toast(B)], [null, 'Mission importée : 1 étape.']);
   const eB = await etat(B);
   verif('B : même identifiant, mêmes cases, même ligne vol', [eB.id, eB.charges, eB.trajet, eB.vol, eB.fdm], [idEtape, avantA.charges, 'LFAA-LFBB', '12', '023/2030']);
   verif('B : même dessin siège par siège', await dessin(B), await dessin(A));
+  verif('B : une seule étape (la page vierge est remplacée)', await B.textContent('#btn-liste'), 'Étape 12 / 12');
   await menu(B);
-  vrai('B : « modifié par ABC »', (await B.textContent('#m-etat')).includes('modifié par ABC'));
+  vrai('B : « Dernier export hh:mm par ABC », pas « non exporté »', /^Dernier export \d\d:\d\d par ABC$/.test(await B.textContent('#m-dernier')) && !(await B.isVisible('#m-nonexp')));
+  verif('B : pastille verte', await pastille(B), 'vert');
   await fermerMenu(B);
 
-  console.log('— Conflit : modifications locales jamais écrasées');
+  console.log('— Aucune fusion automatique : confirmations (C88)');
   await A.click('[data-k="siege:5:3"]'); // A : un adulte de plus au rang 8
-  verif('A modifie sans MAJ : pastille orange', await pastille(A), 'orange');
-  await maj(A); await fermerMenu(A);
-  await B.click('[data-k="siege:9:0"]'); await B.click('[data-k="siege:9:1"]'); // B : deux adultes au rang 12, sans avoir reçu la version de A
+  verif('A modifie : pastille orange, « non exporté »', [await pastille(A), (await menu(A), await A.isVisible('#m-nonexp'))], ['orange', true]);
+  await exporter(A); await fermerMenu(A);
+  const versionA = (await etat(A)).charges;
+  await B.click('[data-k="siege:9:0"]'); await B.click('[data-k="siege:9:1"]'); // B : deux adultes au rang 12, sans avoir importé
   const localB = (await etat(B)).charges;
-  // v1.14 (C80) : le NAS a une version plus récente faite par ABC : B choisit « Envoyer la mienne »
-  await menu(B); await B.click('#m-maj'); await B.locator('#cf-mienne').waitFor();
-  vrai('C80 B : question « version plus récente : ABC »', (await B.textContent('#fenetre .conflit-txt')).startsWith('Le NAS a une version plus récente : ABC à'));
-  await B.click('#cf-mienne'); await B.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  vrai('B : ses modifications envoyées d\'abord, message « a remplacé celle de ABC »', (await toast(B)).includes('a remplacé celle de ABC'), await toast(B));
+  const avantRefus = JSON.stringify(s.etat.journal.filter(x => x.envois).length);
+  const q1 = await exporter(B, '#cf-non');
+  vrai('Exporter sur B : « ABC a exporté à hh:mm après ton dernier import. Remplacer sa version par la tienne ? »', /^ABC a exporté à \d\d:\d\d après ton dernier import\. Remplacer sa version par la tienne \?$/.test(q1 || ''), q1);
+  verif('Annuler : rien n\'est envoyé, B garde son écran', [await toast(B), JSON.stringify(s.etat.journal.filter(x => x.envois).length), (await etat(B)).charges], ['Export annulé : rien n\'a été envoyé.', avantRefus, localB]);
+  const q2 = await exporter(B, '#cf-oui');
+  vrai('Remplacer : la mission de B devient la version du NAS', !!q2 && (await toast(B)).startsWith('Mission exportée'), await toast(B));
   verif('B : rien de son travail écrasé', (await etat(B)).charges, localB);
-  verif('B : historique (XYZ actuelle, puis ABC, ABC)', (await histo(B)).map(x => x.split(' · ').slice(1, 2).join() + (x.endsWith('actuelle') ? ' actuelle' : x.endsWith('Revenir') ? ' Revenir' : '')), ['XYZ actuelle', 'ABC Revenir', 'ABC Revenir']);
+  verif('A n\'a rien reçu tout seul (aucune fusion)', (await etat(A)).charges, versionA);
   await fermerMenu(B);
-  await maj(A);
-  verif('A reçoit la dernière version (celle de B)', (await etat(A)).charges, localB);
+  const qA = await importer(A);
+  verif('A importe (pas de modification non exportée) : sans question, il a la version de B', [qA, (await etat(A)).charges], [null, localB]);
   verif('A : même dessin que B', await dessin(A), await dessin(B));
-
-  console.log('— Revenir');
-  const h = await A.$$eval('#m-hist [data-revenir]', t => t.map(x => Number(x.dataset.revenir)));
-  verif('A : « Revenir » sur les versions 2 et 1', h, [2, 1]);
-  await A.click('#m-hist [data-revenir="2"]');
-  await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  vrai('Revenir : version reprise', (await toast(A)).startsWith('Version reprise'), await toast(A));
-  verif('Revenir : nouvelle version 4 (rien perdu)', (await histo(A)).length, 4);
-  const v2 = (await etat(A)).charges;
-  vrai('Revenir : contenu = version de A (adulte rang 8, pas les adultes du rang 12 de B)', v2.Pax.O87 === 1 && !v2.Pax.O91, JSON.stringify(v2.Pax));
   await fermerMenu(A);
-  await maj(B); await fermerMenu(B);
-  verif('B reçoit la version reprise', (await etat(B)).charges, v2);
+  await A.click('[data-k="siege:2:0"]'); // A modifie sans exporter
+  const avantImport = (await etat(A)).charges;
+  const q3 = await importer(A, '#cf-non');
+  verif('Importer avec des modifications non exportées : « Tes modifications depuis ton dernier export seront perdues. Importer quand même ? »', q3, 'Tes modifications depuis ton dernier export seront perdues. Importer quand même ?');
+  verif('Annuler : rien ne change', [await toast(A), (await etat(A)).charges], ['Import annulé : rien n\'a changé.', avantImport]);
+  await importer(A, '#cf-oui');
+  verif('Importer quand même : la version du NAS remplace celle de l\'iPad', (await etat(A)).charges, localB);
+  await fermerMenu(A);
 
   console.log('— NAS éteint, puis rallumé');
   await A.click('[data-k="siege:2:0"]');
   s.etat.nasEteint = true;
-  await maj(A);
+  await exporter(A);
   verif('NAS éteint : message, pastille rouge', [await toast(A), await pastille(A)], ['Le NAS ne répond pas, réessaie plus tard.', 'rouge']);
   s.etat.nasEteint = false;
-  await maj(A);
-  verif('NAS rallumé : envoi fait au MAJ suivant, pastille verte', [(await toast(A)).startsWith('MAJ faite : 1 envoyée'), await pastille(A)], [true, 'vert']);
+  await exporter(A);
+  verif('NAS rallumé : export fait, pastille verte', [(await toast(A)).startsWith('Mission exportée'), await pastille(A)], [true, 'vert']);
   await fermerMenu(A);
 
   console.log('— Deuxième étape et suppression');
   await A.click('#btn-etape'); await A.click('#et-oui');
   const id2 = (await etat(A)).id;
-  verif('Étape suivante : même mission, pas encore envoyée', [(await etat(A)).fdm, (await etat(A)).sync, await pastille(A)], ['023/2030', undefined, 'orange']);
-  await maj(A);
-  vrai('A : 1 envoyée (la nouvelle étape)', (await toast(A)).startsWith('MAJ faite : 1 envoyée'), await toast(A));
+  verif('Étape suivante : même mission, pastille orange', [(await etat(A)).fdm, (await etat(A)).sync, await pastille(A)], ['023/2030', undefined, 'orange']);
+  await exporter(A);
+  verif('A : « Mission exportée : 2 étapes. »', await toast(A), 'Mission exportée : 2 étapes.');
   await fermerMenu(A);
-  await maj(B);
+  await importer(B, '#cf-oui');
   await liste(B);
-  vrai('B reçoit la 2e étape', (await B.locator(`#l-liste [data-id="${id2}"]`).count()) === 1);
+  vrai('B importe la 2e étape', (await B.locator(`#l-liste [data-id="${id2}"]`).count()) === 1);
   await B.click(`#l-liste [data-suppr="${id2}"]`); await fermerListe(B);
-  verif('B supprime : pastille orange (à envoyer)', await pastille(B), 'orange');
-  await maj(B); await fermerMenu(B);
-  await maj(A);
-  if (!process.env.VRAI_SYNC) verif('écrans vides ouverts au démarrage : jamais envoyés (2 étapes sur le NAS)', Object.keys(s.etat.nas.missions['023/2030'].etapes).sort(), [idEtape, id2].sort());
-  vrai('message : « 1 supprimée »', (await toast(A)).includes('1 supprimée'), await toast(A));
+  verif('B supprime : pastille orange (non exporté)', await pastille(B), 'orange');
+  await exporter(B, '#cf-oui');
+  verif('B exporte : « 1 étape, 1 supprimée sur le NAS »', await toast(B), 'Mission exportée : 1 étape, 1 supprimée sur le NAS.');
+  await fermerMenu(B);
+  if (!process.env.VRAI_SYNC) verif('NAS : l\'étape supprimée a disparu de la mission (version « supprimée »)', [s.etat.nas.missions['023/2030'].etapes[id2].versions.at(-1).supprime, s.etat.nas.missions['023/2030'].etapes[idEtape].versions.at(-1).supprime ?? false], [true, false]);
+  await importer(A);
   await liste(A);
-  verif('A : étape supprimée par B enlevée', await A.locator(`#l-liste [data-id="${id2}"]`).count(), 0);
+  verif('A importe : étape supprimée par B enlevée', await A.locator(`#l-liste [data-id="${id2}"]`).count(), 0);
   await fermerListe(A);
 
   console.log('— Feuille de centrage et liste depuis le menu');
@@ -242,8 +253,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('bouton œil : de nouveau masqué', await B.getAttribute('#m-mdp', 'type'), 'password');
   const mv1 = await valider(B, 'mauvais-mot-de-passe');
   verif('C61 mauvais mot de passe : message rouge, un seul appel, l\'ancien reste gardé', [mv1.msg, mv1.rouge, mv1.appels, await mdpGarde(B)], [FAUX, true, 1, MDP_TEST]);
-  await maj(B);
-  vrai('le mot de passe gardé marche toujours : MAJ faite, pastille verte', (await toast(B)).startsWith('MAJ faite') && await pastille(B) === 'vert', await toast(B));
+  await importer(B, '#cf-oui');
+  vrai('le mot de passe gardé marche toujours : import fait, pastille verte', (await toast(B)).startsWith('Mission importée') && await pastille(B) === 'vert', await toast(B));
   const mv2 = await valider(B, 'mot-de-passé-123');
   verif('C61 mot de passe avec accent : message clair, aucun appel', [mv2.msg, mv2.appels], ['Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.', 0]);
   s.etat.nasEteint = true;
@@ -251,20 +262,23 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   s.etat.nasEteint = false;
   verif('C61 NAS éteint : « NAS injoignable », rien de changé', [mv3.msg, mv3.rouge, mv3.appels, await mdpGarde(B)], ['NAS injoignable : réessaie plus tard.', true, 1, MDP_TEST]);
   await saisir(B, '#m-mdp', 'double-appui-123');
-  const a2 = s.etat.appelsNas;
+  const a2 = s.etat.appelsNas, j2 = (s.etat.journal || []).length;
   await B.evaluate(() => { const v = document.querySelector('#m-valider'); v.click(); v.click(); v.click(); });
   await B.waitForFunction(() => { const t = document.querySelector('#m-mdp-msg').textContent; return t && !t.startsWith('Vérification'); });
-  verif('C61 appuis répétés : un seul appel au NAS', s.etat.appelsNas - a2, 1);
+  // seulement les appels de B : l'iPad A, qui a exporté, peut faire sa vérification du bandeau (toutes les 30 s) en même temps
+  const deB = (s.etat.journal || []).slice(j2).filter(x => x.ip === 'ipad-B');
+  verif('C61 appuis répétés : un seul appel au NAS (iPad B)', deB.length, 1);
+  if (deB.length !== 1 || s.etat.appelsNas - a2 !== 1) console.log('    appels pendant le test :', JSON.stringify((s.etat.journal || []).slice(j2)));
   const mv4 = await valider(B, `  ${MDP_TEST} `);
   verif('C61 espaces au début ou à la fin ignorés', [mv4.msg, await mdpGarde(B)], ['Mot de passe accepté', MDP_TEST]);
   await garderMdp(B, 'mauvais-mot-de-passe'); // mot de passe de l'équipe changé sur le NAS
-  await maj(B);
-  verif('MAJ avec un mot de passe gardé devenu faux : « Mot de passe incorrect », pastille rouge', [await toast(B), await pastille(B)], ['Mot de passe incorrect.', 'rouge']);
+  await exporter(B, '#cf-oui');
+  verif('Exporter avec un mot de passe gardé devenu faux : « Mot de passe incorrect », pastille rouge', [await toast(B), await pastille(B)], ['Mot de passe incorrect.', 'rouge']);
   await valider(B, MDP_TEST);
   await B.click('#m-oublier');
   verif('« Oublier sur cet iPad » : case vide, rien de gardé', [await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await mdpGarde(B), await toast(B)], [true, '', null, 'Mot de passe oublié sur cet iPad.']);
-  await maj(B);
-  vrai('après « Oublier » : MAJ demande le mot de passe', (await toast(B)).includes('Tape le mot de passe'), await toast(B));
+  await exporter(B);
+  vrai('après « Oublier » : Exporter demande le mot de passe', (await toast(B)).includes('Tape le mot de passe'), await toast(B));
   await fermerMenu(B);
   await garderMdp(B, MDP_TEST); // mot de passe gardé par la 1.11
   await menu(B);
@@ -276,8 +290,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     console.log('— NAS encore en version 1 (sans mot de passe)');
     s.etat.nas.reglage.version = 1;
     await A.click('[data-k="siege:3:0"]');
-    await maj(A);
-    vrai('NAS v1 : l\'appli 1.9 envoie sans mot de passe, MAJ faite', (await toast(A)).startsWith('MAJ faite : 1 envoyée'), await toast(A));
+    await exporter(A, '#cf-oui');
+    vrai('NAS v1 : envoi sans mot de passe, export fait', (await toast(A)).startsWith('Mission exportée'), await toast(A));
     await fermerMenu(A);
     s.etat.nas.reglage.version = 2;
   }
@@ -291,11 +305,11 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('un appel par appui', appels, [1, 1, 1, 1, 1, 1]);
   const vC = await valider(C, MDP_TEST);
   verif('bloqué même avec le bon mot de passe pendant 15 min, rien de gardé', [vC.msg, await mdpGarde(C)], ['Trop d\'essais, réessaie dans 15 min.', null]);
-  await garderMdp(C, MDP_TEST); await maj(C);
-  verif('MAJ pendant le blocage : message et pastille rouge', [await toast(C), await pastille(C)], ['Trop d\'essais, réessaie dans 15 min.', 'rouge']);
+  await garderMdp(C, MDP_TEST); await exporter(C);
+  verif('Exporter pendant le blocage : message et pastille rouge', [await toast(C), await pastille(C)], ['Trop d\'essais, réessaie dans 15 min.', 'rouge']);
   if (!VRAI) { // avec le vrai PHP en local, tous les iPads ont la même adresse (127.0.0.1)
-    await maj(A);
-    vrai('le blocage ne vise que l\'adresse fautive : l\'iPad A marche', (await toast(A)).startsWith('MAJ faite'), await toast(A));
+    await importer(A, '#cf-oui');
+    vrai('le blocage ne vise que l\'adresse fautive : l\'iPad A marche', (await toast(A)).startsWith('Mission importée'), await toast(A));
   }
   await C.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v112-blocage.png') });
   verif('aucune erreur JavaScript', erreurs, []);

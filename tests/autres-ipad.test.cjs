@@ -1,7 +1,8 @@
-// v1.14 (C79, C80) : un autre iPad modifie la mission ouverte. Deux iPads simulés sur le faux NAS (jamais le vrai) :
-// vérification toutes les 30 s seulement au premier plan, bandeau « Modifié par » + pastille orange, Récupérer, Refuser
-// puis MAJ, version encore plus récente après Refuser, MAJ avec conflit (3 boutons) et sans conflit, NAS injoignable
-// silencieux, aucune demande sans mot de passe enregistré ni après un refus. Trigrammes et mot de passe INVENTÉS.
+// v1.14 (C79), v1.15 (C88) : un autre iPad EXPORTE une nouvelle version de la mission ouverte. Deux iPads simulés sur le
+// faux NAS (jamais le vrai) : vérification toutes les 30 s seulement au premier plan, après le 1er export / import de la
+// mission, en pause quand le menu ou une fenêtre est ouvert ; le bandeau « Nouvelle version exportée par XYZ à hh:mm »
+// PRÉVIENT seulement (rien ne change seul), « Importer » passe par la confirmation, la croix l'écarte ; NAS injoignable
+// silencieux ; aucune demande sans mot de passe enregistré ni après un refus. Trigrammes et mot de passe INVENTÉS.
 // Lancer : outils/nodew.sh tests/autres-ipad.test.cjs   (vrai script PHP local : VRAI_SYNC, voir avec-vrai-php.sh)
 const http = require('node:http');
 const { webkit, demarrerServeur, nouvelIpad } = require('./commun.cjs');
@@ -37,8 +38,22 @@ const FDM = '024/2030';
   const fermerMenu = async p => { if (await p.locator('#menu').isVisible()) await p.click('#m-fermer'); };
   const saisir = async (p, sel, t) => { await menu(p); await p.fill(sel, ''); await p.locator(sel).pressSequentially(t); await p.$eval(sel, el => el.blur()); };
   const garderMdp = (p, m) => p.evaluate(m => { const r = JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}'); r.mdp = m; delete r.refusMdp; localStorage.setItem('centrage-dash8.synchro', JSON.stringify(r)); }, m);
-  const majFin = p => p.waitForFunction(() => !document.querySelector('#m-maj').disabled && !document.querySelector('#m-maj').classList.contains('tourne'));
-  const maj = async p => { await menu(p); await p.click('#m-maj'); await majFin(p); await p.waitForTimeout(100); };
+  const finEchange = p => p.waitForFunction(() => !document.querySelector('#m-exporter').disabled);
+  const echanger = async (p, bouton, reponse = '#cf-non') => {
+    if (bouton.startsWith('#m-')) await menu(p);
+    await p.click(bouton);
+    await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled || !!document.querySelector('#cf-oui'));
+    let q = null;
+    if (await p.locator('#cf-oui').count()) {
+      q = await p.textContent('#cf-texte');
+      p.dessus = await p.evaluate(() => Number(getComputedStyle(document.querySelector('#fenetre')).zIndex) > Number(getComputedStyle(document.querySelector('#menu')).zIndex));
+      await p.click(reponse); await finEchange(p);
+    }
+    await p.waitForTimeout(100);
+    return q;
+  };
+  const exporter = (p, r) => echanger(p, '#m-exporter', r);
+  const importer = (p, r) => echanger(p, '#m-importer', r);
   const etat = p => p.evaluate(() => window.__app.etat());
   const toast = p => p.textContent('#toast');
   const bandeau = p => p.evaluate(() => { const z = document.querySelector('#bandeau-autre'); return z.hidden ? null : document.querySelector('#ba-texte').textContent; });
@@ -68,25 +83,29 @@ const FDM = '024/2030';
   await attendre30(A); await attendre30(A);
   verif('mission avec FDM, sans mot de passe : aucune demande en 60 s', appels(A).length - a0, 0);
 
-  console.log('— Mise en place : A envoie, B reçoit');
+  console.log('— Mot de passe enregistré mais mission jamais exportée : aucune demande');
   await garderMdp(A, MDP_TEST); await garderMdp(B, MDP_TEST);
-  await maj(A); await fermerMenu(A);
+  a0 = appels(A).length;
+  await attendre30(A); await attendre30(A);
+  verif('avant le 1er export / import de la mission : aucune demande en 60 s (aucun dossier vide créé sur le NAS)', appels(A).length - a0, 0);
+
+  console.log('— Mise en place : A exporte, B importe');
+  await exporter(A); await fermerMenu(A);
   const id = (await etat(A)).id;
-  await saisir(B, '#m-fdm', FDM.replace('/', '')); await maj(B); await fermerMenu(B);
-  // la page vierge de B est retirée après la réception, l'étape reçue s'ouvre d'elle-même
-  verif('B a ouvert l\'étape de A', (await etat(B)).id, id);
+  await saisir(B, '#m-fdm', FDM.replace('/', '')); await importer(B); await fermerMenu(B);
+  verif('B a importé l\'étape de A', (await etat(B)).id, id);
   const hA0 = await hauteurAvion(A);
 
-  console.log('— C79 : B modifie, A est prévenu (vérification toutes les 30 s)');
-  await siege(B, 'siege:1:0'); await maj(B); await fermerMenu(B);
+  console.log('— C88 : B exporte, A est seulement prévenu (vérification toutes les 30 s)');
+  await siege(B, 'siege:1:0'); await exporter(B); await fermerMenu(B);
   const avantA = JSON.stringify(await etat(A));
   a0 = appels(A).length;
   await attendre30(A);
   const l1 = appels(A).slice(a0);
   verif('une seule demande en 30 s : lecture seule (aucun envoi, aucun « revenir »), avec le mot de passe enregistré', l1.map(x => [x.action, x.mdp, x.envois, x.revenir]), [['maj', true, 0, null]]);
-  vrai('bandeau « Modifié par XYZ à hh:mm (étape n) »', /^Modifié par XYZ à \d\d:\d\d \(étape \d+\)$/.test(await bandeau(A) || ''), await bandeau(A));
+  vrai('bandeau « Nouvelle version exportée par XYZ à hh:mm » avec « Importer » et une croix', /^Nouvelle version exportée par XYZ à \d\d:\d\d$/.test(await bandeau(A) || '') && await A.isVisible('#ba-importer') && await A.isVisible('#ba-fermer'), await bandeau(A));
   verif('pastille ORANGE sur ☰', await pastille(A), 'orange autre');
-  verif('rien n\'a changé à l\'écran tout seul', JSON.stringify(await etat(A)) === avantA, true);
+  verif('rien n\'a changé à l\'écran tout seul (aucune fusion)', JSON.stringify(await etat(A)) === avantA, true);
   verif('C78 : le bandeau ne fait pas défiler la page, l\'avion garde sa taille', await hauteurAvion(A), hA0);
   await A.screenshot({ path: 'tests/sorties/autre-ipad-bandeau.png' });
 
@@ -101,66 +120,44 @@ const FDM = '024/2030';
   await attendre30(A);
   verif('puis toutes les 30 s', appels(A).length - a0, 2);
 
-  console.log('— Refuser, puis MAJ');
-  await A.click('#ba-refus');
-  verif('Refuser : bandeau caché, mon écran gardé', [await bandeau(A), JSON.stringify(await etat(A)) === avantA], [null, true]);
+  console.log('— En pause quand le menu ou une fenêtre est ouvert');
+  await menu(A); a0 = appels(A).length;
+  await attendre30(A); await attendre30(A);
+  verif('menu ouvert : aucune demande en 60 s', appels(A).length - a0, 0);
+  await fermerMenu(A); await A.click('#btn-liste'); a0 = appels(A).length;
+  await attendre30(A);
+  verif('fenêtre ouverte : aucune demande en 30 s', appels(A).length - a0, 0);
+  await A.click('#l-f');
+
+  console.log('— La croix écarte cette version');
+  await A.click('#ba-fermer');
+  verif('croix : bandeau caché, mon écran gardé', [await bandeau(A), JSON.stringify(await etat(A)) === avantA], [null, true]);
   await attendre30(A);
   verif('la même version n\'est plus signalée', await bandeau(A), null);
-  await relire(); let nv = versions(id).length;
-  await maj(A); await relire();
-  verif('MAJ après Refuser : pas de question, ma version part et devient la dernière', [await A.locator('#cf-mienne').count(), versions(id).length - nv, versions(id).at(-1).tri], [0, 1, 'ABC']);
-  vrai('la version de XYZ reste dans l\'historique', versions(id).some(v => v.tri === 'XYZ'));
-  await fermerMenu(A);
-
-  console.log('— Version encore plus récente après Refuser');
-  await maj(B); await fermerMenu(B); // B reçoit la version de A
-  await siege(B, 'siege:2:0'); await maj(B); await fermerMenu(B);
+  await siege(B, 'siege:2:0'); await exporter(B); await fermerMenu(B);
   await attendre30(A);
-  vrai('nouvelle version de XYZ : le bandeau revient', (await bandeau(A) || '').startsWith('Modifié par XYZ'), await bandeau(A));
+  vrai('nouvel export de XYZ : le bandeau revient', (await bandeau(A) || '').startsWith('Nouvelle version exportée par XYZ'), await bandeau(A));
 
-  console.log('— Récupérer');
-  await A.click('#ba-recup'); await majFin(A); await A.waitForTimeout(200);
+  console.log('— « Importer » du bandeau');
+  const qi = await echanger(A, '#ba-importer');
   const eB = await etat(B), eA = await etat(A);
-  verif('Récupérer : A a la version de B (chargement identique), bandeau et pastille orange partis', [JSON.stringify(eA.charges) === JSON.stringify(eB.charges), await bandeau(A), await pastille(A)], [true, null, 'vert']);
-
-  console.log('— C80 : MAJ avec conflit');
-  await siege(A, 'siege:3:0'); // A modifie sans envoyer
-  await siege(B, 'siege:4:0'); await maj(B); await fermerMenu(B); // B modifie la même étape et envoie
+  verif('rien à perdre : sans question, A a la version de B, bandeau parti, pastille verte', [qi, JSON.stringify(eA.charges) === JSON.stringify(eB.charges), await bandeau(A), await pastille(A)], [null, true, null, 'vert']);
+  await siege(A, 'siege:3:0'); // A modifie sans exporter
+  await siege(B, 'siege:4:0'); await exporter(B); await fermerMenu(B);
+  await attendre30(A);
   const localA = JSON.stringify((await etat(A)).charges);
-  await relire(); nv = versions(id).length;
-  await menu(A); await A.click('#m-maj');
-  await A.locator('#cf-mienne').waitFor();
-  const txt = await A.textContent('#fenetre .conflit-txt');
-  vrai('question : « Le NAS a une version plus récente : XYZ à hh:mm (étape n, résumé) »', /^Le NAS a une version plus récente : XYZ à \d\d:\d\d \(étape \d+, \d+ pax · D\/L .+\)$/.test(txt), txt);
-  verif('trois boutons, Annuler rouge', await A.$$eval('#fenetre .actions button', t => t.map(x => [x.textContent, x.classList.contains('annuler')])), [['Récupérer la sienne', false], ['Envoyer la mienne', false], ['Annuler', true]]);
-  vrai('la fenêtre est par-dessus le menu', await A.evaluate(() => Number(getComputedStyle(document.querySelector('#fenetre')).zIndex) > Number(getComputedStyle(document.querySelector('#menu')).zIndex)));
-  await A.screenshot({ path: 'tests/sorties/autre-ipad-conflit.png' });
-  await A.click('#cf-annuler'); await majFin(A); await relire();
-  verif('Annuler : rien n\'est envoyé, rien ne change', [versions(id).length - nv, JSON.stringify((await etat(A)).charges) === localA, (await toast(A)).startsWith('MAJ annulée')], [0, true, true]);
-  await A.click('#m-maj'); await A.locator('#cf-mienne').waitFor(); await A.click('#cf-mienne'); await majFin(A); await relire();
-  verif('Envoyer la mienne : ma version devient la dernière, la sienne reste dans l\'historique', [versions(id).length - nv, versions(id).at(-1).tri, versions(id).at(-2).tri, JSON.stringify((await etat(A)).charges) === localA], [1, 'ABC', 'XYZ', true]);
-  // conflit de nouveau, cette fois « Récupérer la sienne »
-  await maj(B); await fermerMenu(B);
-  await siege(B, 'siege:5:0'); await maj(B); await fermerMenu(B);
-  await siege(A, 'siege:6:0');
-  const sienne = JSON.stringify((await etat(B)).charges);
-  await relire(); nv = versions(id).length;
-  await menu(A); await A.click('#m-maj'); await A.locator('#cf-sienne').waitFor(); await A.click('#cf-sienne'); await majFin(A); await A.waitForTimeout(200);
-  await relire();
-  const vs = versions(id).slice(nv);
-  // ma version n'est PAS envoyée : la dernière version du NAS reste la sienne (trigramme XYZ)
-  verif('Récupérer la sienne : rien n\'est envoyé pour cette étape, la dernière version du NAS reste celle de XYZ', [vs.length, versions(id).at(-1).tri], [0, 'XYZ']);
-  await menu(A);
-  const hist = await A.$$eval('#m-hist > div', t => t.map(x => x.textContent));
-  verif('A a maintenant la version de B ; la sienne est gardée sur cet iPad (Historique, bouton Reprendre)', [JSON.stringify((await etat(A)).charges) === sienne, hist.some(x => x.includes('gardée sur cet iPad')), await A.locator('#m-hist [data-reprendre]').count()], [true, true, 1]);
+  vrai('A modifié + nouvel export de XYZ : bandeau', !!(await bandeau(A)));
+  const q2 = await echanger(A, '#ba-importer', '#cf-non');
+  verif('« Importer » du bandeau : confirmation de perte ; Annuler = rien ne change', [q2, JSON.stringify((await etat(A)).charges) === localA], ['Tes modifications depuis ton dernier export seront perdues. Importer quand même ?', true]);
+  const q3 = await exporter(A, '#cf-non');
+  vrai('Exporter de A : « XYZ a exporté à hh:mm après ton dernier import. Remplacer sa version par la tienne ? »', /^XYZ a exporté à \d\d:\d\d après ton dernier import\. Remplacer sa version par la tienne \?$/.test(q3 || ''), q3);
+  verif('la confirmation est par-dessus le menu', A.dessus, true);
+  await relire(); const nv = versions(id).length;
+  await exporter(A, '#cf-oui'); await relire();
+  verif('Remplacer : la version de A devient la dernière du NAS (ABC), celle de XYZ reste dans l\'historique', [versions(id).length - nv, versions(id).at(-1).tri, versions(id).some(v => v.tri === 'XYZ')], [1, 'ABC', true]);
   await fermerMenu(A);
-
-  console.log('— MAJ sans conflit : pas de question');
-  await fermerMenu(A); await siege(A, 'siege:7:0');
-  await relire(); nv = versions(id).length;
-  await maj(A); await relire();
-  verif('rien de nouveau d\'un autre iPad : MAJ normale, aucune question', [await A.locator('#cf-mienne').count(), versions(id).length - nv, (await toast(A)).startsWith('MAJ faite')], [0, 1, true]);
-  await fermerMenu(A);
+  await attendre30(A);
+  verif('après mon export : plus de bandeau', await bandeau(A), null);
 
   console.log('— NAS injoignable : silence');
   s.etat.nasEteint = true;

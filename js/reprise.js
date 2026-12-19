@@ -1,6 +1,8 @@
 // Reprise du chargement entre deux versions « sœurs » (v1.7) : Pax ↔ Pax + Tank, Combi ↔ Combi + Tank.
 // Seul l'écran change : les cases reprises sont les mêmes cases du tableur, le calcul n'est pas touché.
 
+import { migrer, convertir, adapter } from './sieges.js';
+
 export const SOEURS = { 'Pax': 'Pax +Tank', 'Pax +Tank': 'Pax', 'Combi': 'Combi + Tank', 'Combi + Tank': 'Combi' };
 export const sontSoeurs = (de, vers) => SOEURS[de] === vers;
 
@@ -33,9 +35,12 @@ export function reprendreChargement(e, de, vers, defDe, defVers) {
   }
   e.charges[vers] = dst;
   // détail des bagages et place de chaque siège : repris pour les rangs qui existent dans « vers »
+  // (v1.15 : sièges remis sur le nombre de sièges du rang de « vers », cargo compris)
+  migrer(e);
+  const nSieges = new Map(defVers.rangs.map(r => [r.B, r.sieges]));
   for (const cle of ['bagages', 'sieges']) {
     const s = (e[cle] || {})[de] || {}, t = {};
-    for (const [k, v] of Object.entries(s)) if (cVers.has(k)) t[k] = JSON.parse(JSON.stringify(v));
+    for (const [k, v] of Object.entries(s)) if (cVers.has(k)) t[k] = cle === 'sieges' && nSieges.has(k) ? adapter(JSON.parse(JSON.stringify(v)), nSieges.get(k)) : JSON.parse(JSON.stringify(v));
     (e[cle] ??= {})[vers] = t;
   }
   // max du jour : ceux tapés par le pilote (sinon les max structuraux de « vers »)
@@ -79,10 +84,16 @@ export function copierChargement(src, dst, defSrc, defDst) {
     if (rD.has(role)) t[rD.get(role)] = ch[k]; else non.add(noms.get(k));
   }
   (dst.charges ??= {})[vd] = t;
-  // bagages par siège et place de chaque siège (rangés par la case des kg du rang)
+  // bagages par siège et place de chaque siège (rangés par la case des kg du rang). v1.15 : sièges lus dans le nouvel
+  // ordre (C82), nombre de sièges cargo (C81) compris, remis sur le nombre de sièges du rang de dst
+  migrer(dst);
+  const nSieges = new Map(defDst.rangs.map(r => [r.B, r.sieges]));
   for (const cle of ['bagages', 'sieges']) {
-    const sc = (src[cle] || {})[vs] || {}, r = {};
-    for (const [k, v] of Object.entries(sc)) if (vers.has(k)) r[vers.get(k)] = JSON.parse(JSON.stringify(v));
+    const sc = (cle === 'sieges' ? convertir(src) : (src[cle] || {}))[vs] || {}, r = {};
+    for (const [k, v] of Object.entries(sc)) if (vers.has(k)) {
+      const k2 = vers.get(k), c = JSON.parse(JSON.stringify(v));
+      r[k2] = cle === 'sieges' && nSieges.has(k2) ? adapter(c, nSieges.get(k2)) : c;
+    }
     (dst[cle] ??= {})[vd] = r;
   }
   return [...non];

@@ -189,20 +189,22 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   console.log('— Synchro par mission (faux NAS)');
   const appels0 = s.etat.appelsNas, avantMaj = sansModif(await etapes()).filter(e => e.mission !== mA.id);
-  await menu(); await p.click('#m-maj'); await p.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  vrai('MAJ de la mission A : envoyée (2 étapes)', (await toast()).startsWith('MAJ faite : 2 envoyées'), await toast());
+  await menu(); await p.click('#m-exporter'); await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled);
+  verif('Exporter la mission A : 2 étapes', await toast(), 'Mission exportée : 2 étapes.');
   const nas = s.etat.nas.missions;
   verif('sur le NAS : seulement la mission A, avec ses 2 étapes', [Object.keys(nas), Object.keys((nas[`024/${annee}`] || {}).etapes || {}).length], [[`024/${annee}`], 2]);
-  verif('la MAJ de A ne touche aucune autre mission de l\'iPad', sansModif(await etapes()).filter(e => e.mission !== mA.id), avantMaj);
+  verif('l\'export de A ne touche aucune autre mission de l\'iPad', sansModif(await etapes()).filter(e => e.mission !== mA.id), avantMaj);
   vrai('le champ « mission » (propre à l\'iPad) n\'est pas envoyé', !JSON.stringify(nas).includes(mA.id));
-  vrai('MAJ : des appels au faux NAS (jamais le vrai)', s.etat.appelsNas > appels0);
+  vrai('Exporter : des appels au faux NAS (jamais le vrai)', s.etat.appelsNas > appels0);
   // mission sans FDM : aucun appel
   await nouvelle({ nom: 'Sans numéro' });
   await menu();
-  verif('mission sans FDM : le menu dit « Saisis un n° de FDM pour synchroniser »', (await p.textContent('#m-etat')).includes('Saisis un n° de FDM pour synchroniser'), true);
+  verif('mission sans FDM : le menu dit « Saisis un n° de FDM pour exporter ou importer »', (await p.textContent('#m-etat')).includes('Saisis un n° de FDM pour exporter ou importer'), true);
   const appels1 = s.etat.appelsNas;
-  await p.click('#m-maj');
-  verif('mission sans FDM : MAJ sans aucun appel au NAS', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM pour synchroniser.', 0]);
+  await p.click('#m-exporter');
+  verif('mission sans FDM : Exporter sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM avant d\'exporter : rien n\'est envoyé.', 0]);
+  await p.click('#m-importer');
+  verif('mission sans FDM : Importer sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM avant d\'importer : rien ne change.', 0]);
   verif('pas de pastille pour une mission sans FDM', await p.$eval('#pastille-sync', x => x.hidden), true);
   await fermerMenu();
 

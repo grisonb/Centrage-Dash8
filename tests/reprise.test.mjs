@@ -23,7 +23,9 @@ const DX = (n, d0 = 82) => ({ ...D(n), rangs: Array.from({ length: n }, (_, i) =
 const src = { version: 'Pax', charges: { Pax: { P77: 1, O82: 2, Q82: 40, O83: 3, O101: 500, P78: 1 } }, bagages: { Pax: { Q82: { n: 2, p: 20 } } }, sieges: { Pax: { Q83: ['A', 'A', 'A', ''] } }, carbu: { dl: 1 } };
 const dst = { version: 'Pax', charges: { Pax: { O84: 4, O101: 9 } }, bagages: { Pax: {} }, sieges: { Pax: { Q84: ['A', 'A', 'A', 'A'] } }, carbu: { dl: 2 }, maxJour: { Pax: { zfw: 1 } }, vol: '7' };
 const n1 = copierChargement(src, dst, DX(3), DX(3));
-verif('copie même version : charge remplacée (ancienne effacée), bagages et sièges copiés', [dst.charges.Pax, dst.bagages.Pax, dst.sieges.Pax, n1], [{ P77: 1, P78: 1, O82: 2, Q82: 40, O83: 3, O101: 500 }, { Q82: { n: 2, p: 20 } }, { Q83: ['A', 'A', 'A', ''] }, []]);
+// v1.15 (C82) : rang placé par l'appli avant la 1.15 (à la suite) : redessiné dans le nouvel ordre (hublot haut, hublot
+// bas, couloir haut, couloir bas)
+verif('copie même version : charge remplacée (ancienne effacée), bagages et sièges copiés', [dst.charges.Pax, dst.bagages.Pax, dst.sieges.Pax, n1], [{ P77: 1, P78: 1, O82: 2, Q82: 40, O83: 3, O101: 500 }, { Q82: { n: 2, p: 20 } }, { Q83: ['A', 'A', '', 'A'] }, []]);
 verif('copie : carburant, max du jour, vol inchangés ; source intacte', [dst.carbu, dst.maxJour, dst.vol, src.charges.Pax.O82], [{ dl: 2 }, { Pax: { zfw: 1 } }, '7', 2]);
 const autre = { version: 'Combi', charges: { Combi: { O90: 1 } } };
 const n2 = copierChargement(src, autre, DX(3), { ...DX(1, 90), co: { A: 'Z1', E: 'Z2' }, soutes: [] });

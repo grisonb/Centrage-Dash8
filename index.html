@@ -79,8 +79,11 @@
   <section class="m-sec" id="sec-connexion"><h4>Connexion mission</h4>
   <label class="m-ligne"><span>Mon Trigramme</span><input id="m-tri" class="m-champ" maxlength="3" placeholder="ABC" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></label>
   <label class="m-ligne"><span>N° de FDM</span><input id="m-fdm" class="m-champ" maxlength="8" placeholder="000/2026" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
-  <!-- v1.12 (C67) : état de la synchro, bouton MAJ à droite ; v1.14 (C70) : texte aligné à droite, collé au bouton -->
-  <div class="m-maj"><div id="m-etat" class="m-etat"></div><button id="m-maj" class="btn maj" aria-label="MAJ" title="MAJ"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.2 3.6v4.4h-4.4"/></g></svg></button></div>
+  <!-- v1.15 (C88) : plus de MAJ : « Exporter » (vert, flèche vers le haut) et « Importer » (bleu, flèche vers le bas),
+       côte à côte ; à gauche, le dernier export (heure de Paris, trigramme) et « non exporté » -->
+  <div class="m-maj m-echange"><div id="m-etat" class="m-etat"></div>
+  <button id="m-exporter" class="btn ech exporter" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></g></svg><span>Exporter</span></button>
+  <button id="m-importer" class="btn ech importer" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15"/><path d="M5.5 12.5 12 19l6.5-6.5"/></g></svg><span>Importer</span></button></div>
   </section>
   <section class="m-sec" id="sec-hist"><h4>Historique de cette étape <span id="m-h-fdm"></span></h4>
   <div id="m-hist" class="m-liste"></div>
@@ -106,8 +109,9 @@
 <div id="voile" class="voile" hidden></div>
 <div id="fenetre" class="fenetre" hidden></div>
 <div id="toast" class="toast" hidden></div>
-<!-- v1.14 (C79) : un autre iPad a modifié la mission ouverte (rien ne change à l'écran tout seul) -->
-<div id="bandeau-autre" class="bandeau-autre" hidden role="status"><span id="ba-texte"></span><button id="ba-recup" class="ba-bt" type="button">Récupérer</button><button id="ba-refus" class="ba-bt refus" type="button">Refuser</button></div>
+<!-- v1.14 (C79), v1.15 (C88) : une nouvelle version de la mission a été exportée par un autre iPad : le bandeau PRÉVIENT
+     seulement (rien ne change à l'écran tout seul) ; « Importer » passe par la confirmation, la croix l'écarte -->
+<div id="bandeau-autre" class="bandeau-autre" hidden role="status"><span id="ba-texte"></span><button id="ba-importer" class="ba-bt" type="button">Importer</button><button id="ba-fermer" class="ba-bt croix" type="button" aria-label="Fermer">×</button></div>
 
 <script src="vendor/pdf-lib.min.js"></script>
 <script type="module" src="js/app.js"></script>

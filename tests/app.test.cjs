@@ -40,7 +40,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.14 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.15 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -278,7 +278,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C8 carburant affiché « 4 900 kg »', (await p.textContent('[data-champ="dl"]')).replace(/\s/g, ''), '4900kg');
   await p.click('[data-k="soute:pend"]');
   await pave('20');
-  verif('C8 « kg » dans le pavé de la penderie (jaune, dans l\'avion)', [(await p.textContent('#pv')).replace(/\s/g, ''), await fond('#pv')], ['20kg', 'rgb(255, 247, 179)']);
+  // v1.15 (C87) : la case kg est blanche, dans le cadre jaune pâle du clavier
+  verif('C8/C87 « kg » dans le pavé de la penderie (case blanche dans le cadre jaune du clavier)', [(await p.textContent('#pv')).replace(/\s/g, ''), await fond('#pv'), await fond('#fenetre .cadre-kp')], ['20kg', 'rgb(255, 255, 255)', 'rgb(255, 247, 179)']);
   await p.keyboard.press('Escape');
   const jD = '[data-jauge="Décollage"]';
   vrai('C7 masse / max en rouge', /\/ \d[\d ]* kg max/.test(await p.textContent(jD + ' .mx')) && (await p.$eval(jD + ' .mx', e => getComputedStyle(e).color)) === 'rgb(196, 22, 28)');
@@ -292,26 +293,25 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const av0 = await etat();
   vrai('corbeille juste avant ☰, tout à droite (C33, C37)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'btn-etape' && document.querySelector('#btn-corbeille').nextElementSibling.id === 'btn-menu' && !document.querySelector('#btn-menu').nextElementSibling));
   await p.click('#btn-corbeille');
-  verif('3 choix', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Tout effacer', 'Effacer le chargement', 'Annuler']);
+  // v1.15 (C83) : « Réinitialiser Chargement », « Supprimer cette Étape », « Supprimer toutes les Étapes », Annuler
+  verif('C83 3 choix + Annuler', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Réinitialiser Chargement', 'Supprimer cette Étape', 'Supprimer toutes les Étapes', 'Annuler']);
+  vrai('C83 plus de « Tout effacer » ni de « liste Centrages »', !/Tout effacer|liste « Centrages »|Centrages/.test(await p.textContent('#fenetre')));
   await p.click('#cb-annuler');
   verif('Annuler : rien ne change', JSON.stringify(await etat()), JSON.stringify(av0));
   await p.click('#btn-corbeille'); await p.click('#cb-charge');
   let e2 = await etat(); let c2 = (await calc()).c;
-  verif('Effacer le chargement : sièges, soutes vides, penderie 30', [Object.values(e2.charges).flatMap(Object.keys).length, c2.S98], [0, 30]);
-  verif('Effacer le chargement : le reste ne bouge pas', [e2.trajet, e2.vol, e2.date, e2.equipage, e2.carbu, e2.maxJour, e2.cdm, e2.indicatif, e2.version], [av0.trajet, av0.vol, av0.date, av0.equipage, av0.carbu, av0.maxJour, av0.cdm, av0.indicatif, av0.version]);
-  vrai('Effacer le chargement : nouveau centrage', e2.id !== av0.id);
+  verif('Réinitialiser Chargement : sièges, soutes vides, penderie 30', [Object.values(e2.charges).flatMap(Object.keys).length, c2.S98], [0, 30]);
+  verif('Réinitialiser Chargement : le reste ne bouge pas', [e2.trajet, e2.vol, e2.date, e2.equipage, e2.carbu, e2.maxJour, e2.cdm, e2.indicatif, e2.version], [av0.trajet, av0.vol, av0.date, av0.equipage, av0.carbu, av0.maxJour, av0.cdm, av0.indicatif, av0.version]);
+  verif('Réinitialiser Chargement : même étape (pas de nouvelle étape)', e2.id, av0.id);
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  vrai('C83 2e confirmation rouge « Supprimer la mission … et ses N étapes ? »', /^Supprimer la mission .+ et (ses \d+ étapes|son étape) \?$/.test(await p.textContent('#cb2-texte')) && (await fond('#cb2-oui')) === 'rgb(211, 47, 47)', await p.textContent('#cb2-texte'));
+  await p.click('#cb2-oui');
   e2 = await etat(); c2 = (await calc()).c;
-  verif('Tout effacer : champs vides', [e2.trajet, e2.vol, e2.equipage, e2.carbu.dl, e2.carbu.etape, Object.keys(e2.maxJour).length, Object.values(e2.charges).flatMap(Object.keys).length], ['', '', '', null, null, 0, 0]);
-  verif('Tout effacer : date du jour', e2.date, new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
-  verif('Tout effacer : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
-  verif('Tout effacer : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
-  await p.click('#btn-liste');
-  vrai('centrage enregistré intact dans la liste', (await p.textContent('#l-liste')).includes('LFMQ-LFKB · vol 7'));
-  await p.keyboard.press('Escape');
-  vrai('Échap ferme la liste', await p.locator('#fenetre').isHidden());
-  await p.click('#btn-liste'); await p.locator('#l-liste [data-id]', { hasText: 'vol 7' }).first().locator('[data-ouvrir]').click();
-  verif('centrage enregistré rouvert tel quel', [(await etat()).maxJour, (await etat()).charges], [av0.maxJour, av0.charges]);
+  verif('Supprimer toutes les Étapes : nouvelle mission vide', [e2.trajet, e2.vol, e2.equipage, e2.carbu.dl, e2.carbu.etape, Object.keys(e2.maxJour).length, Object.values(e2.charges).flatMap(Object.keys).length], ['', '', '', null, null, 0, 0]);
+  verif('Supprimer toutes les Étapes : date du jour', e2.date, new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' }));
+  verif('Supprimer toutes les Étapes : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
+  verif('Supprimer toutes les Étapes : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
+  verif('Supprimer toutes les Étapes : étape 1 / 1', await p.textContent('#btn-liste'), 'Étape 1 / 1');
 
   // ---------------------------------------------------------------- v1.4 : C13 à C20
   console.log('— Version 1.4');
@@ -351,7 +351,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C20 bagages : 3 passagers → 4 grisé', await p.$$eval('#fenetre [data-g]', t => t.map(x => x.disabled)), [false, false, false, false, true]);
   const totAvant = await p.textContent('#rg-total b');
   await p.click('#fenetre [data-g="2"]');
-  vrai('C20 poids non tapé : case rouge, pavé ouvert', await p.$eval('#rg-p', b => b.classList.contains('manque')) && (await p.locator('#rg .kp').count()) === 1);
+  // v1.15 (C86) : plus de case rose / rouge : case normale, clavier ouvert
+  vrai('C20/C86 poids non tapé : case normale (blanche, pas rouge), pavé ouvert', await p.$eval('#rg-p', b => !b.classList.contains('manque') && getComputedStyle(b).backgroundColor === 'rgb(255, 255, 255)' && b.getBoundingClientRect().height >= 40) && (await p.locator('#rg .kp').count()) === 1);
   await p.click('#rg-ok');
   vrai('C20 OK refusé sans poids, message clair', (await p.locator('#rg').count()) === 1 && (await p.textContent('#toast')).includes('poids par bagage'));
   await pave('12');
@@ -481,7 +482,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     const [bas, vue, doc] = await p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
     vrai(`C30 ${nom} : écran entier, sans défilement`, bas <= vue && doc <= vue, `bas ${Math.round(bas)} / ${vue}, page ${doc}`);
   };
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
   await ecranEntier('avion vide');
   const uneLigne = async (nom, mini = 9.5) => {
     const [h, sw, cw, fs] = await p.$eval('#resume', r => [r.getBoundingClientRect().height, r.scrollWidth, r.clientWidth, parseFloat(r.style.fontSize || getComputedStyle(r).fontSize)]);
@@ -528,7 +529,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const ouverte = () => p.evaluate(() => !document.querySelector('#fenetre').hidden);
   // Hauteur de page (règle absolue) : à 1080 × 810 (barre d'état ôtée), l'écran tient sans défiler (v1.8 : plus de gros bouton en bas)
   await p.setViewportSize({ width: 1080, height: 810 - 24 });
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
   const basBouton = () => p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, document.documentElement.scrollHeight, innerHeight]);
   let [bas17, doc17, vue17] = await basBouton();
   vrai('hauteur : avion vide, écran entier sans défilement', bas17 <= vue17 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
@@ -569,14 +570,14 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const cab = await p.$eval('#cabine svg', s => { const r = s.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, vue: innerWidth }; });
   vrai('C42/C59 avion plus haut (v1.9 : 170 points ; v1.11 : ≈ 210 ; v1.12 : ≈ 216 avec la ligne des masses), toujours bord à bord', cab.h >= 214 && cab.h <= 218 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
   const fus = await p.$eval('#cabine svg path[fill="#fff"]', x => x.getBoundingClientRect().height);
-  vrai('C60 fuselage plus haut (v1.9 : 126 points ; v1.11 : ≈ 155 points)', fus >= 153 && fus <= 158, fus.toFixed(1));
+  vrai('C60 fuselage plus haut (v1.9 : 126 points ; v1.11 : ≈ 155 points ; v1.15 : 160 à 190 selon la place)', fus >= 160 && fus <= 191, fus.toFixed(1));
   const ecart = await p.evaluate(() => [[0, 1], [2, 3]].map(([a, b]) => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(b).top - r(a).bottom; }));
   // v1.14 (C72) : ≈ 9 points quand la place le permet ; quand elle manque (ici : alertes affichées), les écarts se
   // resserrent d'abord (au moins 5 points), les sièges gardent leur taille
   const serre = await p.$eval('#cabine svg', x => 473 - x.viewBox.baseVal.height);
   vrai('C60/C72 espace hublot / couloir (v1.9 : 6 points entre coussins ; ≈ 9 points, au moins 5 quand la place manque)', serre > 0 ? ecart.every(x => x >= 5 && x <= 9.8) : ecart.every(x => x >= 8.5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ` pt entre coussins (repris : ${serre})`);
   const taille = await p.$eval('[data-k="siege:5:0"] rect:not([fill="transparent"])', x => { const r = x.getBoundingClientRect(), k = x.ownerSVGElement.getBoundingClientRect().width / 2102; return [r.width / k, r.height / k].map(v => Math.round(v)).join('×'); });
-  verif('C57/C60/C63/C72 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40 ; v1.12 : 61 × 40 ; v1.14 : 61 × 52)', taille, '61×52');
+  verif('C57/C60/C63/C72/C89 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40 ; v1.12 : 61 × 40 ; v1.14 : 61 × 52 ; v1.15 : 67 × 57)', taille, '67×57');
   const z9 = [];
   for (const j of [0, 1, 2, 3]) z9.push(await zone(`[data-k="siege:5:${j}"]`));
   vrai('C42 zones de toucher agrandies : hublot ≥ 38 pt, couloir ≥ 26 pt de haut', z9.every(z => z[0] >= 33) && z9[0][1] >= 38 && z9[1][1] >= 26 && z9[2][1] >= 29 && z9[3][1] >= 29, z9.map(z => z.join('×')).join(', '));
@@ -602,14 +603,15 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C55 version choisie : bleu plein ; indisponibles : blanc en pointillés, texte grisé', fondChip.filter(x => x.on).every(x => x.fond === 'rgb(11, 79, 138)') && fondChip.filter(x => x.off).every(x => x.fond === 'rgb(255, 255, 255)' && x.bord === 'dashed' && x.texte === 'rgb(168, 177, 188)'));
   await p.click('#btn-menu'); await p.waitForTimeout(300);
   verif('C45 plus de liste des centrages dans le menu', [await p.locator('#menu #m-liste, #menu #l-liste').count(), (await p.textContent('#menu')).includes('Centrages enregistrés')], [0, false]);
-  verif('C52 ordre de « Connexion mission » : Trigramme, FDM, MAJ, Mot de Passe, Oublier', await p.evaluate(() => {
-    const a = ['m-tri', 'm-fdm', 'm-maj', 'm-mdp', 'm-oublier'].map(id => document.getElementById(id));
-    return a.every((x, i) => i === 0 || (a[i - 1].compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING)) && document.querySelector('#m-maj').parentElement.contains(document.querySelector('#m-etat'));
+  verif('C52/C88 ordre de « Connexion mission » : Trigramme, FDM, Exporter, Importer, Mot de Passe, Oublier', await p.evaluate(() => {
+    const a = ['m-tri', 'm-fdm', 'm-exporter', 'm-importer', 'm-mdp', 'm-oublier'].map(id => document.getElementById(id));
+    return a.every((x, i) => i === 0 || (a[i - 1].compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING)) && document.querySelector('#m-exporter').parentElement.contains(document.querySelector('#m-etat'));
   }), true);
   verif('C54 libellés « Mon Trigramme » et « Mot de Passe »', await p.evaluate(() => [document.querySelector('#m-tri').closest('.m-ligne').firstElementChild.textContent, document.querySelector('label[for="m-mdp"]').textContent]), ['Mon Trigramme', 'Mot de Passe']);
-  const maj = await p.$eval('#m-maj', b => ({ fond: getComputedStyle(b).backgroundColor, texte: b.textContent.trim(), svg: !!b.querySelector('svg path'), trait: b.querySelector('svg g').getAttribute('stroke') }));
-  verif('C53 MAJ : fond vert #1a9e4a, flèche ronde blanche dessinée, sans texte ni emoji', maj, { fond: 'rgb(26, 158, 74)', texte: '', svg: true, trait: '#fff' });
-  vrai('C53 la flèche tourne pendant la MAJ', await p.evaluate(() => { const b = document.querySelector('#m-maj'); b.classList.add('tourne'); const a = getComputedStyle(b.querySelector('svg')).animationName; b.classList.remove('tourne'); return a === 'tourne-maj' && getComputedStyle(b.querySelector('svg')).animationName === 'none'; }));
+  // v1.15 (C88) : plus de bouton MAJ : Exporter (vert, flèche vers le haut) et Importer (bleu, flèche vers le bas)
+  const ech = await p.evaluate(() => ['#m-exporter', '#m-importer'].map(id => { const b = document.querySelector(id); return { fond: getComputedStyle(b).backgroundColor, texte: b.textContent.trim(), svg: !!b.querySelector('svg path') }; }));
+  verif('C88 Exporter vert et Importer bleu, avec leur flèche', ech, [{ fond: 'rgb(26, 158, 74)', texte: 'Exporter', svg: true }, { fond: 'rgb(29, 95, 209)', texte: 'Importer', svg: true }]);
+  verif('C88 plus de bouton MAJ', await p.locator('#m-maj').count(), 0);
   verif('C44/C51 plus de petits textes gris, case du mot de passe sans texte dedans', await p.evaluate(() => [document.querySelector('#menu').textContent.includes('gardé sur cet iPad') || document.querySelector('#menu').textContent.includes('Gardé sur cet iPad'), document.querySelector('#m-mdp').placeholder, !!document.querySelector('#m-mdp-note')]), [false, '', false]);
   await capture('18-v110-menu');
   await p.click('#m-fermer');
@@ -618,7 +620,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C50 titre ≈ taille de la valeur en kg, bandeau pas plus haut', tMB[0] === tMB[1] && tMB[2] <= 80, tMB.join(' / '));
   verif('C48 à l\'écran : « PSC Avt. » et « PSC Arr. », plus de « steward »', await p.evaluate(() => [[...document.querySelectorAll('[data-k^="steward:"] text')].map(t => t.textContent).filter(t => t.length > 1), /steward/i.test(document.body.innerText)]), [['PSC Avt.', 'PSC Arr.'], false]);
   const casesAv = await p.evaluate(() => ['galley', 'cpt2', 'pend'].map(k => { const r = document.querySelector(`[data-k="soute:${k}"] rect`).getBoundingClientRect(); return [r.width, r.height]; }));
-  vrai('C47 cases avant agrandies (Galley et CPT2 ≥ 60 × 44 pt, P ≥ 37 × 46 pt)', casesAv[0][0] >= 60 && casesAv[1][0] >= 60 && casesAv[0][1] >= 44 && casesAv[1][1] >= 44 && casesAv[2][0] >= 37 && casesAv[2][1] >= 46, casesAv.map(a => a.map(v => v.toFixed(1)).join('×')).join(', '));
+  // v1.15 (C89) : les rangs plus larges prennent un peu de largeur aux cases avant (≈ 56 points)
+  vrai('C47 cases avant agrandies (Galley et CPT2 ≥ 54 × 44 pt, P ≥ 37 × 46 pt)', casesAv[0][0] >= 54 && casesAv[1][0] >= 54 && casesAv[0][1] >= 44 && casesAv[1][1] >= 44 && casesAv[2][0] >= 37 && casesAv[2][1] >= 46, casesAv.map(a => a.map(v => v.toFixed(1)).join('×')).join(', '));
   vrai('C47 cases avant : pas sur le siège PSC Avt. ni sur le rang 3', await p.evaluate(() => {
     const R = s => document.querySelector(s).getBoundingClientRect(), sep = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
     const cases = ['galley', 'cpt2', 'pend'].map(k => R(`[data-k="soute:${k}"] rect`)), autres = [R('[data-k="steward:P78"] rect'), R('[data-k="siege:0:0"] rect'), R('[data-k="siege:0:3"] rect'), R('[data-k="rang:0"] text')];
@@ -627,7 +630,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C47 textes plus gros (nom ≈ n° de rang)', await p.evaluate(() => { const n = parseFloat(document.querySelector('[data-k="soute:galley"] text').getAttribute('font-size')); return n >= 22 && n <= 28 && document.querySelector('[data-k="rang:0"] text').getAttribute('font-size') === '24'; }));
   await p.click('[data-k="soute:galley"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case Galley se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
   await p.click('[data-k="soute:pend"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case P se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); // rangs vides
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui'); // rangs vides
   const allee = await p.evaluate(() => {
     const R = e => e.getBoundingClientRect(), mi = r => (r.top + r.bottom) / 2;
     const h = R(document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])')).bottom, b = R(document.querySelector('[data-k="siege:5:2"] rect:not([fill="transparent"])')).top;
@@ -646,16 +649,16 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.14 vue plus récente que 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.14' && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.15 vue plus récente que 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.15' && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
   const coussin = (i, j) => R(`[data-k="siege:${i}:${j}"] rect:not([fill="transparent"])`);
   // C57 : sièges plus larges, moins d'espace entre deux rangs
   const c50 = await coussin(5, 0), c60 = await coussin(6, 0);
-  vrai('C57/C63 sièges plus larges dans le sens de l\'avion (v1.10 : 22,4 pt ; v1.11 : 28 ; v1.12 : ≈ 31)', c50.w >= 30.5 && c50.w <= 33, c50.w.toFixed(1));
-  vrai('C57/C63 petit espace visible entre deux rangs (v1.10 : 11,7 pt ; v1.11 : 6 ; v1.12 : ≈ 4)', c60.l - c50.r >= 3.8 && c60.l - c50.r <= 6, (c60.l - c50.r).toFixed(1));
-  vrai('C60/C72 sièges plus hauts (v1.10 : 16,3 pt ; v1.12 : ≈ 20 pt ; v1.14 : 26 à 28 pt)', c50.h >= 26 && c50.h <= 28, c50.h.toFixed(1));
+  vrai('C57/C63/C89 sièges plus larges dans le sens de l\'avion (v1.10 : 22,4 pt ; v1.11 : 28 ; v1.12 : ≈ 31 ; v1.15 : ≈ 34)', c50.w >= 33.5 && c50.w <= 34.5, c50.w.toFixed(1));
+  vrai('C57/C63 petit espace visible entre deux rangs (v1.10 : 11,7 pt ; v1.11 : 6 ; v1.12 : ≈ 4 ; v1.15 : ≈ 3)', c60.l - c50.r >= 2.8 && c60.l - c50.r <= 6, (c60.l - c50.r).toFixed(1));
+  vrai('C60/C72/C89 sièges plus hauts (v1.10 : 16,3 pt ; v1.12 : ≈ 20 pt ; v1.14 : ≈ 26,4 pt ; v1.15 : ≈ 29 pt)', c50.h >= 28.5 && c50.h <= 29.5, c50.h.toFixed(1));
   const aligne = await p.evaluate(() => {
     const ecarts = [];
     document.querySelectorAll('[data-k^="rang:"]:not(.plus)').forEach(g => {
@@ -675,7 +678,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C58 dernier rang juste avant le siège PSC Arr. (petit espace 4 à 12 pt)', psc.l - dernier.r >= 4 && psc.l - dernier.r <= 12, (psc.l - dernier.r).toFixed(1));
   const premier = await coussin(0, 0), cpt2 = await R('[data-k="soute:cpt2"] rect'), pend = await R('[data-k="soute:pend"] rect'), galley = await R('[data-k="soute:galley"] rect');
   vrai('C58/C63 petit espace net entre CPT 2 / P et le premier rang (v1.11 : 36 pt ; v1.12 : place reprise par les sièges, ≥ 6 pt)', premier.l - cpt2.r >= 6 && premier.l - pend.r >= 6, `${(premier.l - cpt2.r).toFixed(1)} / ${(premier.l - pend.r).toFixed(1)}`);
-  vrai('C58/C60 cases avant au moins aussi grandes qu\'en 1.10 (Galley 72,7 × 46,7 ; P 39,6 × 49,8)', galley.w >= 72.5 && galley.h >= 46.7 && pend.w >= 39.5 && pend.h >= 49.8, `Galley ${galley.w.toFixed(1)} × ${galley.h.toFixed(1)}, P ${pend.w.toFixed(1)} × ${pend.h.toFixed(1)}`);
+  vrai('C58/C60 cases avant (v1.15 : Galley ≥ 54 de large, plus haute qu\'en 1.10 ; P 39,6 × 49,8)', galley.w >= 54 && galley.h >= 46.7 && pend.w >= 39.5 && pend.h >= 49.8, `Galley ${galley.w.toFixed(1)} × ${galley.h.toFixed(1)}, P ${pend.w.toFixed(1)} × ${pend.h.toFixed(1)}`);
   const pscArr = await R('[data-k="steward:P79"] rect[fill="transparent"]'), zDernier = await R('[data-k="siege:15:0"] rect[fill="transparent"]');
   vrai('C58 zone de toucher PSC Arr. après celle du dernier rang', pscArr.l >= zDernier.r - 0.5, `${pscArr.l.toFixed(1)} / ${zDernier.r.toFixed(1)}`);
   // C60 : allée plus large, RANG toujours centré (contrôle C49 plus haut), « + » décollés, zones de toucher
@@ -759,7 +762,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.keyboard.press('Escape');
   verif('C56 aucun défilement de côté ni zoom', await p.evaluate(() => [scrollX, document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.main')).touchAction]), [0, true, 'pan-y']);
   await capture('20-v111-ecran');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
   // ---------------------------------------------------------------- v1.12 : C62 à C64 (écran seulement)
   console.log('— Version 1.12 (dessin)');
   const cargoRang = async (i, kgs) => { await p.click(`[data-k="rang:${i}"]`); await p.click('#fenetre [data-mode="cargo"]'); await pave(kgs); await p.click('#rg-ok'); };
@@ -786,7 +789,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   });
   vrai('C62 masses du rang hélice et des voisins + « zone hélice » : aucun chevauchement, tout au-dessus du fuselage', chev.n === 4 && !chev.pb.length, JSON.stringify(chev));
   await capture('21-v112-masses');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
   // C63 : PSC Avt., PSC Arr. et JS exactement de la taille des sièges passagers
   const siegeTaille = sel => p.$eval(sel, g => { const r = g.querySelector('rect:not([fill="transparent"])').getBoundingClientRect(); return [r.width, r.height]; });
   const tp = await siegeTaille('[data-k="siege:5:0"]'), tav = await siegeTaille('[data-k="steward:P78"]'), tar = await siegeTaille('[data-k="steward:P79"]'), tjs = await siegeTaille('[data-k="co"]');
@@ -803,11 +806,11 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   // C35 : siège du CO
   vrai('C35/C64 CO : siège dessiné, libellé « JS » dessous (v1.12)', await p.evaluate(() => {
-    const g = document.querySelector('[data-k="co"]'), r = g.querySelector('rect[width="61"]'), t = [...g.querySelectorAll('text')].find(x => x.textContent === 'JS');
+    const g = document.querySelector('[data-k="co"]'), r = g.querySelector('rect[width="67"]'), t = [...g.querySelectorAll('text')].find(x => x.textContent === 'JS');
     return r && t && t.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 1 && g.dataset.etat === 'v' && r.getAttribute('fill') === '#fff';
   }));
   await p.click('[data-k="co"]');
-  verif('C35 CO occupé : bleu « A », compté', [await p.getAttribute('[data-k="co"]', 'data-etat'), await p.$eval('[data-k="co"] rect[width="61"]', r => r.getAttribute('fill')), (await ch17('Pax')).P77], ['A', '#1d5fd1', 1]);
+  verif('C35 CO occupé : bleu « A », compté', [await p.getAttribute('[data-k="co"]', 'data-etat'), await p.$eval('[data-k="co"] rect[width="67"]', r => r.getAttribute('fill')), (await ch17('Pax')).P77], ['A', '#1d5fd1', 1]);
   await p.click('[data-k="co"]'); await p.click('[data-k="co"]');
   verif('C35 CO : toucher inchangé (vide → adulte → enfant → vide)', await p.getAttribute('[data-k="co"]', 'data-etat'), 'v');
 
@@ -831,7 +834,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C36 appui long : le siège n\'a pas tourné', await etats(3), 'vvvv');
   vrai('C36 pas de loupe ni de sélection iOS', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#cabine')); return (c.webkitUserSelect || c.userSelect) === 'none'; }) && /\.cabine, #cabine \{[^}]*-webkit-touch-callout: none/.test(await p.evaluate(() => fetch('css/app.css').then(r => r.text()))));
   await p.click('#sg [data-c="B"]'); // tout de suite après l'appui long : le toucher compte
-  vrai('C36 Bagage : case du poids et clavier dessous', await p.locator('#sg-p').count() === 1 && await p.locator('#sg .pave-petit .kp').count() === 1);
+  vrai('C36/C87 Bagage : case du poids et clavier dessous, dans le cadre du clavier', await p.locator('#sg .cadre-kp #sg-p').count() === 1 && await p.locator('#sg .cadre-kp .kp').count() === 1);
   await p.click('#sg-ok');
   vrai('C36 bagage sans poids refusé', await ouverte());
   await pave('20'); await p.click('#sg-ok');
@@ -854,13 +857,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     return { dx: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2), d: c.width, l: r.width, h: r.height, hors: c.top >= f.bottom - 1 }; }));
   verif('C36 un « + » par rang (16)', plus.length, 16);
   vrai('C36 « + » alignés sur les rangs, sous le fuselage', plus.every(x => x.dx < 1 && x.hors));
-  vrai('C36 « + » : cercle ≈ 27 points, zone de toucher ≥ 30 points', plus.every(x => x.d >= 26.5 && x.l >= 30 && x.h >= 30), `cercle ${plus[0].d.toFixed(1)}, zone ${plus[0].l.toFixed(1)} × ${plus[0].h.toFixed(1)}`);
+  vrai('C36 « + » : cercle ≈ 25 à 29 points (v1.15 : un peu plus petit si la place manque), zone de toucher ≥ 30 points', plus.every(x => x.d >= 24 && x.l >= 30 && x.h >= 30), `cercle ${plus[0].d.toFixed(1)}, zone ${plus[0].l.toFixed(1)} × ${plus[0].h.toFixed(1)}`);
   vrai('C36 « zone hélice » au-dessus du rang 7', await p.evaluate(() => { const t = [...document.querySelectorAll('.cabine text')].find(x => x.textContent === 'zone hélice'); return t.getBoundingClientRect().bottom <= document.querySelector('[data-k="siege:4:0"] rect:not([fill="transparent"])').getBoundingClientRect().top; }));
   await p.click('.plus[data-k="rang:3"]');
   vrai('C36 « + » ouvre la fenêtre « Rang 6 », bagages des sièges indiqués', (await p.textContent('#rg h2')) === 'Rang 6' && (await p.textContent('#rg-sacs')).includes('2 (35 kg)'));
   vrai('C36 fenêtre du rang : places prises par les bagages', await p.locator('#rg [data-a="3"]').isDisabled() && !(await p.locator('#rg [data-a="2"]').isDisabled()));
   await p.click('#rg [data-a="2"]'); await p.click('#rg-ok');
-  verif('C36 après la fenêtre du rang : adultes, enfants, puis bagages', [await etats(3), (await ch17('Pax')).O85, (await ch17('Pax')).Q85], ['AABB', 2, 35]);
+  verif('C36/C82 après la fenêtre du rang : adultes aux hublots, puis bagages au couloir (ordre de remplissage)', [await etats(3), (await ch17('Pax')).O85, (await ch17('Pax')).Q85], ['ABBA', 2, 35]);
   { const [x, y] = await p.$eval('[data-k="rang:4"] text', t => { const r = t.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; }); await p.mouse.click(x, y); } // toucher du doigt sur le n° 7
   vrai('C36 toucher le n° du rang ouvre aussi la fenêtre', (await p.textContent('#rg h2')) === 'Rang 7'); await p.click('#rg-a');
   // rang CARGO
@@ -917,7 +920,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#versions [data-version="Combi"]');
   verif('C34 Combi + Tank → Combi : aller-retour sans perte', [trie((await etat()).charges.Combi), await dessinT()], [trie(combi.charges.Combi), dessinC]);
   await p.selectOption('#indicatif', 'MILAN 78'); await p.click('#versions [data-version="Pax"]');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
   await p.setViewportSize({ width: 1180, height: 820 });
 
   console.log('— Feuille de centrage');

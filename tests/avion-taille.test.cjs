@@ -33,7 +33,12 @@ const verif = (nom, obtenu, attendu) => {
     const mesure = () => p.evaluate(() => { const v = document.querySelector('#cabine svg'); return { h: Math.round(v.getBoundingClientRect().height), max: v.style.maxHeight, defile: document.documentElement.scrollHeight > document.documentElement.clientHeight }; });
     const menu = async () => { if (await p.locator('#menu').isHidden()) { await p.click('#btn-menu'); await p.waitForTimeout(250); } };
     const fermerMenu = async () => { if (await p.locator('#menu').isVisible()) await p.click('#m-fermer'); };
-    const maj = async () => { await menu(); await p.click('#m-maj'); await p.waitForFunction(() => !document.querySelector('#m-maj').disabled); };
+    const maj = async () => // v1.15 : Exporter remplace MAJ
+      {
+        await menu(); await p.click('#m-exporter');
+        await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled || !!document.querySelector('#cf-oui'));
+        if (await p.locator('#cf-oui').count()) { await p.click('#cf-oui'); await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled); }
+      };
     const reglage = (k, v) => p.evaluate(([k, v]) => { const r = JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}'); if (v === null) delete r[k]; else r[k] = v; delete r.refusMdp; localStorage.setItem('centrage-dash8.synchro', JSON.stringify(r)); }, [k, v]);
     const cas = async (nom, attente = 400) => { await p.waitForTimeout(attente); const m = await mesure(); verif(`${nom} : avion à sa taille, page sans défilement`, [m.h, m.defile], [h0, false]); return m; };
 
@@ -42,16 +47,17 @@ const verif = (nom, obtenu, attendu) => {
     await reglage('tri', 'ABC'); await reglage('mdp', MDP_TEST);
     await menu(); await p.fill('#m-fdm', ''); await p.locator('#m-fdm').pressSequentially('0252030'); await p.$eval('#m-fdm', el => el.blur());
     await fermerMenu(); await p.click('[data-k="siege:0:0"]');
-    await maj(); await cas('MAJ réussie (menu ouvert)');
+    await maj(); await cas('Export réussi (menu ouvert)');
     await fermerMenu(); await cas('menu fermé');
-    await reglage('mdp', 'mauvais-mdp-2030'); await maj(); await cas('MAJ refusée (mot de passe)'); await fermerMenu();
+    await reglage('mdp', 'mauvais-mdp-2030'); await maj(); await cas('Export refusé (mot de passe)'); await fermerMenu();
     await reglage('mdp', MDP_TEST);
     s.etat.nasEteint = true; await maj(); await cas('NAS injoignable'); await fermerMenu(); s.etat.nasEteint = false;
-    // LE cas du bug : MAJ terminée pendant que le clavier est ouvert (après avoir tapé le n° de FDM ou le mot de passe)
+    // LE cas du bug : échange (v1.15 : Exporter) terminé pendant que le clavier est ouvert (après avoir tapé le n° de FDM ou le mot de passe)
     await p.click('[data-k="siege:0:1"]');
     await menu(); await p.evaluate(() => { window.__clavier = 380; });
-    await p.click('#m-maj'); await p.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-    await cas('MAJ terminée clavier ouvert');
+    await p.click('#m-exporter'); await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled || !!document.querySelector('#cf-oui'));
+    if (await p.locator('#cf-oui').count()) { await p.click('#cf-oui'); await p.waitForFunction(() => !document.querySelector('#m-exporter').disabled); }
+    await cas('Export terminé clavier ouvert');
     await p.evaluate(() => { window.__clavier = 0; document.activeElement && document.activeElement.blur(); });
     await fermerMenu(); await cas('clavier fermé, menu fermé', 600);
     // mise à jour de version : l'appli se relance, hauteur visible réduite au premier dessin

@@ -80,12 +80,12 @@ const vrai = (nom, c, detail = '') => { if (c) ok++; else { ko++; console.log(`K
     await p.selectOption('#indicatif', ind);
     for (const v of versions) {
       await p.click(`#versions [data-version="${v}"]`);
-      await p.click('#btn-corbeille'); await p.click('#cb-tout');
+      await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
       await controler(`${ind} ${v} vide`);
       const mv = await mesures();
       if (mv.siege) {
         const ec = await p.evaluate(() => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(1).top - r(0).bottom; });
-        vrai(`${ind} ${v} vide : siège 31 × 26 à 28 points, allée ≈ 42, 9 points entre les sièges d'une paire (rien de resserré)`, Math.abs(mv.siege[0] - 31) < 1 && mv.siege[1] >= 26 && mv.siege[1] <= 28.5 && Math.abs(mv.allee - 41.7) < 1 && ec >= 8.5 && ec <= 9.8, JSON.stringify([mv.siege, mv.allee, ec]));
+        vrai(`${ind} ${v} vide : siège ≈ 34 × 29 points (C89, +10 %), allée ≈ 42, 9 points entre les sièges d'une paire (rien de resserré)`, Math.abs(mv.siege[0] - 34) < 1 && mv.siege[1] >= 28.5 && mv.siege[1] <= 29.5 && Math.abs(mv.allee - 41.7) < 1 && ec >= 8.5 && ec <= 9.8, JSON.stringify([mv.siege, mv.allee, ec]));
       }
       vrai(`${ind} ${v} vide : avion jamais réduit`, await p.$eval('#cabine svg', x => !x.style.maxHeight));
       await charger(v); await redessiner(v);
@@ -95,10 +95,11 @@ const vrai = (nom, c, detail = '') => { if (c) ok++; else { ko++; console.log(`K
       const libreAvion = await p.evaluate(() => { const v = document.querySelector('.card.vol'), r = v.getBoundingClientRect(); return Math.round(r.height - 2 - [...v.children].reduce((t, x) => t + x.getBoundingClientRect().height, 0)); });
       console.log(`    place libre dans le cadre de l'avion : ${libreAvion} · alertes ${await p.$eval('#alertes-tableur', x => Math.round(x.getBoundingClientRect().height))}`);
       console.log(`  ${ind} ${v.padEnd(13)} très chargé : page ${m.doc} / ${m.vue} · bas des cases ${m.bas.toFixed(1)} · cadre avion ${m.cadre.toFixed(1)} · avion ${m.avion.toFixed(1)} (réduit : ${red})${m.siege ? ` · siège ${m.siege.map(x => x.toFixed(1)).join(' × ')} · allée ${m.allee.toFixed(1)}` : ''}`);
-      // v1.14 (C72) : sièges plus hauts (≈ 26 à 28 points), jamais réduits, même dans le pire cas (alertes, hors enveloppe)
+      // v1.14 (C72) : sièges plus hauts, jamais réduits, même dans le pire cas (alertes, hors enveloppe)
+      // v1.15 (C89) : ≈ 34 × 29 points ; l'allée ne descend pas sous son minimum de la 1.14 (30 points)
       vrai(`${ind} ${v} très chargé : avion jamais réduit`, red === 'non', red);
       // pire cas (alertes rouges affichées) : l'allée se resserre (jusqu'à ≈ 28 points), jamais les sièges
-      if (m.siege) vrai(`${ind} ${v} très chargé : siège 31 × 26 à 28 points, allée resserrée ≥ 28`, Math.abs(m.siege[0] - 31) < 1 && m.siege[1] >= 26 && m.siege[1] <= 28.5 && m.allee >= 28, JSON.stringify([m.siege, m.allee]));
+      if (m.siege) vrai(`${ind} ${v} très chargé : siège ≈ 34 × 29 points, allée resserrée ≥ 30`, Math.abs(m.siege[0] - 34) < 1 && m.siege[1] >= 28.5 && m.siege[1] <= 29.5 && m.allee >= 29.95, JSON.stringify([m.siege, m.allee]));
     }
   }
   console.log(`${ok}/${ok + ko} vérifications réussies${ko ? `, ${ko} ÉCHEC(S)` : ''}.`);

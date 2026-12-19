@@ -11,8 +11,16 @@
 //   mot de passe (l'appli 1.9 marche avant la mise à jour du NAS) ; version 2 → mot de passe obligatoire.
 // - v1.13 (C69) : plusieurs missions sur l'iPad ; la synchro suit la mission OUVERTE et son n° de FDM (une mission sans
 //   FDM n'appelle jamais le NAS) ; elle ne touche jamais une autre mission. Trigramme et mot de passe : communs à l'iPad.
+// - v1.15 (C88) : plus de MAJ ni de fusion automatique entre iPads. « Exporter » envoie TOUTE la mission ouverte (elle
+//   devient LA version du NAS pour cette FDM, étapes supprimées comprises) ; « Importer » remplace toute la mission de
+//   l'iPad par la dernière version exportée. Le NAS ne change que sur Exporter, un iPad ne change que sur Importer.
+//   Avec centrage-sync.php v2 tel qu'il est installé (aucun changement côté NAS) : un export = une demande « maj » qui
+//   envoie chaque étape (nouvelle version, même heure et même trigramme pour toutes) et « supprime » pour chaque étape
+//   du NAS qui n'est plus dans la mission ; un import = une demande « maj » sans envoi (le NAS n'écrit rien) qui renvoie
+//   la dernière version de chaque étape. Le nom de la mission voyage dans chaque étape (« nomMission »).
 import * as Stock from './stockage.js';
 import { missionDe } from './missions.js';
+import * as Missions from './missions.js';
 
 export const ADRESSE_NAS = 'https://grisonb.synology.me/carnet-api';
 export const MDP_MIN = 10;
@@ -27,9 +35,10 @@ const lireJson = (k, def) => { try { return JSON.parse(localStorage.getItem(k) |
 const ecrireJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* plein */ } };
 
 // ---------- réglages et état (sur l'iPad) ----------
-// { tri, fdm, mdp, derniere: {fdm: ms}, echec: {fdm: message}, histo: {fdm: {id: [versions]}}, suppr: [{fdm, id, n}] }
+// { tri, fdm, mdp, derniere: {fdm: ms}, echec: {fdm: message}, histo: {fdm: {id: [versions]}}, suppr: [{fdm, id, n}],
+//   v1.15 : exp: {idMission: { fdm, connus: {id: n}, dernier: {quand, tri}, signe }}, vu: {fdm: quand} }
 // (« adresse », tapée en 1.8, peut rester dans les réglages : elle n'est plus lue)
-export const reglages = () => ({ tri: '', fdm: '', mdp: '', derniere: {}, echec: {}, histo: {}, suppr: [], ...lireJson(CLE, {}) });
+export const reglages = () => ({ tri: '', fdm: '', mdp: '', derniere: {}, echec: {}, histo: {}, suppr: [], exp: {}, vu: {}, ...lireJson(CLE, {}) });
 function modifierReglages(f) { const r = reglages(); f(r); ecrireJson(CLE, r); return r; }
 export const changerReglage = (k, v) => modifierReglages(r => { r[k] = v; });
 export const trigrammeValide = t => /^[A-Z]{3}$/.test(t || '');
@@ -53,28 +62,48 @@ export function signature(e) {
 export const modifiee = e => !e.sync || e.sync.signe !== signature(e);
 /** Étapes de la mission (sur cet iPad) rattachées à son n° de FDM. */
 export const etapesMission = m => (m && m.fdm ? Stock.tous().filter(e => e.fdm === m.fdm && missionDe(e) === m.id) : []);
-export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM pour synchroniser';
+export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM pour exporter ou importer';
 /** Étape vide (écran ouvert au démarrage, rien de tapé) : jamais envoyée tant qu'elle reste vide. */
 export const estVide = e => !e.trajet && !e.vol && !e.equipage && !(e.carbu && (e.carbu.dl || e.carbu.etape))
   && !Object.values(e.charges || {}).some(c => Object.values(c || {}).some(v => Number(v)));
-const aEnvoyer = e => modifiee(e) && !(estVide(e) && !e.sync);
 
-/** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernière MAJ en échec), 'orange', 'vert'. */
+// ---------- v1.15 (C88) : état d'export de la mission ----------
+const HACHE = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0; return `${h.toString(36)}.${t.length}`; };
+/** Étapes de la mission sur cet iPad (toutes, rattachées ou non au n° de FDM). */
+export const etapesDeLaMission = m => (m ? Stock.tous().filter(e => missionDe(e) === m.id) : []);
+/** Signature de toute la mission (nom + contenu de chaque étape) : sert à savoir si elle a changé depuis l'export / import. */
+export const signatureMission = m => HACHE(`${(m && m.nom) || ''}#${etapesDeLaMission(m).map(e => `${e.id}:${signature(e)}`).sort().join('|')}`);
+/** Dernier export / import de cette mission sur cet iPad (null : jamais, ou pas pour son n° de FDM actuel). */
+export function etatExport(m, r = reglages()) {
+  const x = m && (r.exp || {})[m.id];
+  return x && x.fdm === m.fdm ? x : null;
+}
+/** Vrai si la mission a des modifications pas encore exportées (anciennes données : toujours « non exportée »). */
+export function nonExportee(m) {
+  const x = etatExport(m);
+  return !x || x.signe !== signatureMission(m);
+}
+
+/** Importer ferait-il perdre quelque chose ? (changé depuis le dernier export / import ; jamais exporté ni importé : une
+ * étape remplie — la page vierge du démarrage n'a rien à perdre) */
+export function aPerdre(m) {
+  const x = etatExport(m);
+  return x ? x.signe !== signatureMission(m) : etapesDeLaMission(m).some(e => !estVide(e));
+}
+
+/** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernier échange en échec), 'orange' (non exporté), 'vert'. */
 export function etatSynchro(m) {
   const r = reglages(), f = m && m.fdm;
   if (!fdmValide(f)) return null;
   if (r.echec[f]) return 'rouge';
-  if (etapesMission(m).some(aEnvoyer) || r.suppr.some(x => x.fdm === f) || Object.keys(refusDe(r, f)).length) return 'orange';
-  return r.derniere[f] ? 'vert' : 'orange';
+  return nonExportee(m) ? 'orange' : 'vert';
 }
 /** Mission supprimée de l'iPad : on oublie son état de synchro (rien n'est envoyé au NAS). */
-export function oublierMission(fdm) {
-  if (fdm) modifierReglages(r => { delete r.derniere[fdm]; delete r.echec[fdm]; delete r.histo[fdm]; if (r.refus) delete r.refus[fdm]; r.suppr = r.suppr.filter(x => x.fdm !== fdm); });
-}
-
-/** Centrage supprimé de la liste : la suppression partira au prochain MAJ (s'il a déjà été envoyé). */
-export function noterSuppression(e) {
-  if (e && e.fdm && e.sync && e.sync.n) modifierReglages(r => { r.suppr = r.suppr.filter(x => x.id !== e.id).concat([{ fdm: e.fdm, id: e.id, n: e.sync.n }]); });
+export function oublierMission(fdm, idMission = null) {
+  modifierReglages(r => {
+    if (fdm) { delete r.derniere[fdm]; delete r.echec[fdm]; delete r.histo[fdm]; if (r.refus) delete r.refus[fdm]; if (r.vu) delete r.vu[fdm]; r.suppr = r.suppr.filter(x => x.fdm !== fdm); }
+    for (const [k, x] of Object.entries(r.exp || {})) if (k === idMission || (fdm && x.fdm === fdm)) delete r.exp[k];
+  });
 }
 
 // ---------- appel au NAS ----------
@@ -136,195 +165,174 @@ export async function verifierMdp(brut) {
   throw new ErreurSynchro(rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_INJOIGNABLE);
 }
 
-/**
- * MAJ : envoie les étapes modifiées de la mission (et les suppressions), puis applique ce que le NAS renvoie.
- * resume(e) → { pax, dl } (pour l'historique). revenir : { id, n } (« Revenir » à une version de l'historique).
- * Renvoie { envoyees, recues, supprimees, ecrasees: [{id, tri, quand}] } ; lève ErreurSynchro (message pour le pilote).
- */
-// v1.14 (C79, C80) : « refus » = versions d'un autre iPad que le pilote a refusées (bouton « Refuser » du bandeau) :
-// r.refus[fdm][id] = n de la version refusée. L'étape refusée partira à la prochaine MAJ (même sans modification), et
-// sa version deviendra la dernière ; seule une version ENCORE plus récente est de nouveau signalée.
-const refusDe = (r, fdm) => (r.refus && r.refus[fdm]) || {};
-/** Versions du NAS plus récentes que la mienne, faites par un autre trigramme et pas déjà refusées. */
-function nouveautes(rep, mission, r) {
-  const t = [], ref = refusDe(r, mission.fdm);
-  for (const [id, et] of Object.entries((rep && rep.etapes) || {})) {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !et || !et.dernier) continue;
-    const d = et.dernier, loc = Stock.lire(id);
-    if (loc && missionDe(loc) !== mission.id) continue;
-    const connu = (loc && loc.sync && loc.sync.n) || 0;
-    if (!(Number(d.n) > connu) || d.tri === r.tri || (ref[id] && ref[id] >= d.n)) continue;
-    if (!loc && d.supprime) continue; // étape que je n'ai pas et qui est supprimée : rien à signaler
-    let vol = null;
-    if (typeof et.donnees === 'string') { try { vol = JSON.parse(et.donnees).vol ?? null; } catch (_) { /* rien */ } }
-    t.push({ id, n: d.n, tri: d.tri, quand: d.quand, pax: d.pax ?? null, dl: d.dl ?? null, supprime: !!d.supprime, vol, locale: !!loc });
-  }
-  return t.sort((a, b) => String(b.quand).localeCompare(String(a.quand)));
-}
-/** Peut-on vérifier le NAS sans rien demander au pilote ? (FDM, trigramme, mot de passe enregistré et pas refusé) */
-export function verificationPossible(mission) {
+// ---------- v1.15 (C88) : Exporter / Importer / vérifier ----------
+const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
+/** Contrôles avant un échange ; renvoie le mot de passe à envoyer (null : NAS en version 1, sans mot de passe). */
+async function preparer(mission, quoi) {
   const r = reglages();
-  // … et une première MAJ déjà faite pour cette mission (sinon la mission n'est pas encore sur le NAS : rien à
-  // surveiller, et aucune demande ne crée de dossier vide sur le NAS)
-  return !!(mission && fdmValide(mission.fdm) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && r.derniere[mission.fdm]);
-}
-/**
- * v1.14 (C79) : vérification légère (lecture seule) : une demande « maj » SANS envoi et sans « revenir » : le NAS
- * n'écrit rien (centrage-sync.php v2 n'écrit le fichier de la mission que s'il y a des envois ou un « revenir »).
- * Seulement avec le mot de passe enregistré, jamais après un refus. Rien n'est changé sur l'iPad.
- * Renvoie la liste des versions plus récentes faites par un autre iPad (vide si rien de nouveau).
- */
-export async function verifier(mission) {
-  if (!verificationPossible(mission)) return [];
-  const r = reglages(), connus = {};
-  for (const e of etapesMission(mission)) connus[e.id] = (e.sync && e.sync.n) || 0;
-  const rep = await appeler('maj', { fdm: mission.fdm, tri: r.tri, envois: [], connus, revenir: null }, String(r.mdp).trim());
-  return nouveautes(rep, mission, reglages());
-}
-/** « Refuser » : ces versions de l'autre iPad ne sont plus signalées ; mes étapes partiront à la prochaine MAJ. */
-export function refuser(fdm, liste) {
-  modifierReglages(r => { r.refus ??= {}; const x = (r.refus[fdm] ??= {}); for (const v of liste) x[v.id] = Math.max(x[v.id] || 0, v.n); });
-}
-export const refusees = fdm => refusDe(reglages(), fdm);
-
-// v1.14 (C80) : versions GARDÉES sur cet iPad (jamais envoyées) : ma version d'une étape quand je choisis « Récupérer la
-// sienne ». Elle n'est pas envoyée au NAS (sinon la dernière version du NAS porterait mon trigramme et l'autre iPad
-// recevrait « modifié par » moi) ; elle reste récupérable dans l'Historique de l'étape (bouton « Reprendre »).
-const CLE_GARDEES = 'centrage-dash8.gardees';
-const lireGardees = () => { try { return JSON.parse(localStorage.getItem(CLE_GARDEES) || '{}') || {}; } catch (_) { return {}; } };
-function garder(e, res) {
-  const g = lireGardees();
-  g[e.id] = [{ quand: Date.now(), pax: res.pax ?? null, dl: res.dl ?? null, donnees: contenu(e) }, ...(g[e.id] || [])].slice(0, 5);
-  localStorage.setItem(CLE_GARDEES, JSON.stringify(g));
-}
-/** Versions gardées sur cet iPad pour une étape (la plus récente d'abord). */
-export const gardees = id => lireGardees()[id] || [];
-/** Retire la version gardée n° i (après « Reprendre »). */
-export function oublierGardee(id, i) {
-  const g = lireGardees(); if (!g[id]) return;
-  g[id].splice(i, 1); if (!g[id].length) delete g[id];
-  localStorage.setItem(CLE_GARDEES, JSON.stringify(g));
-}
-
-/**
- * MAJ. v1.14 (C80) : s'il y a quelque chose à envoyer, le NAS est d'abord lu (sans rien envoyer) ; si une étape que
- * j'envoie a, sur le NAS, une version plus récente que celle que j'ai reçue ou envoyée en dernier, faite par un AUTRE
- * iPad, « decider(conflits) » est appelée : 'mienne' (ma version part et devient la dernière), 'sienne' (sa version,
- * lue sur le NAS, remplace la mienne sur l'iPad ; la mienne n'est PAS envoyée, elle est gardée sur cet iPad : la
- * dernière version du NAS reste la sienne, avec son trigramme) ou 'annuler'.
- */
-export async function maj({ mission, resume = () => ({}), revenir = null, decider = null } = {}) {
-  const r = reglages();
-  if (!mission || !fdmValide(mission.fdm)) throw new ErreurSynchro(MESSAGE_SANS_FDM + '.');
-  if (!trigrammeValide(r.tri)) throw new ErreurSynchro('Tape ton trigramme (3 lettres) avant MAJ.');
+  if (!mission || !fdmValide(mission.fdm)) throw new ErreurSynchro(`Saisis un n° de FDM avant d'${quoi === 'Importer' ? 'importer' : 'exporter'} : rien n'est envoyé ni reçu.`);
+  if (!trigrammeValide(r.tri)) throw new ErreurSynchro(`Tape ton trigramme (3 lettres) avant ${quoi}.`);
   const fdm = mission.fdm;
-  // version du NAS (sans données) : v1 sans mot de passe, v2 avec
-  let mdp = null;
   try {
     const et = await appeler('etat', {});
-    if ((Number(et.version) || 1) >= 2) {
-      mdp = String(r.mdp || '').trim(); // un en-tête HTTP perd les espaces du début et de la fin
-      if (mdp && /[^\x20-\x7E]/.test(mdp)) throw new ErreurSynchro('Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
-      if (!mdp) throw new ErreurSynchro(`Tape le mot de passe de l'équipe (au moins ${MDP_MIN} caractères) et touche Valider avant MAJ.`);
-      if (mdp.length < MDP_MIN) throw new ErreurSynchro(`Mot de passe trop court : au moins ${MDP_MIN} caractères (celui choisi pour l'équipe).`);
-    }
+    if ((Number(et.version) || 1) < 2) return null;
+    const mdp = String(r.mdp || '').trim(); // un en-tête HTTP perd les espaces du début et de la fin
+    if (mdp && /[^\x20-\x7E]/.test(mdp)) throw new ErreurSynchro('Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
+    if (!mdp) throw new ErreurSynchro(`Tape le mot de passe de l'équipe (au moins ${MDP_MIN} caractères) et touche Valider avant ${quoi}.`);
+    if (mdp.length < MDP_MIN) throw new ErreurSynchro(`Mot de passe trop court : au moins ${MDP_MIN} caractères (celui choisi pour l'équipe).`);
+    return mdp;
   } catch (err) {
     modifierReglages(x => { x.echec[fdm] = err.message; });
     throw err;
   }
-  const locales = etapesMission(mission);
-  const ref = refusDe(r, fdm);
-  const envoyees = locales.filter(e => aEnvoyer(e) || (ref[e.id] && !estVide(e)));
-  const suppr = r.suppr.filter(x => x.fdm === fdm);
-  const connus = {};
-  for (const e of locales) connus[e.id] = (e.sync && e.sync.n) || 0;
-  let rep, recuperees = 0;
+}
+const lire = (fdm, tri, connus, mdp) => appeler('maj', { fdm, tri, envois: [], connus, revenir: null }, mdp);
+/** Dernier export d'une réponse du NAS : la version la plus récente (étapes supprimées comprises). */
+function dernierExport(rep) {
+  let d = null;
+  for (const [id, et] of Object.entries((rep && rep.etapes) || {})) {
+    if (!ID_OK.test(id) || !et || !et.dernier) continue;
+    if (!d || Number(et.dernier.quand) > Number(d.quand)) d = { quand: Number(et.dernier.quand), tri: String(et.dernier.tri || '') };
+  }
+  return d;
+}
+/** Le NAS a-t-il changé depuis mon dernier export / import ? Renvoie {tri, quand} du plus récent changement, ou null. */
+function changementDepuis(rep, x) {
+  const connus = (x && x.connus) || {};
+  let c = null;
+  for (const [id, et] of Object.entries((rep && rep.etapes) || {})) {
+    if (!ID_OK.test(id) || !et || !et.dernier) continue;
+    const d = et.dernier, k = connus[id];
+    const change = k === undefined ? !d.supprime : Number(d.n) !== Number(k);
+    if (change && (!c || Number(d.quand) > c.quand)) c = { quand: Number(d.quand), tri: String(d.tri || '') };
+  }
+  return c;
+}
+/** État retenu après un export / import : n° connus de chaque étape, dernier export, signature de la mission. */
+function retenir(mission, rep, signe, quoi) {
+  const connus = {}, histo = {};
+  for (const [id, et] of Object.entries((rep && rep.etapes) || {})) {
+    if (!ID_OK.test(id) || !et || !et.dernier) continue;
+    connus[id] = Number(et.dernier.n);
+    histo[id] = Array.isArray(et.historique) ? et.historique : [];
+  }
+  modifierReglages(r => {
+    (r.exp ??= {})[mission.id] = { fdm: mission.fdm, connus, dernier: dernierExport(rep), signe, quoi };
+    r.derniere[mission.fdm] = Date.now();
+    delete r.echec[mission.fdm];
+    r.histo[mission.fdm] = histo;
+    r.suppr = r.suppr.filter(x => x.fdm !== mission.fdm);
+    if (r.refus) delete r.refus[mission.fdm];
+  });
+}
+
+/**
+ * Exporter : envoie TOUTE la mission (elle devient la version du NAS pour cette FDM). Le NAS est lu d'abord : si
+ * quelqu'un a exporté depuis mon dernier import / export, confirmer({tri, quand}) doit renvoyer true (sinon rien n'est
+ * envoyé). resume(e) → {pax, dl} (historique). Renvoie { envoyees, supprimees, annule?, rien? }.
+ */
+export async function exporter({ mission, resume = () => ({}), confirmer = async () => false } = {}) {
+  const mdp = await preparer(mission, 'Exporter');
+  const r = reglages(), fdm = mission.fdm, x = etatExport(mission, r);
   try {
-    // C80 : lecture d'abord (seulement s'il y a des étapes à envoyer)
-    if (decider && envoyees.length && !revenir) {
-      const lu = await appeler('maj', { fdm, tri: r.tri, envois: [], connus, revenir: null }, mdp);
-      const ids = new Set(envoyees.map(e => e.id));
-      const conflits = nouveautes(lu, mission, r).filter(v => ids.has(v.id));
-      if (conflits.length) {
-        const choix = await decider(conflits);
-        if (choix !== 'mienne' && choix !== 'sienne') return { annulee: true };
-        if (choix === 'sienne') {
-          for (const v of conflits) {
-            const loc = Stock.lire(v.id);
-            if (!loc) continue;
-            let res = {};
-            try { res = resume(loc) || {}; } catch (_) { /* rien */ }
-            garder(loc, res); // ma version : gardée sur cet iPad seulement
-            const et = lu.etapes[v.id];
-            if (v.supprime) Stock.supprimer(v.id);
-            else {
-              let d = null;
-              try { d = JSON.parse(et.donnees); } catch (_) { d = null; }
-              if (!d || typeof d !== 'object') continue; // pas de contenu lisible : rien n'est touché
-              const e = { ...d, id: v.id, fdm, mission: mission.id };
-              e.sync = { n: v.n, tri: v.tri, quand: v.quand, signe: signature(e) };
-              Stock.remplacer(e);
-            }
-            connus[v.id] = v.n;
-            recuperees++;
-          }
-          const ids2 = new Set(conflits.map(v => v.id));
-          for (let i = envoyees.length - 1; i >= 0; i--) if (ids2.has(envoyees[i].id)) envoyees.splice(i, 1);
-          modifierReglages(x => { if (x.refus && x.refus[fdm]) for (const v of conflits) delete x.refus[fdm][v.id]; });
-        }
-      }
-    }
-    const signeEnvoi = {}; // signature au moment de l'envoi : ce qui change PENDANT la MAJ reste « à envoyer »
-    const envois = envoyees.map(e => {
-      signeEnvoi[e.id] = signature(e);
+    const lu = await lire(fdm, r.tri, {}, mdp);
+    const autre = changementDepuis(lu, x);
+    if (autre && !(await confirmer(autre))) return { annule: true, envoyees: 0, supprimees: 0 };
+    // chaque étape porte le n° de FDM de la mission (avant les signatures : sinon la mission paraîtrait changée)
+    for (const e of etapesDeLaMission(mission)) if (e.fdm !== fdm) { e.fdm = fdm; Stock.remplacer(e); }
+    const locales = etapesDeLaMission(mission), ids = new Set(locales.map(e => e.id));
+    const signe = signatureMission(mission), signes = {};
+    const envois = locales.map(e => {
+      signes[e.id] = signature(e);
       let res = {};
       try { res = resume(e) || {}; } catch (_) { /* rien */ }
-      return { id: e.id, base: (e.sync && e.sync.n) || 0, donnees: contenu(e), pax: res.pax ?? null, dl: res.dl ?? null };
+      const et = (lu.etapes || {})[e.id];
+      return { id: e.id, base: et && et.dernier ? Number(et.dernier.n) : 0, donnees: { ...contenu(e), fdm, nomMission: mission.nom || '' }, pax: res.pax ?? null, dl: res.dl ?? null };
     });
-    for (const s of suppr) envois.push({ id: s.id, base: s.n || 0, supprime: true });
-    rep = await appeler('maj', { fdm, tri: r.tri, envois, connus, revenir }, mdp);
-    const bilan = { envoyees: envois.length, recues: recuperees, supprimees: 0, ecrasees: [], recuperees };
-    const histo = traiter(rep, mission, signeEnvoi, bilan);
-    modifierReglages(x => {
-      x.derniere[fdm] = Date.now();
-      delete x.echec[fdm];
-      x.histo[fdm] = histo;
-      x.suppr = x.suppr.filter(s => !(s.fdm === fdm && suppr.some(t => t.id === s.id)));
-      if (x.refus && x.refus[fdm]) { for (const e of envoyees) delete x.refus[fdm][e.id]; if (!Object.keys(x.refus[fdm]).length) delete x.refus[fdm]; }
-    });
-    return bilan;
+    let supprimees = 0;
+    for (const [id, et] of Object.entries(lu.etapes || {})) {
+      if (!ID_OK.test(id) || ids.has(id) || !et || !et.dernier || et.dernier.supprime) continue;
+      envois.push({ id, base: Number(et.dernier.n), supprime: true }); supprimees++;
+    }
+    const connus = {};
+    for (const [id, et] of Object.entries(lu.etapes || {})) if (et && et.dernier && !ids.has(id)) connus[id] = Number(et.dernier.n);
+    const rep = await appeler('maj', { fdm, tri: r.tri, envois, connus, revenir: null }, mdp);
+    // n° de version reçus : chaque étape envoyée est « à jour » (signature au moment de l'envoi)
+    for (const e of locales) {
+      const et = (rep.etapes || {})[e.id];
+      const loc = Stock.lire(e.id);
+      if (!et || !et.dernier || !loc) continue;
+      loc.sync = { n: Number(et.dernier.n), tri: et.dernier.tri, quand: et.dernier.quand, signe: signes[e.id] };
+      Stock.remplacer(loc);
+    }
+    retenir(mission, rep, signe, 'export');
+    return { envoyees: locales.length, supprimees };
   } catch (err) {
-    modifierReglages(x => { x.echec[fdm] = err.message; });
+    modifierReglages(y => { y.echec[fdm] = err.message; });
     throw err;
   }
 }
-/** Applique sur l'iPad la réponse du NAS à une MAJ ; renvoie l'historique de chaque étape. */
-function traiter(rep, mission, signeEnvoi, bilan) {
-  const histo = {}, fdm = mission.fdm;
-  for (const [id, et] of Object.entries(rep.etapes || {})) {
-    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !et || !et.dernier) continue;
-    histo[id] = Array.isArray(et.historique) ? et.historique : [];
-    const d = et.dernier, loc = Stock.lire(id);
-    if (loc && missionDe(loc) !== mission.id) continue; // étape d'une autre mission de cet iPad : jamais touchée
-    const meta = { n: d.n, tri: d.tri, quand: d.quand };
-    // modifications locales faites pendant la MAJ (ou jamais envoyées) : jamais écrasées
-    const intacte = !loc || signature(loc) === (signeEnvoi[id] ?? (loc.sync && loc.sync.signe));
-    if (et.ecrase) bilan.ecrasees.push({ id, tri: et.ecrase.tri, quand: et.ecrase.quand });
-    if (d.supprime) {
-      if (loc && intacte) { Stock.supprimer(id); bilan.supprimees++; }
-      continue;
+
+/**
+ * Importer : remplace toute la mission de l'iPad par la dernière version exportée de cette FDM (étapes, nom). Si la
+ * mission a des modifications pas encore exportées, confirmerPerte() doit renvoyer true. Rien d'exporté : rien ne
+ * change. Renvoie { etapes: [ids], nom, rien?, annule? }.
+ */
+export async function importer({ mission, confirmerPerte = async () => false } = {}) {
+  const mdp = await preparer(mission, 'Importer');
+  const r = reglages(), fdm = mission.fdm;
+  try {
+    const rep = await lire(fdm, r.tri, {}, mdp);
+    const recues = [];
+    let nom = null;
+    for (const [id, et] of Object.entries(rep.etapes || {})) {
+      if (!ID_OK.test(id) || !et || !et.dernier || et.dernier.supprime) continue;
+      let d = null;
+      try { d = JSON.parse(et.donnees); } catch (_) { d = null; }
+      if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
+      if (typeof d.nomMission === 'string' && nom === null) nom = d.nomMission;
+      delete d.nomMission;
+      recues.push({ id, d, v: et.dernier });
     }
-    let donnees = null; // texte JSON de l'étape (gardé tel quel par le NAS)
-    if (typeof et.donnees === 'string') { try { donnees = JSON.parse(et.donnees); } catch (_) { donnees = null; } }
-    if (donnees && typeof donnees === 'object' && !Array.isArray(donnees)) {
-      if (!intacte) continue;
-      const e = { ...donnees, id, fdm, mission: mission.id };
-      e.sync = { ...meta, signe: signature(e) };
-      Stock.remplacer(e); bilan.recues++;
-    } else if (loc) {
-      loc.sync = { ...meta, signe: signeEnvoi[id] ?? (loc.sync && loc.sync.signe) ?? signature(loc) };
-      Stock.remplacer(loc);
+    if (!recues.length) return { rien: true, etapes: [] };
+    if (aPerdre(mission) && !(await confirmerPerte())) return { annule: true, etapes: [] };
+    // la mission de l'iPad est remplacée entièrement
+    for (const e of etapesDeLaMission(mission)) Stock.supprimer(e.id);
+    const maintenant = Date.now();
+    for (const { id, d, v } of recues) {
+      const e = { ...d, id, fdm, mission: mission.id };
+      e.sync = { n: Number(v.n), tri: v.tri, quand: v.quand, signe: signature(e) };
+      e.modifie = maintenant;
+      Stock.remplacer(e);
     }
+    if (nom !== null) Missions.modifier(mission.id, m => { m.nom = nom; });
+    const m2 = Missions.lireMission(mission.id) || mission;
+    retenir(m2, rep, signatureMission(m2), 'import');
+    return { etapes: recues.map(x => x.id), nom };
+  } catch (err) {
+    modifierReglages(y => { y.echec[fdm] = err.message; });
+    throw err;
   }
-  return histo;
 }
+
+/** Vérification possible sans rien demander au pilote ? (FDM, trigramme, mot de passe enregistré et pas refusé, et un
+ * premier export ou import de la mission déjà fait : sinon rien à surveiller, et aucune demande ne crée de dossier vide) */
+export function verificationPossible(mission) {
+  const r = reglages();
+  return !!(mission && fdmValide(mission.fdm) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && etatExport(mission, r));
+}
+/**
+ * C79 / C88 : vérification légère (lecture seule : demande « maj » sans envoi, le NAS n'écrit rien). Renvoie {tri, quand}
+ * si quelqu'un a exporté depuis mon dernier export / import (et que le pilote ne l'a pas déjà écarté), sinon null.
+ * Rien ne change sur l'iPad.
+ */
+export async function verifier(mission) {
+  if (!verificationPossible(mission)) return null;
+  const r = reglages(), x = etatExport(mission, r);
+  const rep = await lire(mission.fdm, r.tri, x.connus || {}, String(r.mdp).trim());
+  const c = changementDepuis(rep, x);
+  if (!c || Number((r.vu || {})[mission.fdm] || 0) >= c.quand) return null;
+  return c;
+}
+/** Croix du bandeau : cette version n'est plus signalée (une plus récente le sera). */
+export const ecarter = (fdm, quand) => modifierReglages(r => { (r.vu ??= {})[fdm] = Math.max(Number((r.vu || {})[fdm] || 0), Number(quand) || 0); });

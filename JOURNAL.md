@@ -285,3 +285,32 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   paire gardés, fuselage plus haut. Dans le pire cas (alertes rouges affichées, il ne reste qu'environ 1 point) les
   sièges gardent leur taille : les écarts se resserrent d'abord, puis l'allée (30 points), sans défilement.
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 19/12/2026 — version 1.15
+
+- Rang en CARGO : ligne « Sièges occupés par le cargo (sur les 4 du rang) » avec 4 boutons 1 à 4 (petits sièges
+  dessinés), 4 par défaut et pour les anciennes données. Seuls ces sièges sont marron avec une valise sur le dessin.
+  Le calcul ne change pas (les kg restent au bras du rang). Le nombre suit « Reproduire aux rangs », la copie du
+  chargement et l'export / import. La Feuille n'imprime pas les sièges : impression inchangée.
+- Ordre de placement quand l'appli place elle-même (fenêtre du rang, Reproduire, copie) : 1 = hublot côté haut,
+  2 = les deux hublots, 3 = + couloir côté haut, 4 = plein ; adultes, puis enfants, puis bagages posés sur un siège.
+  Les sièges choisis au doigt ne bougent pas. Les rangs placés par l'appli avant la 1.15 sont redessinés dans ce
+  nouvel ordre (même contenu, même calcul).
+- Case « Poids par bagage » toujours normale (blanche, même hauteur que la case kg du cargo), même à 0 ou vide.
+- Claviers : case kg et touches dans un cadre jaune pâle ; touches carrées 62 × 62, 6 par ligne, blanches à bord
+  jaune ; ⌫ et C plus jaunes ; même style partout. Fenêtre du rang entière à 1080 × 810 (espacements resserrés).
+- Sièges du dessin + 10 % (34 × 29 points, 31 × 26,4 avant), tous pareils ; allée jamais plus étroite qu'avant ;
+  aucun défilement dans les 7 versions + MR, pire cas compris.
+- Palettes : n° tout en haut, masse en gros à la verticale (un chiffre par ligne, puis « kg »), même taille pour
+  toutes. Fenêtre de la palette : « Palette 32 kg / Couverture 17 kg / Filet 9 kg / 2 Chaussettes 78 kg » (texte
+  seulement) ; « Max du tableur (M80, …) ».
+- Poubelle : « Réinitialiser Chargement » (garde carburant, max du jour, trajet, vol, date, équipage, avion,
+  version), « Supprimer cette Étape » (les suivantes renumérotées), « Supprimer toutes les Étapes » (2e confirmation
+  rouge ; la mission quitte cet iPad seulement, rien n'est effacé sur le NAS). « Tout effacer » retiré.
+- Exporter / Importer remplacent MAJ : plus aucune fusion automatique. Exporter envoie toute la mission (étapes
+  supprimées, insérées, renumérotées) et devient LA version du NAS (question si quelqu'un a exporté après mon dernier
+  import / export). Importer remplace toute la mission de l'iPad par la dernière version exportée (question si des
+  modifications non exportées seraient perdues). Pastille orange « non exporté ». Le bandeau prévient seulement
+  (« Nouvelle version exportée par XYZ à 17:30 », bouton Importer, croix) et ne change jamais rien seul ; il est
+  placé sous la barre du haut. Vérifié avec le vrai centrage-sync.php v2 en local, sans le modifier.
+- Aucun calcul, aucune impression, rien côté NAS ne change.

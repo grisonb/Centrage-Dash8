@@ -57,7 +57,7 @@ function jeu() {
   const toast = () => p.textContent('#toast');
   const ordre = async () => (await etapes()).filter(x => x.mission === MID).sort((x, y) => Number(x.vol) - Number(y.vol)).map(x => `${x.vol}:${x.id.startsWith('e-') ? x.id : 'neuve'}`);
   const calc = () => p.evaluate(() => window.__app.calcul().c);
-  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'modifie', 'sync'];
+  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'modifie', 'sync', 'ordreSieges'];
   const trie = o => Object.fromEntries(Object.entries(o || {}).sort());
   const reste = x => { const c = { ...x }; for (const k of SANS_CHARGE) delete c[k]; return c; };
 
@@ -194,30 +194,39 @@ function jeu() {
   console.log('— Synchro des étapes renumérotées entre deux iPads (faux NAS)');
   const A = p, B = await ouvrirIpad('ipad-F');
   await charger(jeu(), 'e-2', { tri: 'ABC', mdp: MDP_TEST });
-  const majP = async q => { if (await q.locator('#menu').isHidden()) { await q.click('#btn-menu'); await q.waitForTimeout(250); } await q.click('#m-maj'); await q.waitForFunction(() => !document.querySelector('#m-maj').disabled); await q.click('#m-fermer'); };
-  await majP(A);
+  // v1.15 (C88) : Exporter / Importer ; une confirmation éventuelle reçoit « reponse » ; renvoie son texte
+  const echP = async (q, bouton, reponse = '#cf-non') => {
+    if (await q.locator('#menu').isHidden()) { await q.click('#btn-menu'); await q.waitForTimeout(250); }
+    await q.click(bouton);
+    await q.waitForFunction(() => !document.querySelector('#m-exporter').disabled || !!document.querySelector('#cf-oui'));
+    let t = null;
+    if (await q.locator('#cf-oui').count()) { t = await q.textContent('#cf-texte'); await q.click(reponse); await q.waitForFunction(() => !document.querySelector('#m-exporter').disabled); }
+    await q.click('#m-fermer');
+    return t;
+  };
+  const exporterP = (q, r) => echP(q, '#m-exporter', r), importerP = (q, r) => echP(q, '#m-importer', r);
+  await exporterP(A);
   await B.evaluate(([mid, fdm]) => { localStorage.setItem('centrage-dash8.missions', JSON.stringify([{ id: 'm-b', nom: '', fdm, cree: 1 }])); localStorage.setItem('centrage-dash8.synchro', JSON.stringify({ tri: 'XYZ', mdp: 'essai-equipe-2030' })); }, [MID, FDM]);
   await B.reload(); await B.waitForFunction(() => window.__app);
-  await majP(B);
+  await importerP(B);
   const volsB = () => B.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.centrages')).filter(x => x.id.startsWith('e-')).sort((x, y) => (x.id < y.id ? -1 : 1)).map(x => x.id + ':' + x.vol));
-  verif('B reçoit les 3 étapes', await volsB(), ['e-1:2', 'e-2:3', 'e-3:4']);
+  verif('B importe les 3 étapes', await volsB(), ['e-1:2', 'e-2:3', 'e-3:4']);
   await fenetre(); await A.click('#l-liste [data-inserer="0"]');
-  await majP(A);
-  vrai('A envoie la nouvelle étape et les 3 étapes renumérotées', (await toast()).startsWith('MAJ faite : 4 envoyées'), await toast());
-  await majP(B);
-  verif('B reçoit la nouvelle numérotation', await volsB(), ['e-1:3', 'e-2:4', 'e-3:5']);
+  await exporterP(A);
+  verif('A exporte toute la mission : la nouvelle étape et les 3 étapes renumérotées', await toast(), 'Mission exportée : 4 étapes.');
+  await importerP(B);
+  verif('B importe la nouvelle numérotation', await volsB(), ['e-1:3', 'e-2:4', 'e-3:5']);
   await B.click('#btn-liste'); await B.locator('#l-liste').waitFor();
   verif('B : 4 étapes, n° 2 à 5 dans l\'ordre', await B.$$eval('#l-liste .n-l', t => t.map(x => x.textContent)), ['2', '3', '4', '5']);
   await B.click('#l-f');
-  // risque : B avait modifié une étape (ancienne numérotation) sans l'envoyer → la MAJ pose la question (C80)
-  verif('B : la page vierge du démarrage est retirée, la dernière étape reçue est ouverte', (await B.evaluate(() => window.__app.etat())).id, 'e-3');
+  // risque : B modifie une étape (ancienne numérotation) sans exporter, pendant que A renumérote et exporte
   await B.click('[data-k="siege:0:0"]');
-  await fenetre(); await A.click('#l-liste [data-inserer="1"]'); await majP(A); // A insère encore : e-3 passe au n° 6
-  await B.click('#btn-menu'); await B.waitForTimeout(250); await B.click('#m-maj');
-  await B.locator('#cf-sienne').waitFor();
-  vrai('B avait modifié une étape renumérotée : la MAJ demande (version plus récente de ABC)', (await B.textContent('#fenetre .conflit-txt')).includes('ABC'));
-  await B.click('#cf-sienne'); await B.waitForFunction(() => !document.querySelector('#m-maj').disabled);
-  verif('« Récupérer la sienne » : B garde la bonne numérotation', await volsB(), ['e-1:4', 'e-2:5', 'e-3:6']);
+  await fenetre(); await A.click('#l-liste [data-inserer="1"]'); await exporterP(A); // A insère encore : e-3 passe au n° 6
+  const qB = await exporterP(B, '#cf-non');
+  vrai('B exporte : confirmation « ABC a exporté … Remplacer sa version par la tienne ? » (Annuler)', /^ABC a exporté à \d\d:\d\d après ton dernier import\./.test(qB || ''), qB);
+  verif('Annuler : la mission du NAS garde la numérotation de A', await volsB(), ['e-1:3', 'e-2:4', 'e-3:5']);
+  const qB2 = await importerP(B, '#cf-oui');
+  verif('B importe : confirmation de perte, puis la bonne numérotation', [qB2, await volsB()], ['Tes modifications depuis ton dernier export seront perdues. Importer quand même ?', ['e-1:4', 'e-2:5', 'e-3:6']]);
 
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}`);

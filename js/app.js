@@ -19,18 +19,22 @@ import * as Sync from './synchro.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
+import { placer, convertir as siegesConvertis, migrer as migrerSieges } from './sieges.js';
 
 const $ = s => document.querySelector(s);
 const kg = n => (n === null || n === undefined || n === '' || Number.isNaN(Number(n)) ? '' : Math.round(Number(n)).toLocaleString('fr-FR').replace(/ | /g, ' '));
 const pct = n => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(2).replace('.', ',') : '—');
 // nombre suivi de « kg » (plus petit, gris) dans les cases de saisie de masse
 const avecKg = v => (kg(v) === '' ? '' : `${kg(v)}<span class="u">kg</span>`);
+// v1.15 (C86, C87) : case de saisie en kg : toujours « kg », même vide (jamais une case toute fine)
+const indicatifCourt = i => String(i || '').replace(/^MILAN\s*/i, 'M');
+const caseKg = v => `${kg(v)}<span class="u">kg</span>`;
 const echap = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const NOM_VERSION = { 'Pax': 'Pax', 'Pax +Tank': 'Pax + Tank', 'Fret': 'Fret', 'Combi': 'Combi', 'Combi + Tank': 'Combi + Tank', 'ECA': 'ECA', 'ABE': 'ABE' };
 
 // v1.13 (C69) : liste des missions (conversion des données 1.12 au premier démarrage), puis l'étape ouverte
 Missions.demarrer();
-let autres = { fdm: null, liste: [] }; // v1.14 (C79) : versions d'un autre iPad signalées par le bandeau
+let nouvelle = { fdm: null, v: null }; // v1.15 (C88) : nouvelle version exportée par un autre iPad (bandeau) : {tri, quand}
 let E = Stock.courant() || nouvelEtat();
 if (!Missions.lireMission(Missions.missionDe(E))) { // étape ouverte sans mission connue : la mission la plus récente
   const m = plusRecente();
@@ -101,18 +105,26 @@ const bagages = (v = E.version) => ((E.bagages ??= {})[v] ??= {});
 const sieges = (v = E.version) => ((E.sieges ??= {})[v] ??= {});
 const estSac = x => typeof x === 'number' && x > 0;
 const somme = t => t.reduce((x, y) => x + y, 0);
-/** Sièges d'un rang : place mémorisée si elle correspond aux cases, sinon adultes puis enfants. */
+/**
+ * Sièges d'un rang : place mémorisée si elle correspond aux cases, sinon placés par l'appli (v1.15, C82 : hublot haut,
+ * hublot bas, couloir haut, couloir bas ; adultes puis enfants). v1.15 (C81) : rang CARGO sur N sièges ('C' dans la
+ * place mémorisée ; sans place mémorisée : tous les sièges, comme avant). nCargo : nombre de sièges du cargo.
+ */
 function lireSieges(rg, ch = charges(E), v = E.version) {
   const n = k => Number(ch[k]) || 0;
   const a = n(rg.A), e = n(rg.E), b = n(rg.B);
-  const t = ((E.sieges || {})[v] || {})[rg.B];
+  const t = (siegesConvertis(E)[v] || {})[rg.B];
+  const nC = Array.isArray(t) ? t.filter(x => x === 'C').length : 0;
   let arr = null;
   if (Array.isArray(t) && t.length === rg.sieges && t.filter(x => x === 'A').length === a && t.filter(x => x === 'E').length === e &&
-    somme(t.filter(estSac)) <= b + 1e-9) arr = t.slice();
-  if (!arr) arr = Array.from({ length: rg.sieges }, (_, j) => (j < a ? 'A' : j < a + e ? 'E' : ''));
+    somme(t.filter(estSac)) <= b + 1e-9 && (!nC || (!a && !e && !t.some(estSac)))) arr = t.slice();
+  if (!arr) arr = placer(rg.sieges, [...Array(a).fill('A'), ...Array(e).fill('E')]);
   const sacs = arr.filter(estSac);
   // CARGO : kg en B sans aucun passager ni bagage posé sur un siège ; sinon les kg en B sont des bagages
-  return { arr, sacs, cargo: b > 0 && !a && !e && !sacs.length };
+  const cargo = b > 0 && !a && !e && !sacs.length;
+  if (cargo && !arr.includes('C')) arr = placer(rg.sieges, Array(rg.sieges).fill('C'));
+  if (!cargo) arr = arr.map(x => (x === 'C' ? '' : x));
+  return { arr, sacs, cargo, nCargo: cargo ? arr.filter(x => x === 'C').length : 0 };
 }
 /** Écrit les cases du rang d'après ses sièges ; les bagages des passagers (fenêtre du rang) sont gardés. */
 function ecrireRang(rg, arr, ch = charges(E), bg = bagages()) {
@@ -266,7 +278,8 @@ document.addEventListener('focusout', () => setTimeout(reajusterAvion, 300)); //
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(reajusterAvion);
 
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
-function changer(fn) { fn(); rattacher(E); sauver(); rendre(); }
+// v1.15 (C82) : une étape d'avant la 1.15 est convertie au nouvel ordre des sièges avant sa première modification
+function changer(fn) { migrerSieges(E); fn(); rattacher(E); sauver(); rendre(); }
 function rattacher(e) { const f = M().fdm; if (!e.fdm && Sync.fdmValide(f)) e.fdm = f; } // v1.13 : FDM de la mission ouverte
 
 // ------------------------------------------------------------ fenêtres
@@ -285,7 +298,10 @@ function fermer() {
 $('#voile').addEventListener('click', fermer);
 
 const CLAVIER = ['1', '2', '3', '4', '5', '⌫', '6', '7', '8', '9', '0', 'C'];
-const touches = () => `<div class="kp">${CLAVIER.map(t => `<button data-t="${t}"${t === 'C' ? ' class="c"' : ''}>${t}</button>`).join('')}</div>`;
+// v1.15 (C87) : touches carrées blanches à bord jaune, ⌫ et C sur jaune plus soutenu ; la case kg et le clavier sont
+// regroupés dans un cadre jaune pâle (cadreClavier), dans TOUTES les fenêtres qui ont un clavier
+const touches = () => `<div class="kp">${CLAVIER.map(t => `<button data-t="${t}"${t === 'C' || t === '⌫' ? ' class="c"' : ''}>${t}</button>`).join('')}</div>`;
+const cadreClavier = (haut, clavier = true) => `<div class="cadre-kp">${haut}${clavier ? touches() : ''}</div>`;
 function brancherClavier(f, lireV, ecrireV) {
   let neuf = true; // la première touche chiffre remplace la valeur affichée (comme une calculatrice)
   f.querySelectorAll('.kp button').forEach(b => b.addEventListener('click', () => {
@@ -302,12 +318,12 @@ function brancherClavier(f, lireV, ecrireV) {
 function pave(titre, valeur, ok, opt = {}) {
   let s = valeur === null || valeur === undefined || valeur === '' ? '' : String(Math.round(Number(valeur)));
   const f = ouvrir(`<div class="entete-f"><h2>${echap(titre)}</h2><span class="note">${echap(opt.info || 'kg')}</span></div>
-<div class="affiche${opt.avion ? '' : ' bleu'}" id="pv">${avecKg(s)}</div>${touches()}
+${cadreClavier(`<div class="affiche" id="pv">${caseKg(s)}</div>`)}
 <div id="pv-barres">${opt.barres ? opt.barres(s) : ''}</div>
 ${opt.note ? `<div class="note" style="margin-top:6px">${echap(opt.note)}</div>` : ''}
 <div class="actions">${opt.remettre ? `<button class="act neutre" id="pv-r">${echap(opt.remettre)}</button>` : ''}<button class="act annuler" id="pv-a">Annuler</button><button class="act ok" id="pv-ok">OK</button></div>`);
   const aff = f.querySelector('#pv');
-  brancherClavier(f, () => s, x => { s = x; aff.innerHTML = avecKg(s); if (opt.barres) f.querySelector('#pv-barres').innerHTML = opt.barres(s); });
+  brancherClavier(f, () => s, x => { s = x; aff.innerHTML = caseKg(s); if (opt.barres) f.querySelector('#pv-barres').innerHTML = opt.barres(s); });
   f.querySelector('#pv-a').onclick = fermer;
   if (opt.remettre) f.querySelector('#pv-r').onclick = () => { fermer(); opt.surRemettre(); };
   f.querySelector('#pv-ok').onclick = () => { fermer(); ok(s === '' ? null : Number(s)); };
@@ -331,8 +347,10 @@ function barreSoute(nom, masse, max) {
 function barresSoute(type, cle, txt) {
   const v = E.version, d = DEF[v], c = R.c, x = Number(txt) || 0;
   const mx = id => maxSoute(v, E.indicatif, id);
-  const note = `<div class="note">Max du tableur (${echap(E.indicatif)}, ${NOM_VERSION[v]}).</div>`;
-  if (type === 'palette') return barreSoute('Palette', x, mx('palette')) + note;
+  // v1.15 (C85) : « M80 » au lieu de « MILAN 80 »
+  const note = `<div class="note">Max du tableur (${echap(indicatifCourt(E.indicatif))}, ${NOM_VERSION[v]}).</div>`;
+  // v1.15 (C85) : rappel des masses du matériel de palette (texte seul, aucun calcul)
+  if (type === 'palette') return barreSoute('Palette', x, mx('palette')) + '<div class="info-palette">Palette 32 kg / Couverture 17 kg / Filet 9 kg / 2 Chaussettes 78 kg</div>' + note;
   if (type === 'retardant') return barreSoute(d.retardant.nom, x, mx('retardant')) + note;
   const so = d.soutes.find(t => t.id === cle);
   const lest = c.H9;
@@ -358,7 +376,7 @@ function fenetreRang(i) {
   const sacs = s0.sacs, kgSacs = somme(sacs), bagPax = cargo ? 0 : n(rg.B) - kgSacs;
   const st = { mode: cargo ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: cargo ? String(n(rg.B)) : '',
     n: bagPax > 0 ? (meta ? meta.n : 1) : 0, p: bagPax > 0 ? String(meta ? meta.p : bagPax) : '',
-    clavier: false, repro: new Set() };
+    nc: cargo ? s0.nCargo : rg.sieges, clavier: false, repro: new Set() };
   const f = ouvrir('<div id="rg"></div>');
   const zone = f.querySelector('#rg');
   const poidsManquant = () => st.mode === 'pax' && st.n > 0 && !(Number(st.p) > 0);
@@ -376,10 +394,15 @@ function fenetreRang(i) {
         const bp = st.n && Number(st.p) ? st.n * Number(st.p) : 0;
         if (bp + kgSacs) cible[r.B] = bp + kgSacs;
         if (bp && cibleBag) cibleBag[r.B] = { n: st.n, p: Number(st.p) };
-        // sièges redessinés dans l'ordre : adultes, enfants, bagages posés sur les sièges
-        const arr = Array.from({ length: r.sieges }, (_, k) => (k < st.a ? 'A' : k < st.a + st.e ? 'E' : sacs[k - st.a - st.e] ?? ''));
+        // v1.15 (C82) : sièges placés dans l'ordre de remplissage : adultes, puis enfants, puis bagages posés sur les sièges
+        const arr = placer(r.sieges, [...Array(st.a).fill('A'), ...Array(st.e).fill('E'), ...sacs]);
         if (cibleSieges && arr.some(x => x !== '')) cibleSieges[r.B] = arr;
-      } else if (Number(st.b)) cible[r.B] = Number(st.b);
+      } else if (Number(st.b)) {
+        cible[r.B] = Number(st.b);
+        // v1.15 (C81) : cargo sur N sièges (placés dans l'ordre C82) ; tous les sièges : rien de mémorisé (comme avant)
+        const k = Math.min(st.nc, r.sieges);
+        if (cibleSieges && k < r.sieges) cibleSieges[r.B] = placer(r.sieges, Array(k).fill('C'));
+      }
     }
     return refus;
   };
@@ -387,7 +410,7 @@ function fenetreRang(i) {
   function majPoids() {
     const bagT = st.n * (Number(st.p) || 0);
     const bp = zone.querySelector('#rg-p');
-    bp.innerHTML = avecKg(st.p); bp.classList.toggle('manque', poidsManquant());
+    bp.innerHTML = caseKg(st.p);
     zone.querySelector('#rg-bt').textContent = `= ${kg(bagT)} kg pour le rang`;
     zone.querySelector('#rg-tot').innerHTML = `Total du rang : ${st.a} × 85 + ${st.e} × 35 + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>${kgSacs ? ` + <b class="brun">${kg(kgSacs)} sur sièges</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT + kgSacs)} kg</b>`;
   }
@@ -402,7 +425,10 @@ function fenetreRang(i) {
     const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
     const choisis = [...st.repro].sort((x, y) => x - y).map(nom);
     const bagT = st.n * (Number(st.p) || 0);
-    const quoi = st.mode === 'pax' ? `${pluriel(st.a, 'adulte')} et ${pluriel(st.e, 'enfant')}${st.n ? ` (${st.n} × ${kg(Number(st.p) || 0)} kg de bagages)` : ''}` : `${st.b || 0} kg`;
+    const quoi = st.mode === 'pax' ? `${pluriel(st.a, 'adulte')} et ${pluriel(st.e, 'enfant')}${st.n ? ` (${st.n} × ${kg(Number(st.p) || 0)} kg de bagages)` : ''}` : `${st.b || 0} kg sur ${pluriel(st.nc, 'siège')}`;
+    // C81 : boutons 1 à N (petits sièges dessinés de haut en bas du rang, marron = occupés par le cargo, dans l'ordre
+    // C82 comme sur le dessin : 2 = les deux hublots, 3 = + couloir côté haut)
+    const btnCargo = k => `<button class="nc-bt${st.nc === k ? ' on' : ''}" data-nc="${k}"><b>${k}</b><span class="nc-mini">${placer(rg.sieges, Array(k).fill('C')).map(x => `<i${x === 'C' ? ' class="p"' : ''}></i>`).join('')}</span></button>`;
     const apres = { ...ch }; appliquer(apres);
     const t = comptePax(d, apres);
     zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="total-avion" id="rg-total"><b>Total avion : ${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div></div>
@@ -410,12 +436,12 @@ function fenetreRang(i) {
 ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('a', k)).join('')}</div>
 <div class="lab">Enfants <span class="note">(35 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('e', k)).join('')}</div>
 <div class="lab">Bagages <span class="note">(nombre de passagers avec bagage)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('g', k)).join('')}</div>
-${st.n ? `<div class="poids-ligne"><span>Poids par bagage</span><button class="poids-bag${poidsManquant() ? ' manque' : ''}${st.clavier ? ' actif' : ''}" id="rg-p">${avecKg(st.p)}</button><span class="brun" id="rg-bt">= ${kg(bagT)} kg pour le rang</span></div>
-${st.clavier ? `<div class="pave-petit">${touches()}</div>` : ''}` : ''}
+${st.n ? cadreClavier(`<div class="poids-ligne"><span>Poids par bagage</span><button class="poids-bag${st.clavier ? ' actif' : ''}" id="rg-p">${caseKg(st.p)}</button><span class="brun" id="rg-bt">= ${kg(bagT)} kg pour le rang</span></div>`, st.clavier) : ''}
 ${sacs.length ? `<div class="note brun" id="rg-sacs" style="margin-top:4px">Bagages posés sur les sièges : ${sacs.length} (${kg(kgSacs)} kg) · appui long sur le siège pour les changer</div>` : ''}
 <div class="note" id="rg-tot" style="margin-top:6px">Total du rang : ${st.a} × 85 + ${st.e} × 35${st.n ? ` + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>` : ''}${kgSacs ? ` + <b class="brun">${kg(kgSacs)} sur sièges</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT + kgSacs)} kg</b></div>`
-    : `<div class="lab">Cargo sur les sièges du rang (kg)</div><div class="affiche" id="rg-b">${avecKg(st.b)}</div>${touches()}
-<div class="note" style="margin-top:6px">Les sièges s'affichent en marron avec une valise.</div>`}
+    : `${rg.sieges > 1 ? `<div class="lab">Sièges occupés par le cargo <span class="note">(sur les ${rg.sieges} du rang)</span></div><div class="nc-ligne">${Array.from({ length: rg.sieges }, (_, k) => btnCargo(k + 1)).join('')}</div>` : ''}
+<div class="lab">Cargo sur ${rg.sieges > 1 ? 'ces sièges' : 'le siège'} (kg)</div>${cadreClavier(`<div class="affiche" id="rg-b">${caseKg(st.b)}</div>`)}
+<div class="note" style="margin-top:5px">Les sièges choisis s'affichent en marron avec une valise, les autres restent vides.</div>`}
 <div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
 ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis.join(', ')} reçoivent aussi ${quoi}. Retoucher un rang le désélectionne.</div>` : ''}
 <div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act annuler" id="rg-a">Annuler</button><button class="act ok" id="rg-ok">OK</button></div>`;
@@ -423,10 +449,11 @@ ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis
     zone.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { st.a = Number(b.dataset.a); dessin(); });
     zone.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.e = Number(b.dataset.e); dessin(); });
     zone.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { st.n = Number(b.dataset.g); if (st.n && !(Number(st.p) > 0)) st.clavier = true; dessin(); });
+    zone.querySelectorAll('[data-nc]').forEach(b => b.onclick = () => { st.nc = Number(b.dataset.nc); dessin(); });
     zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const j = Number(b.dataset.j); st.repro.has(j) ? st.repro.delete(j) : st.repro.add(j); dessin(); });
     const bp = zone.querySelector('#rg-p');
     if (bp) bp.onclick = () => { st.clavier = !st.clavier; dessin(); };
-    if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = avecKg(x); });
+    if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = caseKg(x); });
     else if (st.clavier) brancherClavier(zone, () => st.p, x => { st.p = x; majPoids(); });
     zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; delete bg[r.B]; delete sieges()[r.B]; }); };
     zone.querySelector('#rg-a').onclick = fermer; // rien ne change, rangs cochés compris
@@ -466,11 +493,10 @@ function fenetreSiege(i, j) {
   function dessin() {
     zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom} · siège ${j + 1} <span class="note">(${place})</span></h2></div>
 <div class="choix-siege">${CHOIX.map(([k, t]) => `<button data-c="${k}" class="${st.c === k ? 'on' : ''}">${siegeMini(k)}<span>${t}</span></button>`).join('')}</div>
-${st.c === 'B' ? `<div class="poids-ligne"><span>Poids du bagage</span><span class="poids-bag actif${Number(st.p) > 0 ? '' : ' manque'}" id="sg-p">${avecKg(st.p)}</span></div>
-<div class="pave-petit">${touches()}</div>` : ''}
+${st.c === 'B' ? cadreClavier(`<div class="poids-ligne"><span>Poids du bagage</span><span class="poids-bag actif" id="sg-p">${caseKg(st.p)}</span></div>`) : ''}
 <div class="actions"><button class="act annuler" id="sg-a">Annuler</button><button class="act ok" id="sg-ok">OK</button></div>`;
     zone.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.c = b.dataset.c; dessin(); });
-    if (st.c === 'B') brancherClavier(zone, () => st.p, v => { st.p = v; const bp = zone.querySelector('#sg-p'); bp.innerHTML = avecKg(v); bp.classList.toggle('manque', !(Number(v) > 0)); });
+    if (st.c === 'B') brancherClavier(zone, () => st.p, v => { st.p = v; zone.querySelector('#sg-p').innerHTML = caseKg(v); });
     zone.querySelector('#sg-a').onclick = fermer;
     zone.querySelector('#sg-ok').onclick = () => {
       if (st.c === 'B' && !(Number(st.p) > 0)) { toast('Tape le poids du bagage.'); return; }
@@ -621,7 +647,6 @@ function insererEtape(k, { modele = null, copier = false, depuis = null } = {}) 
 function supprimerEtape(id) {
   const t = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x)), i = t.findIndex(y => y.id === id), x = t[i];
   if (!x || id === E.id) return;
-  Sync.noterSuppression(x);
   Stock.supprimer(id);
   // les étapes d'après font −1 (seulement si la suivante suivait bien : n° de la supprimée + 1)
   const reste = t.slice(i + 1);
@@ -700,46 +725,39 @@ function confirmerCopie(src, nSrc, nDst) {
 }
 
 // ------------------------------------------------------------ menu ☰ et synchro (v1.8)
-const heure = s => { const d = new Date(Number(s) * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+// v1.15 (C88) : heures de la synchro à l'heure de Paris
+const heure = s => { try { return new Date(Number(s) * 1000).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }); } catch (_) { const d = new Date(Number(s) * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
 const heureMs = ms => heure(ms / 1000);
 function majPastille() {
-  const p = $('#pastille-sync'), et = Sync.etatSynchro(M()), autre = autresIci().length > 0;
+  const p = $('#pastille-sync'), et = Sync.etatSynchro(M()), autre = !!nouvelleIci();
   p.hidden = !et; p.className = 'pastille-sync' + (et ? ' ' + (autre ? 'orange autre' : et) : '');
-  p.title = autre ? 'Modifié par un autre iPad' : { vert: 'À jour', orange: 'Modifications pas encore envoyées', rouge: 'NAS injoignable ou dernière MAJ en échec' }[et] || '';
+  p.title = autre ? 'Nouvelle version exportée par un autre iPad' : { vert: 'Exporté', orange: 'Modifications non exportées', rouge: 'NAS injoignable ou dernier échange en échec' }[et] || '';
 }
 
-// ------------------------------------------------------------ v1.14 (C79) : un autre iPad a modifié la mission
-// Vérification légère toutes les 30 s, seulement quand l'appli est ouverte et au premier plan, que la mission a un n° de
-// FDM et que le mot de passe est enregistré (jamais après un refus : aucune demande tant qu'il n'est pas revalidé).
-// Lecture seule : rien n'est envoyé, rien ne change à l'écran tout seul. NAS injoignable : silence.
+// ------------------------------------------------------------ v1.14 (C79), v1.15 (C88) : nouvelle version exportée
+// Vérification légère toutes les 30 s, seulement quand l'appli est au premier plan, que la mission a déjà été exportée ou
+// importée sur cet iPad et que le mot de passe est enregistré (jamais après un refus), en pause quand le menu ou une
+// fenêtre est ouvert. Lecture seule : le bandeau PRÉVIENT seulement, rien ne change tout seul. NAS injoignable : silence.
 const VERIF_MS = 30000;
-let veille = null, verifEnCours = false;
-const autresIci = () => (autres.fdm && autres.fdm === M().fdm ? autres.liste : []);
-function libelleEtape(v) {
-  const t = etapesDuJour(), i = t.findIndex(x => x.id === v.id);
-  if (i >= 0) return `étape ${nEtape(t[i], t, i)}`;
-  return v.vol ? `étape ${v.vol}` : 'nouvelle étape';
-}
-function texteAutre(v) {
-  return `${v.tri} à ${heure(v.quand)} (${libelleEtape(v)}${v.supprime ? ', supprimée' : ''})`;
-}
-function montrerAutres() {
-  const l = autresIci(), z = $('#bandeau-autre');
-  z.hidden = !l.length;
-  if (l.length) $('#ba-texte').textContent = `Modifié par ${texteAutre(l[0])}${l.length > 1 ? ` · +${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}`;
+let veille = null, verifEnCours = false, echange = false; // echange : Exporter / Importer en cours
+const nouvelleIci = () => (nouvelle.fdm && nouvelle.fdm === M().fdm ? nouvelle.v : null);
+function montrerNouvelle() {
+  const v = nouvelleIci(), z = $('#bandeau-autre');
+  z.hidden = !v;
+  if (v) $('#ba-texte').textContent = `Nouvelle version exportée par ${v.tri} à ${heure(v.quand)}`;
   majPastille();
 }
+const oublierNouvelle = () => { nouvelle = { fdm: null, v: null }; montrerNouvelle(); };
 async function verifierAutres() {
-  // pas pendant que le pilote travaille dans le menu ou une fenêtre (mot de passe, MAJ, saisie) : au tour suivant
-  if (verifEnCours || document.visibilityState === 'hidden' || $('#m-maj').disabled || !$('#menu').hidden || !$('#fenetre').hidden) return;
+  if (verifEnCours || echange || document.visibilityState === 'hidden' || !$('#menu').hidden || !$('#fenetre').hidden) return;
   const m = M();
-  if (!Sync.verificationPossible(m)) return; // pas de mot de passe enregistré, ou refusé : aucune demande
+  if (!Sync.verificationPossible(m)) return; // jamais exporté / importé, pas de mot de passe, ou refusé : aucune demande
   verifEnCours = true;
   try {
-    const l = await Sync.verifier(m);
-    if (M().id === m.id && !$('#m-maj').disabled) { autres = { fdm: m.fdm, liste: l }; montrerAutres(); }
+    const v = await Sync.verifier(m);
+    if (M().id === m.id && !echange) { nouvelle = { fdm: m.fdm, v }; montrerNouvelle(); }
   } catch (err) {
-    if (Sync.reglages().refusMdp) { autres = { fdm: null, liste: [] }; montrerAutres(); } // refusé : plus rien jusqu'à revalidation
+    if (Sync.reglages().refusMdp) oublierNouvelle(); // refusé : plus rien jusqu'à revalidation
     // NAS injoignable : silence
   } finally { verifEnCours = false; }
 }
@@ -750,34 +768,19 @@ document.addEventListener('visibilitychange', () => {
   else { demarrerVeille(); verifierAutres(); } // retour au premier plan : une vérification tout de suite
 });
 if (document.visibilityState !== 'hidden') demarrerVeille();
-$('#ba-recup').addEventListener('click', () => {
-  // « Récupérer » : la version du NAS, comme une MAJ (mes changements pas encore envoyés restent dans l'Historique)
-  $('#bandeau-autre').hidden = true;
-  lancerMaj(null, { recuperer: true });
-});
-$('#ba-refus').addEventListener('click', () => {
-  // « Refuser » : je garde mon écran ; ma version partira à la prochaine MAJ et deviendra la dernière
-  const l = autresIci();
-  Sync.refuser(M().fdm, l);
-  autres = { fdm: null, liste: [] }; montrerAutres();
-  toast('Tu gardes ta version : elle partira à ta prochaine MAJ. L\'autre reste dans l\'historique.', 5000);
-});
-/** C80 : le NAS a plus récent, fait par un autre iPad, sur une étape que j'envoie : le pilote choisit. */
-function fenetreConflit(conflits) {
+$('#ba-importer').addEventListener('click', () => lancerImport()); // passe par la confirmation si des modifications sont perdues
+$('#ba-fermer').addEventListener('click', () => { const v = nouvelleIci(); if (v) Sync.ecarter(M().fdm, v.quand); oublierNouvelle(); });
+/** Confirmation (Annuler par défaut : toucher le voile = Annuler) ; renvoie true seulement sur le bouton rouge. */
+function fenetreConfirmer({ titre, texte, oui, note = '' }) {
   return new Promise(res => {
-    const v = conflits[0];
-    const court = x => (x.supprime ? 'supprimée' : `${x.pax ?? '?'} pax · D/L ${x.dl === null || x.dl === undefined ? '—' : kg(x.dl) + ' kg'}`);
-    const f = ouvrir(`<div class="entete-f"><h2>Version plus récente sur le NAS</h2></div>
-<p class="conflit-txt">Le NAS a une version plus récente : ${echap(v.tri)} à ${heure(v.quand)} (${echap(libelleEtape(v))}, ${court(v)})</p>
-${conflits.length > 1 ? `<ul class="conflit-liste">${conflits.slice(1).map(x => `<li>${echap(x.tri)} à ${heure(x.quand)} (${echap(libelleEtape(x))}, ${court(x)})</li>`).join('')}</ul>` : ''}
-<p class="note-copie">« Récupérer la sienne » : sa version reste la dernière sur le NAS ; la tienne n'est pas envoyée, elle est gardée sur cet iPad (Historique, bouton « Reprendre »). « Envoyer la mienne » : ta version devient la dernière, la sienne reste dans l'Historique.</p>
-<div class="actions trois"><button class="act ok" id="cf-sienne">Récupérer la sienne</button><button class="act neutre" id="cf-mienne">Envoyer la mienne</button><button class="act annuler" id="cf-annuler">Annuler</button></div>`, 'centree');
+    const f = ouvrir(`<div class="entete-f"><h2>${echap(titre)}</h2></div>
+<p class="conflit-txt" id="cf-texte">${echap(texte)}</p>${note ? `<p class="note-copie">${echap(note)}</p>` : ''}
+<div class="actions"><button class="act neutre" id="cf-non">Annuler</button><button class="act annuler" id="cf-oui">${echap(oui)}</button></div>`, 'centree');
     f.classList.add('devant'); $('#voile').classList.add('devant');
-    let choix = 'annuler';
-    fermer.apres = () => res(choix); // toucher le voile ou Échap = Annuler
-    f.querySelector('#cf-sienne').onclick = () => { choix = 'sienne'; fermer(); };
-    f.querySelector('#cf-mienne').onclick = () => { choix = 'mienne'; fermer(); };
-    f.querySelector('#cf-annuler').onclick = () => { choix = 'annuler'; fermer(); };
+    let choix = false;
+    fermer.apres = () => res(choix);
+    f.querySelector('#cf-non').onclick = () => { choix = false; fermer(); };
+    f.querySelector('#cf-oui').onclick = () => { choix = true; fermer(); };
   });
 }
 // Passagers et masse au décollage d'une étape (lignes de l'historique)
@@ -799,28 +802,24 @@ function rendreMenu() {
   $('#m-mission-nom').textContent = mo.fdm && mo.nom ? mo.nom : ''; // ancien nom, en petit, sous le nom FDM
   const rm = resumeMission(mo); // v1.14 (maquette) : « 4 étapes · LFTW → LFTW · 17/12/26 »
   $('#m-mission-info').textContent = `${rm.et.length} étape${rm.et.length > 1 ? 's' : ''} · ${rm.trajet} · ${rm.date}`;
-
-  const z = $('#m-etat'), f = mo.fdm, mod = Sync.modifiee(E) && E.fdm === f && Sync.fdmValide(f);
+  // v1.15 (C88) : « Dernier export 17:21 par ABC » ou « Rien d'exporté pour cette FDM » ; « ● non exporté »
+  const z = $('#m-etat'), f = mo.fdm, x = Sync.etatExport(mo, r);
   let h = '';
   if (!Sync.fdmValide(f)) h += `<div class="att">${Sync.MESSAGE_SANS_FDM}</div>`;
-  if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
-  else if (r.derniere[f]) h += `<div class="ok">● Dernière MAJ ${heureMs(r.derniere[f])}</div>`;
-  else if (Sync.fdmValide(f)) h += '<div class="att">Pas encore de MAJ pour cette mission.</div>';
-  if (E.sync && E.sync.tri && E.fdm === f) h += `<div>modifié par ${echap(E.sync.tri)} à ${heure(E.sync.quand)}</div>`;
-  if (Sync.etatSynchro(mo) === 'orange' && !r.echec[f]) h += '<div class="att">Modifications pas encore envoyées</div>';
+  else {
+    if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
+    h += x && x.dernier ? `<div class="ok" id="m-dernier">Dernier export ${heure(x.dernier.quand)} par ${echap(x.dernier.tri)}</div>` : '<div class="att" id="m-dernier">Rien d\'exporté pour cette FDM</div>';
+    if (Sync.nonExportee(mo)) h += '<div class="non-exp" id="m-nonexp"><i></i>non exporté</div>';
+  }
   z.innerHTML = h;
-  // historique de l'étape ouverte
+  // historique de l'étape ouverte (NAS, 7 jours) : consultable seulement
   $('#m-h-fdm').textContent = E.fdm ? `(FDM ${E.fdm})` : '';
   const hist = ((r.histo[E.fdm] || {})[E.id]) || [];
+  const mod = Sync.modifiee(E) && Sync.fdmValide(f);
   let lh = '';
-  if (mod && hist.length) { const x = resumeEtape(E); lh += `<div class="locale"><span class="q">Sur cet iPad · pas encore envoyé · ${x.pax} pax · D/L ${x.dl === null ? '—' : kg(x.dl) + ' kg'}</span></div>`; }
-  // v1.14 (C80) : versions gardées sur cet iPad (« Récupérer la sienne ») : jamais envoyées, « Reprendre » les remet
-  const garde = Sync.gardees(E.id);
-  lh += garde.map((g, i) => `<div class="locale"><span class="q">Sur cet iPad · gardée sur cet iPad ${heureMs(g.quand)} (pas envoyée) · ${g.pax ?? '?'} pax · D/L ${g.dl === null || g.dl === undefined ? '—' : kg(g.dl) + ' kg'}</span><button class="lien" data-reprendre="${i}">Reprendre</button></div>`).join('');
-  lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : v.supprime ? '' : `<button class="lien" data-revenir="${v.n}">Revenir</button>`}</div>`).join('');
-  $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version envoyée : touche MAJ.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
-  $('#m-hist').querySelectorAll('[data-reprendre]').forEach(b => b.onclick = () => reprendreGardee(Number(b.dataset.reprendre)));
-  $('#m-hist').querySelectorAll('[data-revenir]').forEach(b => b.onclick = () => revenir(Number(b.dataset.revenir), hist.find(v => v.n === Number(b.dataset.revenir))));
+  if (mod && hist.length) { const y = resumeEtape(E); lh += `<div class="locale"><span class="q">Sur cet iPad · non exporté · ${y.pax} pax · D/L ${y.dl === null ? '—' : kg(y.dl) + ' kg'}</span></div>`; }
+  lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : ''}</div>`).join('');
+  $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version exportée : touche Exporter.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
 }
 function ouvrirMenu() {
   messageMdp('');
@@ -834,58 +833,66 @@ function fermerMenu() {
   $('#menu').hidden = true; $('#voile-menu').hidden = true;
   viderSaisieMdp(); changementMdp = false; // un mot de passe tapé sans Valider ne reste pas dans la page
 }
-async function lancerMaj(revenirA = null, { recuperer = false } = {}) {
-  const b = $('#m-maj');
-  if (b.disabled) return;
+// ------------------------------------------------------------ v1.15 (C88) : Exporter / Importer
+function debutEchange(texte) {
+  echange = true;
+  for (const id of ['#m-exporter', '#m-importer']) { $(id).disabled = true; $(id).classList.add('tourne'); }
+  $('#m-etat').innerHTML = `<div class="att">${texte}</div>`;
+}
+function finEchange() {
+  echange = false;
+  for (const id of ['#m-exporter', '#m-importer']) { $(id).disabled = false; $(id).classList.remove('tourne'); }
+  majPastille(); rendreMenu();
+  if (Sync.reglages().refusMdp) deroulerMdp(true); // le NAS vient de refuser le mot de passe
+}
+async function lancerExport() {
+  if (echange) return;
   const mission = M();
-  if (!Sync.fdmValide(mission.fdm)) { toast(Sync.MESSAGE_SANS_FDM + '.'); rendreMenu(); return; } // v1.13 : aucun appel au NAS
-  b.disabled = true; b.classList.add('tourne'); $('#m-etat').innerHTML = '<div class="att">MAJ en cours…</div>';
+  if (!Sync.fdmValide(mission.fdm)) { toast('Saisis un n° de FDM avant d\'exporter : rien n\'est envoyé.', 5000); rendreMenu(); return; }
+  debutEchange('Export en cours…');
   try {
     sauver();
-    // v1.14 (C80) : si un autre iPad a fait plus récent sur une étape que j'envoie, le pilote choisit
-    const decider = recuperer ? async () => 'sienne' : fenetreConflit;
-    const res = await Sync.maj({ mission, resume: resumeEtape, revenir: revenirA, decider });
-    if (res.annulee) { toast('MAJ annulée : rien n\'a changé.'); return; }
-    autres = { fdm: null, liste: [] }; montrerAutres(); // à jour : plus rien à signaler
-    E = Stock.lire(E.id) || etapesDuJour().filter(x => Stock.lire(x.id))[0] || etapeVide(mission);
-    // v1.14 : page vierge du démarrage (rien de tapé, jamais envoyée) et des étapes reçues : la page vierge est retirée
-    // (elle casserait la numérotation des étapes) et la dernière étape reçue s'ouvre
-    const autresEt = Missions.etapesDe(mission.id).filter(x => x.id !== E.id);
-    if (res.recues && !E.sync && Sync.estVide(E) && autresEt.length) {
-      Stock.supprimer(E.id);
-      E = trierEtapes(autresEt).at(-1);
-    }
-    sauver(); rendre();
-    let t = revenirA ? 'Version reprise : elle devient la dernière version.' : `MAJ faite : ${res.envoyees} envoyée${res.envoyees > 1 ? 's' : ''}, ${res.recues} reçue${res.recues > 1 ? 's' : ''}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''}` : ''}.`;
-    if (res.recuperees) t += ' Version de l\'autre iPad récupérée ; la tienne est gardée sur cet iPad (Historique, bouton Reprendre).';
-    if (res.ecrasees.length) t += ` Ta version a remplacé celle de ${res.ecrasees.map(x => `${x.tri} (${heure(x.quand)})`).join(', ')} : elle reste dans l'historique.`;
-    toast(t, res.ecrasees.length || res.recuperees ? 8000 : 3500);
+    const quoi = (Sync.etatExport(mission) || {}).quoi;
+    const res = await Sync.exporter({ mission, resume: resumeEtape, confirmer: v => fenetreConfirmer({
+      titre: 'Remplacer sa version ?',
+      texte: `${v.tri} a exporté à ${heure(v.quand)} après ton dernier ${quoi === 'export' ? 'export' : 'import'}. Remplacer sa version par la tienne ?`,
+      note: 'Annuler : rien n\'est envoyé (tu peux d\'abord importer sa version).', oui: 'Remplacer' }) });
+    if (res.annule) { toast('Export annulé : rien n\'a été envoyé.'); return; }
+    oublierNouvelle();
+    E = Stock.lire(E.id) || E; rendre();
+    toast(`Mission exportée : ${pluriel(res.envoyees, 'étape')}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''} sur le NAS` : ''}.`);
   } catch (err) {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
-  } finally {
-    b.disabled = false; b.classList.remove('tourne'); majPastille(); rendreMenu();
-    if (Sync.reglages().refusMdp) deroulerMdp(true); // le NAS vient de refuser le mot de passe
-  }
+  } finally { finEchange(); }
 }
-/** « Reprendre » une version gardée sur cet iPad : elle revient à l'écran et partira à la prochaine MAJ. */
-function reprendreGardee(i) {
-  const g = Sync.gardees(E.id)[i];
-  if (!g || !confirm(`Reprendre ta version gardée de ${heureMs(g.quand)} ?\nElle remplace l'écran et partira à ta prochaine MAJ.`)) return;
-  const garde = { id: E.id, fdm: E.fdm, mission: E.mission, sync: E.sync, cree: E.cree };
-  E = { ...g.donnees, ...garde };
-  Sync.oublierGardee(E.id, i);
-  sauver(); rendre(); rendreMenu();
-  toast('Ta version est reprise : touche MAJ pour l\'envoyer.');
-}
-function revenir(n, v) {
-  if (!v) return;
-  if (!confirm(`Revenir à la version de ${heure(v.quand)} (${v.tri}) ?\nElle devient une nouvelle version ; les autres restent dans l'historique.`)) return;
-  lancerMaj({ id: E.id, n });
+async function lancerImport() {
+  if (echange) return;
+  const mission = M();
+  if (!Sync.fdmValide(mission.fdm)) { toast('Saisis un n° de FDM avant d\'importer : rien ne change.', 5000); rendreMenu(); return; }
+  if (!$('#fenetre').hidden) fermer();
+  debutEchange('Import en cours…');
+  try {
+    sauver();
+    const nAvant = numero(E);
+    const res = await Sync.importer({ mission, confirmerPerte: () => fenetreConfirmer({
+      titre: 'Importer ?', texte: 'Tes modifications depuis ton dernier export seront perdues. Importer quand même ?', oui: 'Importer quand même' }) });
+    if (res.rien) { toast(`Rien n'a encore été exporté pour la FDM ${mission.fdm} : rien ne change.`, 5000); return; }
+    if (res.annule) { toast('Import annulé : rien n\'a changé.'); return; }
+    oublierNouvelle();
+    // on reste sur l'étape de même n° si elle existe, sinon la 1re
+    const t = trierEtapes(Missions.etapesDe(mission.id));
+    E = (nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission);
+    sauver(); rendre();
+    toast(`Mission importée : ${pluriel(t.length, 'étape')}.`);
+  } catch (err) {
+    toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
+  } finally { finEchange(); }
 }
 $('#btn-menu').addEventListener('click', () => ouvrirMenu());
 $('#voile-menu').addEventListener('click', fermerMenu);
 $('#m-fermer').addEventListener('click', fermerMenu);
-$('#m-maj').addEventListener('click', () => lancerMaj());
+$('#m-exporter').addEventListener('click', () => lancerExport());
+$('#m-importer').addEventListener('click', () => lancerImport());
 $('#m-tri').addEventListener('input', ev => {
   const el = ev.target, r = formater('tri', el.value);
   if (el.value !== r.texte) el.value = r.texte;
@@ -939,7 +946,7 @@ function ouvrirMission(id) {
   sauver();
   const t = Missions.etapesDe(id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
   E = t[0] || etapeVide(m);
-  sauver(); rendre(); montrerAutres(); // le bandeau ne concerne que la mission ouverte
+  sauver(); rendre(); montrerNouvelle(); // le bandeau ne concerne que la mission ouverte
   setTimeout(verifierAutres, 0);
   toast(`Mission ouverte : ${Missions.nomAffiche(m)}.`);
 }
@@ -1098,28 +1105,68 @@ $('#m-oublier').addEventListener('click', () => {
 // ------------------------------------------------------------ corbeille
 // Les centrages enregistrés ne sont jamais modifiés : l'effacement crée un nouveau centrage (nouvel id),
 // l'ancien reste tel quel dans la liste « Centrages ».
+// v1.15 (C83) : poubelle : « Réinitialiser Chargement », « Supprimer cette Étape », « Supprimer toutes les Étapes », Annuler
 function fenetreCorbeille() {
-  const f = ouvrir(`<div class="entete-f"><h2>Effacer</h2><span class="note">${echap(E.indicatif)} · ${NOM_VERSION[E.version]}</span></div>
-<p class="note" style="margin:4px 0 10px">Le centrage enregistré reste dans la liste « Centrages ». L'avion et la version restent choisis.</p>
+  const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id), n = nEtape(E, t, i), m = M();
+  const f = ouvrir(`<div class="entete-f"><h2>Poubelle</h2><span class="note" id="cb-entete">${echap(indicatifCourt(E.indicatif))} · ${NOM_VERSION[E.version]} · étape ${n}</span></div>
 <div class="choix-corbeille">
-<button class="act vider" id="cb-tout"><b>Tout effacer</b><span>trajet, vol, équipage, carburants, chargement, CDM et remarques · date du jour · max du jour = max structure</span></button>
-<button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, JS, PSC, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
+<button class="act vider" id="cb-charge"><b>Réinitialiser Chargement</b><span>rangs, sièges, JS, PSC, soutes, palettes · penderie à 30 kg · carburant, max du jour, trajet, vol, date, équipage, avion et version ne bougent pas</span></button>
+<button class="act vider" id="cb-etape"><b>Supprimer cette Étape</b><span>${t.length > 1 ? 'les étapes suivantes sont renumérotées ; tu arrives sur l\'étape précédente' : 'c\'est la seule étape : elle est remise à vide'}</span></button>
+<button class="act vider" id="cb-tout"><b>Supprimer toutes les Étapes</b><span>toute la mission ${echap(Missions.nomAffiche(m))} sur cet iPad (étapes, nom, FDM) · rien n'est effacé sur le NAS</span></button>
 <button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
-  f.querySelector('#cb-charge').onclick = () => { fermer(); effacer(false); toast('Chargement effacé.'); };
-  f.querySelector('#cb-tout').onclick = () => { fermer(); effacer(true); toast('Centrage effacé.'); };
+  f.querySelector('#cb-charge').onclick = () => { fermer(); reinitialiserChargement(); toast('Chargement réinitialisé.'); };
+  f.querySelector('#cb-etape').onclick = () => { fermer(); supprimerCetteEtape(); };
+  f.querySelector('#cb-tout').onclick = () => confirmerSupprimerMission(t.length);
 }
-function effacer(tout) {
-  const neuf = nouvelEtat(E.indicatif);
-  const garde = JSON.parse(JSON.stringify(E));
-  garde.id = neuf.id; garde.cree = garde.modifie = Date.now();
-  delete garde.sync; // nouvelle étape : jamais envoyée (elle reste dans la même mission)
-  garde.charges = {}; garde.bagages = {}; garde.sieges = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
-  if (tout) {
-    Object.assign(garde, { trajet: '', vol: '', equipage: '', date: aujourdhui(), carbu: { dl: null, etape: null }, maxJour: {},
-      cdm: neuf.cdm, conditions: neuf.conditions, si: neuf.si, notes: neuf.notes, prepare: '', approuve: '', clignote: false });
+/** Chargement de l'étape ouverte remis à zéro (même étape) : le carburant, le vol, l'avion… ne changent pas. */
+function reinitialiserChargement() {
+  changer(() => { E.charges = {}; E.bagages = {}; E.sieges = {}; }); // penderie : 30 kg de base, comme le tableur
+}
+/** Supprime l'étape ouverte (suivantes renumérotées −1) ; ouvre la précédente, ou la suivante si c'était la 1re. */
+function supprimerCetteEtape() {
+  sauver();
+  const t = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x)), i = t.findIndex(y => y.id === E.id), x = t[i];
+  if (t.length <= 1) {
+    const vide = etapeVide(M(), E);
+    Stock.supprimer(E.id);
+    E = vide; sauver(); majPastille(); rendre();
+    toast('Seule étape : remise à vide.');
+    return;
   }
-  E = garde; sauver(); rendre();
+  const cible = t[i - 1] || t[i + 1];
+  Stock.supprimer(E.id);
+  const reste = t.slice(i + 1);
+  if (numero(x) !== null && reste.length && numero(reste[0]) === numero(x) + 1) renumeroter(reste, numero(x));
+  E = Stock.lire(cible.id) || cible; sauver(); majPastille(); rendre();
+  toast('Étape supprimée.');
+}
+/** 2e confirmation (rouge) puis suppression de toute la mission ouverte, sur cet iPad seulement. */
+function confirmerSupprimerMission(nb) {
+  const m = M();
+  const f = ouvrir(`<div class="entete-f"><h2>Supprimer toutes les étapes ?</h2></div>
+<p class="msg-mission" id="cb2-texte">Supprimer la mission ${echap(Missions.nomAffiche(m))} et ${nb > 1 ? `ses ${nb} étapes` : 'son étape'} ?</p>
+<p class="note">Sur cet iPad seulement : rien n'est effacé sur le NAS.</p>
+<div class="actions"><button class="act annuler" id="cb2-oui">Supprimer</button><button class="act neutre" id="cb2-non">Annuler</button></div>`);
+  f.querySelector('#cb2-non').onclick = fermer;
+  f.querySelector('#cb2-oui').onclick = () => {
+    fermer();
+    const garde = E;
+    Sync.oublierMission(m.fdm);
+    for (const x of Missions.etapesDe(m.id)) Stock.supprimer(x.id);
+    Stock.supprimer(garde.id);
+    Missions.supprimer(m.id);
+    const autre = plusRecente(m.id);
+    if (autre) {
+      const t = Missions.etapesDe(autre.id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
+      E = t[0] || etapeVide(autre, garde);
+    } else {
+      const nv = Missions.creer({ nom: '' });
+      E = etapeVide(nv, garde);
+    }
+    sauver(); rendre(); montrerNouvelle();
+    toast(autre ? `Mission supprimée de cet iPad. Mission ouverte : ${Missions.nomAffiche(autre)}.` : 'Mission supprimée de cet iPad. Nouvelle mission vide.');
+  };
 }
 
 // ------------------------------------------------------------ étape suivante
