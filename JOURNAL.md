@@ -117,3 +117,21 @@ Remarques après essai de la v1.5 sur iPad 9 (1080 × 810 points, paysage). Aucu
 - Barre du haut : badge, versions, « ‹ Étape n / N › » centré, puis « Étape suivante » et la poubelle à droite.
 - Fichiers de calcul inchangés (vérifié avec git) ; cas LibreOffice non relancés.
 - Tests WebKit : 227 vérifications réussies.
+
+## 19/12/2026 — version 1.7
+
+Saisie siège par siège et reprise du chargement entre versions Tank. Aucun calcul changé, impression inchangée.
+- Hauteur (iPad 9, 1080 × 810, barre d'état ôtée) : bas du bouton « Feuille de centrage » 739,4 → 738,8 points
+  (avion vide) et 773,4 → 772,8 (avion très chargé), sans défilement. Le dessin, plus haut de 3,4 points
+  (cercles « + »), est compensé par 2 points de marge en moins en haut et en bas du cadre de la cabine.
+- C34 : Pax ↔ Pax + Tank et Combi ↔ Combi + Tank reprennent le chargement (cases du tableur, bagages, place des
+  sièges, max du jour tapés). Ces versions ont les mêmes rangs et soutes : rien ne manque. Message si une
+  case n'existe pas dans la version d'arrivée (js/reprise.js, tests/reprise.test.mjs).
+- C35 : siège du CO dessiné au cockpit, libellé « CO » dessous ; toucher inchangé (vide → adulte → enfant → vide).
+- C36 : toucher un siège : vide → adulte → enfant → vide, à sa place exacte (place mémorisée par siège,
+  calcul toujours par rang). Appui long 0,5 s : fenêtre du siège (Vide, Adulte, Enfant, Bagage + poids ; dernier
+  poids proposé). Rang CARGO : la fenêtre du rang s'ouvre. Cercle « + » sous chaque rang (27 points, zone de
+  toucher 33 × 31). « zone hélice » au-dessus du rang. Siège portant un bagage : un toucher ouvre sa fenêtre.
+- 3 cas saisis siège par siège dans WebKit (Pax, Pax + Tank, Combi, bagages sur sièges) comparés à LibreOffice :
+  aucune différence (tests/cas-sieges.cjs).
+- Tests WebKit : 271 vérifications réussies.

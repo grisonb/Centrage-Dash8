@@ -38,4 +38,7 @@ PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR
 - `npm run test:app` : tests WebKit (Playwright côté Windows via `outils/nodew.sh`), profil iPad.
 - `npm run comparer-impression -- --sans-lo` : PDF appli contre PDF LibreOffice, images côte à côte dans
   `donnees-privees/impression/`.
+- `outils/nodew.sh tests/hauteur.cjs` : bas du bouton « Feuille de centrage » à 1080 × 810 (la page ne doit pas grandir).
+- `outils/nodew.sh tests/cas-sieges.cjs` : 3 cas saisis siège par siège → `donnees-privees/cas-sieges.json`, à passer
+  dans LibreOffice (CAS_JSON / SORTIE_JSON) puis `ATTENDUS=… node tests/moteur.test.mjs`.
 - LibreOffice n'est pas installé dans WSL : on utilise celui de Windows (python.exe de LibreOffice + UNO).

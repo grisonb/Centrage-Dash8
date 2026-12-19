@@ -26,7 +26,7 @@ input, select { font: inherit; }
 #btn-corbeille { margin-left: 14px; }
 
 .card { background: #fff; border-radius: 10px; border: 1px solid #d5dce4; }
-.vol { margin: 10px 10px 0; padding: 8px 10px; }
+.vol { margin: 10px 10px 0; padding: 6px 10px; }
 .ligne-vol { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; margin-bottom: 2px; }
 .ligne-vol > * { flex: 0 0 auto; }
 .ligne-vol > .resume { flex: 1 1 0; }
@@ -42,6 +42,12 @@ input, select { font: inherit; }
 .resume { flex: 1 1 0; min-width: 0; margin-left: 10px; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-align: right; }
 .cabine { display: block; width: 100%; height: auto; }
 .cabine .touche { cursor: pointer; }
+/* v1.7 : appui long sur un siège sans loupe, sans sélection, sans menu d'iOS */
+.cabine, #cabine { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.choix-siege { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 8px; }
+.choix-siege button { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 2px solid #c9d3df; border-radius: 12px; background: #fff;
+  font: inherit; font-size: 18px; font-weight: 700; color: #1b2533; text-align: left; min-height: 62px; }
+.choix-siege button.on { border-color: #1d3fa8; background: #e8efff; }
 .alertes { margin-top: 2px; background: #fdecec; border: 1px solid #e7a1a3; color: #a50f15; border-radius: 8px; padding: 3px 10px; font-weight: 600; font-size: 13px;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 .liste-al li { margin: 4px 0 4px 18px; color: #a50f15; font-weight: 600; }

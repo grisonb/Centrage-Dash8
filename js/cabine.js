@@ -1,5 +1,5 @@
 // Dessin vectoriel de la cabine sur l'écran principal (maquette v20), pour chaque version.
-// Chaque élément touchable porte data-k : "rang:i", "co", "steward:<case>", "soute:<id>", "palette:<case>", "retardant".
+// Chaque élément touchable porte data-k : "rang:i", "siege:i:j" (v1.7), "co", "steward:<case>", "soute:<id>", "palette:<case>", "retardant".
 import { DEF } from './etat.js';
 
 const L = '#2b3440';
@@ -17,6 +17,9 @@ function siege(cx, cy, etat, dosAvant = false) {
   else if (etat !== 'v' && etat !== 'N') s += `<text x="${dosAvant ? cx + 4 : cx - 4}" y="${cy + 9}" font-size="24" text-anchor="middle" fill="#fff" font-weight="800">${etat}</text>`;
   return s;
 }
+
+/** Petit siège seul (fenêtre du siège, v1.7). */
+export const siegeMini = etat => `<svg viewBox="5 5 50 38" width="44" height="33" aria-hidden="true">${siege(30, 24, etat)}</svg>`;
 
 function fuselage() {
   return `<g fill="none" stroke="${L}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
@@ -38,21 +41,26 @@ function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22)
     rougeCadre(rouge, x, y, l, h) + '</g>';
 }
 
+// Hauteur du dessin (v1.7) : « zone hélice » au-dessus du fuselage, cercles « + » sous les rangs.
+export const VUE = '0 9 2122 307';
+const Y_PLUS = 284, R_PLUS = 28;
+
 /**
  * SVG de la cabine. v : version, ch : charges (cases), c : résultat du moteur, rouges : cases rouges.
+ * sieges(rang) : état de chaque siège du rang ('', 'A', 'E' ou kg d'un bagage posé sur le siège) et cargo (v1.7).
  */
-export function svgCabine(v, ch, c, rouges) {
+export function svgCabine(v, ch, c, rouges, sieges) {
   const d = DEF[v];
-  const g = [`<svg viewBox="0 0 2122 300" class="cabine" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">`, fuselage()];
+  const g = [`<svg viewBox="${VUE}" class="cabine" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">`, fuselage()];
   const val = k => Number(ch[k]) || 0;
   const rouge = r => r && ['O', 'P', 'Q', 'S'].some(col => rouges.has(col + r));
   const so = id => d.soutes.find(s => s.id === id);
   const masseSoute = s => (c ? c['S' + s.r] : (s.base || 0) + val(s.cle));
 
-  // CO (siège du cockpit) : vide → adulte → enfant
+  // CO (v1.7) : siège dessiné au centre du cockpit, tourné vers l'avant, libellé « CO » dessous ; toucher : vide → adulte → enfant
   const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
-  g.push(`<g data-k="co" class="touche"><rect x="195" y="105" width="80" height="70" fill="transparent"/>${co === 'v' ? '' : siege(235, 140, co)}` +
-    `<text x="235" y="${co === 'v' ? 150 : 100}" font-size="${co === 'v' ? 30 : 22}" text-anchor="middle" font-weight="800" fill="#1d3fa8">CO</text>${rougeCadre(rouge(d.co.A.slice(1)), 205, 118, 60, 44)}</g>`);
+  g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="200" y="100" width="90" height="92" fill="transparent"/>${siege(245, 136, co)}` +
+    `<text x="245" y="180" font-size="19" text-anchor="middle" font-weight="800" fill="#1d3fa8">CO</text>${rougeCadre(rouge(d.co.A.slice(1)), 221, 117, 48, 38)}</g>`);
 
   // Penderie (P) : 30 kg + saisie
   const pend = so('pend');
@@ -99,9 +107,16 @@ export function svgCabine(v, ch, c, rouges) {
     const a = val(rg.A), e = val(rg.E), b = val(rg.B);
     const ys = rg.sieges === 4 ? [62, 97, 183, 218] : rg.sieges === 2 ? [183, 218] : [218];
     const nom = c && c['I' + rg.r] !== undefined ? c['I' + rg.r] : i + 1;
-    let s = `<g data-k="rang:${i}" class="touche"><rect x="${cx - 32}" y="40" width="64" height="200" fill="transparent"/>`;
-    const cargo = b > 0 && !a && !e; // kg sans passager : rang CARGO ; avec passagers : leurs bagages
-    ys.forEach((cy, j) => { s += siege(cx, cy, cargo ? 'B' : j < a ? 'A' : j < a + e ? 'E' : 'v'); });
+    // place de chaque siège (v1.7) ; sans détail : adultes, puis enfants
+    const st = sieges ? sieges(rg) : { arr: ys.map((_, j) => (j < a ? 'A' : j < a + e ? 'E' : '')), cargo: b > 0 && !a && !e };
+    const cargo = st.cargo; // kg sans passager : rang CARGO ; avec passagers : leurs bagages
+    // chaque siège se touche seul ; le n° du rang et le « + » ouvrent la fenêtre du rang
+    let s = '';
+    ys.forEach((cy, j) => {
+      const x = st.arr[j], etat = cargo || typeof x === 'number' ? 'B' : x || 'v';
+      s += `<g data-k="siege:${i}:${j}" class="touche" data-etat="${etat}"><rect x="${cx - 33}" y="${cy - 17.5}" width="66" height="35" fill="transparent"/>${siege(cx, cy, etat)}</g>`;
+    });
+    s += `<g data-k="rang:${i}" class="touche"><rect x="${cx - 33}" y="114.5" width="66" height="51" fill="transparent"/>`;
     s += `<text x="${cx}" y="137" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
     if (cargo) s += `<text x="${cx}" y="159" font-size="${kg(b).length > 3 ? 14 : 17}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
     else if (b > 0) {
@@ -110,14 +125,19 @@ export function svgCabine(v, ch, c, rouges) {
       s += `<g data-bagages="${b}"><rect x="${x}" y="148" width="14" height="11" rx="2" fill="#8a5a2b"/><path d="M${x + 4},148 v-3 h6 v3" fill="none" stroke="#8a5a2b" stroke-width="1.8"/>` +
         `<text x="${x + 17}" y="159" font-size="${fs}" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
     }
-    if (rouge(rg.r)) s += `<rect x="${cx - 31}" y="36" width="62" height="208" rx="8" fill="none" stroke="#c4161c" stroke-width="5"/>`;
-    g.push(s + '</g>');
+    s += '</g>';
+    // « + » sous le fuselage, aligné sur le rang
+    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - 33.5}" y="${Y_PLUS - R_PLUS - 4}" width="67" height="${2 * R_PLUS + 8}" fill="transparent"/>` +
+      `<circle cx="${cx}" cy="${Y_PLUS}" r="${R_PLUS}" fill="#fff" stroke="#1d5fd1" stroke-width="3"/>` +
+      `<path d="M${cx - 13},${Y_PLUS} h26 M${cx},${Y_PLUS - 13} v26" stroke="#1d5fd1" stroke-width="4" stroke-linecap="round"/></g>`;
+    if (rouge(rg.r)) s += `<rect x="${cx - 31}" y="36" width="62" height="208" rx="8" fill="none" stroke="#c4161c" stroke-width="5" pointer-events="none"/>`;
+    g.push(s);
   });
   // Zone hélice (affichage seulement)
   if (d.helice !== undefined) {
     const cx = x0 + d.helice * pas;
     for (const y0 of [40, 161]) g.push(`<rect x="${cx - 33}" y="${y0}" width="66" height="78" rx="8" fill="none" stroke="#d11" stroke-width="3" stroke-dasharray="9 6" pointer-events="none"/>`);
-    g.push(`<text x="${cx}" y="282" font-size="17" text-anchor="middle" fill="#d11" font-weight="800">zone hélice</text>`);
+    g.push(`<text x="${cx}" y="25" font-size="17" text-anchor="middle" fill="#d11" font-weight="800" pointer-events="none">zone hélice</text>`);
   }
 
   // Palettes

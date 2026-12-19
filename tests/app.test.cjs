@@ -37,7 +37,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.6 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.7 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -100,7 +100,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('rangs 3, 4, 5 = 3 A + 1 E', [82, 83, 84].map(r => [e.charges.Pax['O' + r], e.charges.Pax['P' + r]]), [[3, 1], [3, 1], [3, 1]]);
   verif('masse des rangs (moteur)', [c.S82, c.S83, c.S84], [290, 290, 290]);
   verif('résumé sur une ligne (C32)', await p.textContent('#resume').then(t => t.replace(/\u202f/g, ' ')), '9 adultes 765 kg + 3 enfants 105 kg + Bagages 0 kg + Fret 0 kg = 0 kg');
-  verif('sièges bleus A / orange E au rang 3', await p.$$eval('[data-k="rang:0"] rect[fill="#1d5fd1"]', t => t.length) / 2 + '/' + await p.$$eval('[data-k="rang:0"] rect[fill="#e07b00"]', t => t.length) / 2, '3/1');
+  verif('sièges bleus A / orange E au rang 3', await p.$$eval('[data-k^="siege:0:"] rect[fill="#1d5fd1"]', t => t.length) / 2 + '/' + await p.$$eval('[data-k^="siege:0:"] rect[fill="#e07b00"]', t => t.length) / 2, '3/1');
 
   // CARGO
   await p.click('[data-k="rang:5"]');
@@ -111,7 +111,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#rg-ok');
   e = await etat(); c = (await calc()).c;
   verif('cargo dans la colonne B du rang 8', [e.charges.Pax.Q87, c.S87], [150, 150]);
-  vrai('sièges marron et kg sous le n° de rang', (await p.$$eval('[data-k="rang:5"] rect[fill="#8a5a2b"]', t => t.length)) === 8 && (await p.textContent('[data-k="rang:5"]')).includes('150 kg'));
+  vrai('sièges marron et kg sous le n° de rang', (await p.$$eval('[data-k^="siege:5:"] rect[fill="#8a5a2b"]', t => t.length)) === 8 && (await p.textContent('[data-k="rang:5"]')).includes('150 kg'));
   // ---- v1.3 : compteur total avion (C11) et Annuler (C12)
   console.log('— Compteur et Annuler (v1.3)');
   const totalEcran = () => p.textContent('#resume').then(t => t.replace(/\u202f/g, ' '));
@@ -504,6 +504,153 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#versions').right, et: R('#etapes'), suiv: R('#btn-etape'), corb: R('#btn-corbeille'), vue: innerWidth }; });
   vrai('C33 « Étape n / N » centré entre ABE et « Étape suivante »', Math.abs((g.et.left - g.abe) - (g.suiv.left - g.et.right)) <= 2, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.suiv.left - g.et.right)}`);
   vrai('C33 poubelle tout à droite, petit espace avant', g.corb.right >= g.vue - 14 && g.corb.left - g.suiv.right >= 12, `${Math.round(g.corb.left - g.suiv.right)} px`);
+  await p.setViewportSize({ width: 1180, height: 820 });
+
+  // ---------------------------------------------------------------- v1.7 : C34 à C36
+  console.log('— Version 1.7');
+  const ch17 = v => p.evaluate(v => window.__app.etat().charges[v] || {}, v);
+  const etats = i => p.$$eval(`[data-k^="siege:${i}:"]`, t => t.map(x => x.dataset.etat).join(''));
+  const appuiLong = async sel => {
+    const bb = await p.locator(sel).boundingBox();
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
+  };
+  const trie = o => Object.fromEntries(Object.entries(o || {}).sort(([x], [y]) => (x < y ? -1 : 1)));
+  const ouverte = () => p.evaluate(() => !document.querySelector('#fenetre').hidden);
+  // Hauteur de page (règle absolue) : à 1080 × 810 (barre d'état ôtée), bas du bouton au plus haut comme en v1.6 (739,4 et 773,4)
+  await p.setViewportSize({ width: 1080, height: 810 - 24 });
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  const basBouton = () => p.evaluate(() => [document.querySelector('#btn-feuille').getBoundingClientRect().bottom, document.documentElement.scrollHeight, innerHeight]);
+  let [bas17, doc17, vue17] = await basBouton();
+  vrai('hauteur : avion vide, bouton pas plus bas qu\'en v1.6 (739,4), sans défilement', bas17 <= 739.45 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
+  await p.evaluate(() => {
+    const e = window.__app.etat(); const ch = e.charges.Pax = {}; const bg = (e.bagages ??= {}).Pax = {};
+    for (let r = 82; r <= 96; r++) { ch['O' + r] = 3; ch['P' + r] = 1; ch['Q' + r] = 100; bg['Q' + r] = { n: 4, p: 25 }; }
+    ch.Q97 = 1234; ch.R77 = 1; ch.P78 = 1; ch.P79 = 1; ch.O101 = 1708; ch.O102 = 234; ch.O99 = 227; ch.O98 = 42;
+    e.carbu = { dl: 5600, etape: 4100 };
+  });
+  await p.click('#versions [data-version="Pax"]');
+  [bas17, doc17, vue17] = await basBouton();
+  vrai('hauteur : avion très chargé, bouton pas plus bas qu\'en v1.6 (773,4), sans défilement', bas17 <= 773.45 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
+  await capture('14-v17-charge');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+
+  // C35 : siège du CO
+  vrai('C35 CO : siège dessiné, libellé « CO » dessous', await p.evaluate(() => {
+    const g = document.querySelector('[data-k="co"]'), r = g.querySelector('rect[width="44"]'), t = [...g.querySelectorAll('text')].find(x => x.textContent === 'CO');
+    return r && t && t.getBoundingClientRect().top >= r.getBoundingClientRect().bottom - 1 && g.dataset.etat === 'v' && r.getAttribute('fill') === '#fff';
+  }));
+  await p.click('[data-k="co"]');
+  verif('C35 CO occupé : bleu « A », compté', [await p.getAttribute('[data-k="co"]', 'data-etat'), await p.$eval('[data-k="co"] rect[width="44"]', r => r.getAttribute('fill')), (await ch17('Pax')).P77], ['A', '#1d5fd1', 1]);
+  await p.click('[data-k="co"]'); await p.click('[data-k="co"]');
+  verif('C35 CO : toucher inchangé (vide → adulte → enfant → vide)', await p.getAttribute('[data-k="co"]', 'data-etat'), 'v');
+
+  // C36 : rotation d'un siège, place exacte gardée
+  await p.click('[data-k="siege:2:3"]');
+  verif('C36 toucher : siège 4 du rang 5 → adulte, à sa place', [await etats(2), (await ch17('Pax')).O84], ['vvvA', 1]);
+  await p.click('[data-k="siege:2:3"]');
+  verif('C36 deuxième toucher → enfant', [await etats(2), (await ch17('Pax')).O84, (await ch17('Pax')).P84], ['vvvE', undefined, 1]);
+  await p.click('[data-k="siege:2:3"]');
+  verif('C36 troisième toucher → vide', [await etats(2), await ch17('Pax')], ['vvvv', {}]);
+  await p.click('[data-k="siege:2:1"]'); await p.click('[data-k="siege:2:3"]'); await p.click('[data-k="siege:2:3"]');
+  verif('C36 calcul par rang (1 adulte, 1 enfant), sièges à leur place', [await etats(2), (await ch17('Pax')).O84, (await ch17('Pax')).P84], ['vAvE', 1, 1]);
+  await p.reload(); await p.waitForFunction(() => window.__app);
+  verif('C36 place des sièges gardée après réouverture', await etats(2), 'vAvE');
+
+  // appui long : fenêtre du siège, bagage
+  await p.evaluate(() => localStorage.removeItem('centrage-dash8.poidsBagage')); // aucun poids déjà tapé
+  await appuiLong('[data-k="siege:3:0"]');
+  vrai('C36 appui long : fenêtre du siège ouverte et restée ouverte', await ouverte() && await p.locator('#sg').count() === 1);
+  verif('C36 titre et 4 choix', [await p.textContent('#sg h2'), await p.$$eval('#sg [data-c] span', t => t.map(x => x.textContent))], ['Rang 6 · siège 1 (hublot)', ['Vide', 'Adulte 85 kg', 'Enfant 35 kg', 'Bagage']]);
+  verif('C36 appui long : le siège n\'a pas tourné', await etats(3), 'vvvv');
+  vrai('C36 pas de loupe ni de sélection iOS', await p.evaluate(() => { const c = getComputedStyle(document.querySelector('#cabine')); return (c.webkitUserSelect || c.userSelect) === 'none'; }) && /\.cabine, #cabine \{[^}]*-webkit-touch-callout: none/.test(await p.evaluate(() => fetch('css/app.css').then(r => r.text()))));
+  await p.click('#sg [data-c="B"]'); // tout de suite après l'appui long : le toucher compte
+  vrai('C36 Bagage : case du poids et clavier dessous', await p.locator('#sg-p').count() === 1 && await p.locator('#sg .pave-petit .kp').count() === 1);
+  await p.click('#sg-ok');
+  vrai('C36 bagage sans poids refusé', await ouverte());
+  await pave('20'); await p.click('#sg-ok');
+  verif('C36 bagage de 20 kg sur le siège 1 : compté dans les bagages du rang', [await etats(3), (await ch17('Pax')).Q85, (await calc()).c.Q85], ['Bvvv', 20, 20]);
+  await appuiLong('[data-k="siege:3:2"]'); await p.click('#sg [data-c="B"]');
+  verif('C36 dernier poids tapé proposé', (await p.textContent('#sg-p')).replace(/\s/g, ''), '20kg');
+  await pave('15'); await p.click('#sg-ok');
+  await appuiLong('[data-k="siege:3:3"]'); await p.click('#sg [data-c="A"]'); await p.click('#sg-ok');
+  verif('C36 siège 3 bagage 15 kg, siège 4 adulte', [await etats(3), (await ch17('Pax')).Q85, (await ch17('Pax')).O85], ['BvBA', 35, 1]);
+  await appuiLong('[data-k="siege:3:1"]'); await p.click('#sg [data-c="E"]'); await p.click('#sg-a');
+  verif('C36 Annuler : rien ne change', await etats(3), 'BvBA');
+  await p.click('[data-k="siege:3:0"]');
+  vrai('C36 toucher un siège bagage : fenêtre du siège (le bagage n\'est pas perdu)', await p.locator('#sg').count() === 1 && (await etats(3)) === 'BvBA');
+  await p.click('#sg-a');
+  verif('C36 résumé : bagages des sièges', (await p.textContent('#resume')).replace(/\u202f/g, ' '), '2 adultes 170 kg + 1 enfant 35 kg + Bagages 35 kg + Fret 0 kg = 35 kg');
+
+  // « + » sous chaque rang
+  const plus = await p.evaluate(() => [...document.querySelectorAll('.plus')].map(g => { const c = g.querySelector('circle').getBoundingClientRect(), r = g.querySelector('rect').getBoundingClientRect();
+    const s = document.querySelector(`[data-k="siege:${g.dataset.k.split(':')[1]}:3"] rect`).getBoundingClientRect(), f = document.querySelector('.cabine path').getBoundingClientRect();
+    return { dx: Math.abs((c.left + c.right) / 2 - (s.left + s.right) / 2), d: c.width, l: r.width, h: r.height, hors: c.top >= f.bottom - 1 }; }));
+  verif('C36 un « + » par rang (16)', plus.length, 16);
+  vrai('C36 « + » alignés sur les rangs, sous le fuselage', plus.every(x => x.dx < 1 && x.hors));
+  vrai('C36 « + » : cercle ≈ 27 points, zone de toucher ≥ 30 points', plus.every(x => x.d >= 26.5 && x.l >= 30 && x.h >= 30), `cercle ${plus[0].d.toFixed(1)}, zone ${plus[0].l.toFixed(1)} × ${plus[0].h.toFixed(1)}`);
+  vrai('C36 « zone hélice » au-dessus du rang 7', await p.evaluate(() => { const t = [...document.querySelectorAll('.cabine text')].find(x => x.textContent === 'zone hélice'); return t.getBoundingClientRect().bottom <= document.querySelector('[data-k="siege:4:0"] rect').getBoundingClientRect().top; }));
+  await p.click('.plus[data-k="rang:3"]');
+  vrai('C36 « + » ouvre la fenêtre « Rang 6 », bagages des sièges indiqués', (await p.textContent('#rg h2')) === 'Rang 6' && (await p.textContent('#rg-sacs')).includes('2 (35 kg)'));
+  vrai('C36 fenêtre du rang : places prises par les bagages', await p.locator('#rg [data-a="3"]').isDisabled() && !(await p.locator('#rg [data-a="2"]').isDisabled()));
+  await p.click('#rg [data-a="2"]'); await p.click('#rg-ok');
+  verif('C36 après la fenêtre du rang : adultes, enfants, puis bagages', [await etats(3), (await ch17('Pax')).O85, (await ch17('Pax')).Q85], ['AABB', 2, 35]);
+  { const [x, y] = await p.$eval('[data-k="rang:4"] text', t => { const r = t.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; }); await p.mouse.click(x, y); } // toucher du doigt sur le n° 7
+  vrai('C36 toucher le n° du rang ouvre aussi la fenêtre', (await p.textContent('#rg h2')) === 'Rang 7'); await p.click('#rg-a');
+  // rang CARGO
+  await p.click('.plus[data-k="rang:6"]'); await p.click('#rg [data-mode="cargo"]'); await pave('150'); await p.click('#rg-ok');
+  verif('C36 rang CARGO : sièges marron', [await etats(6), (await ch17('Pax')).Q88], ['BBBB', 150]);
+  await p.click('[data-k="siege:6:1"]');
+  vrai('C36 rang CARGO : toucher un siège ouvre « Rang 9 », cargo gardé', (await p.textContent('#rg h2')) === 'Rang 9' && (await ch17('Pax')).Q88 === 150);
+  await p.click('#rg-a');
+  await appuiLong('[data-k="siege:6:2"]');
+  vrai('C36 rang CARGO : appui long ouvre aussi « Rang 9 »', (await p.locator('#rg').count()) === 1 && (await etats(6)) === 'BBBB');
+  await p.click('#rg-a');
+
+  // C34 : Pax ↔ Pax + Tank
+  await p.fill('#trajet', 'LFTH-LFKB'); await p.fill('#vol', '41');
+  await p.click('[data-k="co"]'); await p.click('[data-k="steward:P78"]');
+  await p.click('[data-k="soute:cpt3"]'); await pave('400'); await p.click('#pv-ok');
+  await p.click('button.v[data-champ="dl"]'); await pave('5000'); await p.click('#pv-ok');
+  await p.click('button.v[data-champ="zfw"]'); await pave('25000'); await p.click('#pv-ok');
+  const avantT = await etat();
+  const dessinT = async () => p.$$eval('[data-k^="siege:"], [data-k="co"]', t => t.map(x => x.dataset.etat).join(''));
+  const dessinPax = await dessinT();
+  await p.click('#versions [data-version="Pax +Tank"]');
+  const apresT = await etat();
+  verif('C34 Pax → Pax + Tank : cases de chargement reprises', trie(apresT.charges['Pax +Tank']), trie(avantT.charges.Pax));
+  verif('C34 bagages, sièges, max du jour repris', [apresT.sieges['Pax +Tank'], apresT.bagages['Pax +Tank'], apresT.maxJour['Pax +Tank']], [avantT.sieges.Pax, avantT.bagages.Pax, avantT.maxJour.Pax]);
+  verif('C34 même dessin (siège par siège)', await dessinT(), dessinPax);
+  verif('C34 ligne vol et carburant gardés', [await p.inputValue('#trajet'), await p.inputValue('#vol'), apresT.carbu.dl], ['LFTH-LFKB', '41', 5000]);
+  vrai('C34 message « Chargement repris »', (await p.textContent('#toast')).startsWith('Chargement repris de Pax'));
+  await p.click('[data-k="siege:0:0"]');
+  await p.click('#versions [data-version="Pax"]');
+  const retour = await etat();
+  verif('C34 retour en Pax : modification faite en Pax + Tank reprise, rien de perdu', [trie(retour.charges.Pax), trie(retour.sieges.Pax)], [trie(retour.charges['Pax +Tank']), trie(retour.sieges['Pax +Tank'])]);
+  verif('C34 rang 3 : adulte touché en Pax + Tank', (await etats(0)).charAt(0), 'A');
+  await p.click('#versions [data-version="ECA"]');
+  verif('C34 vers ECA : comme avant (rien repris)', await ch17('ECA'), {});
+  await p.click('#versions [data-version="Pax"]');
+  // Combi ↔ Combi + Tank
+  const avionCombi = await p.evaluate(async () => {
+    for (const o of document.querySelectorAll('#indicatif option')) {
+      const s = document.querySelector('#indicatif'); s.value = o.value; s.dispatchEvent(new Event('change'));
+      if (!document.querySelector('[data-version="Combi"]').classList.contains('off') && !document.querySelector('[data-version="Combi + Tank"]').classList.contains('off')) return o.value;
+    }
+    return null;
+  });
+  vrai('C34 un avion a Combi et Combi + Tank', avionCombi, String(avionCombi));
+  await p.click('#versions [data-version="Combi"]');
+  await p.click('[data-k="siege:0:0"]'); await p.click('[data-k="siege:1:1"]'); await p.click('[data-k="siege:1:1"]');
+  await appuiLong('[data-k="siege:3:2"]'); await p.click('#sg [data-c="B"]'); await pave('18'); await p.click('#sg-ok');
+  await p.click('[data-k="palette:O91"]'); await pave('700'); await p.click('#pv-ok');
+  const combi = await etat(), dessinC = await dessinT();
+  await p.click('#versions [data-version="Combi + Tank"]');
+  const combiT = await etat();
+  verif('C34 Combi → Combi + Tank : chargement et sièges repris', [trie(combiT.charges['Combi + Tank']), trie(combiT.sieges['Combi + Tank']), await dessinT()], [trie(combi.charges.Combi), trie(combi.sieges.Combi), dessinC]);
+  await p.click('#versions [data-version="Combi"]');
+  verif('C34 Combi + Tank → Combi : aller-retour sans perte', [trie((await etat()).charges.Combi), await dessinT()], [trie(combi.charges.Combi), dessinC]);
+  await p.selectOption('#indicatif', 'MILAN 78'); await p.click('#versions [data-version="Pax"]');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
   await p.setViewportSize({ width: 1180, height: 820 });
 
   console.log('— Feuille de centrage');

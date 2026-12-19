@@ -5,7 +5,7 @@ import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
-import { svgCabine } from './cabine.js';
+import { svgCabine, siegeMini } from './cabine.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import { alertesTableur } from './alertes.js';
 import {
@@ -16,6 +16,7 @@ import * as Stock from './stockage.js';
 import { formater } from './saisie.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
+import { sontSoeurs, reprendreChargement } from './reprise.js';
 
 const $ = s => document.querySelector(s);
 const kg = n => (n === null || n === undefined || n === '' || Number.isNaN(Number(n)) ? '' : Math.round(Number(n)).toLocaleString('fr-FR').replace(/ | /g, ' '));
@@ -71,8 +72,46 @@ const pluriel = (k, mot) => `${k} ${mot}${k > 1 ? 's' : ''}`;
 // Bagages des passagers d'un rang PAX : { n, p } (nombre de bagages, poids par bagage), par version et par case B.
 // La case B du rang reçoit n × p (comme dans le tableur) ; ce détail ne sert qu'à l'écran.
 const bagages = (v = E.version) => ((E.bagages ??= {})[v] ??= {});
-// Un rang est CARGO s'il a des kg en B sans aucun passager ; sinon ses kg en B sont des bagages de passagers.
-const rangCargo = (ch, r) => (Number(ch[r.B]) || 0) > 0 && !(Number(ch[r.A]) || 0) && !(Number(ch[r.E]) || 0);
+// ------------------------------------------------------------ sièges (v1.7)
+// Place de chaque siège d'un rang, par version et par case B : '' (vide), 'A', 'E' ou kg d'un bagage posé sur le siège.
+// Ne sert qu'à l'écran : le calcul reste par rang (cases adultes, enfants, bagages), comme le tableur.
+const sieges = (v = E.version) => ((E.sieges ??= {})[v] ??= {});
+const estSac = x => typeof x === 'number' && x > 0;
+const somme = t => t.reduce((x, y) => x + y, 0);
+/** Sièges d'un rang : place mémorisée si elle correspond aux cases, sinon adultes puis enfants. */
+function lireSieges(rg, ch = charges(E), v = E.version) {
+  const n = k => Number(ch[k]) || 0;
+  const a = n(rg.A), e = n(rg.E), b = n(rg.B);
+  const t = ((E.sieges || {})[v] || {})[rg.B];
+  let arr = null;
+  if (Array.isArray(t) && t.length === rg.sieges && t.filter(x => x === 'A').length === a && t.filter(x => x === 'E').length === e &&
+    somme(t.filter(estSac)) <= b + 1e-9) arr = t.slice();
+  if (!arr) arr = Array.from({ length: rg.sieges }, (_, j) => (j < a ? 'A' : j < a + e ? 'E' : ''));
+  const sacs = arr.filter(estSac);
+  // CARGO : kg en B sans aucun passager ni bagage posé sur un siège ; sinon les kg en B sont des bagages
+  return { arr, sacs, cargo: b > 0 && !a && !e && !sacs.length };
+}
+/** Écrit les cases du rang d'après ses sièges ; les bagages des passagers (fenêtre du rang) sont gardés. */
+function ecrireRang(rg, arr, ch = charges(E), bg = bagages()) {
+  const n = k => Number(ch[k]) || 0;
+  const avant = lireSieges(rg, ch);
+  const bagPax = avant.cargo ? 0 : n(rg.B) - somme(avant.sacs);
+  const a = arr.filter(x => x === 'A').length, e = arr.filter(x => x === 'E').length, sacs = somme(arr.filter(estSac));
+  let meta = bg[rg.B] || (bagPax > 0 ? { n: 1, p: bagPax } : null);
+  if (meta && meta.n > a + e) meta = a + e ? { n: a + e, p: meta.p } : null; // pas plus de bagages que de passagers
+  delete ch[rg.A]; delete ch[rg.E]; delete ch[rg.B]; delete bg[rg.B];
+  if (a) ch[rg.A] = a; if (e) ch[rg.E] = e;
+  const b = (meta ? meta.n * meta.p : 0) + sacs;
+  if (b) ch[rg.B] = b;
+  if (meta) bg[rg.B] = meta;
+  if (arr.some(x => x !== '')) sieges()[rg.B] = arr.slice(); else delete sieges()[rg.B];
+}
+// Un rang est CARGO s'il a des kg en B sans aucun passager (ni bagage posé sur un siège).
+const rangCargo = (ch, r) => lireSieges(r, ch).cargo;
+// Dernier poids de bagage tapé (proposé dans la fenêtre du siège)
+const CLE_POIDS = 'centrage-dash8.poidsBagage';
+const dernierPoids = () => { try { return localStorage.getItem(CLE_POIDS) || ''; } catch (e) { return ''; } };
+const noterPoids = p => { try { if (Number(p) > 0) localStorage.setItem(CLE_POIDS, String(Number(p))); } catch (e) { /* rien */ } };
 
 /** Résumé à droite de la ligne vol, sur une seule ligne (v1.6). */
 function resume() {
@@ -121,7 +160,7 @@ function rendre() {
     return;
   }
   const { c, rouges, lire, env } = R;
-  $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges);
+  $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges, rg => lireSieges(rg));
   $('#resume').textContent = resume();
   ajusterResume();
 
@@ -245,24 +284,32 @@ function fenetreRang(i) {
   const d = DEF[E.version], rg = d.rangs[i], ch = charges(E), bg = bagages();
   const n = k => Number(ch[k]) || 0;
   const nom = j => (R.c && R.c['I' + d.rangs[j].r] !== undefined ? R.c['I' + d.rangs[j].r] : j + 1);
-  const cargo = rangCargo(ch, rg), meta = bg[rg.B];
+  const s0 = lireSieges(rg, ch), cargo = s0.cargo, meta = bg[rg.B];
+  // bagages posés sur des sièges (fenêtre du siège) : gardés, placés après les passagers
+  const sacs = s0.sacs, kgSacs = somme(sacs), bagPax = cargo ? 0 : n(rg.B) - kgSacs;
   const st = { mode: cargo ? 'cargo' : 'pax', a: n(rg.A), e: n(rg.E), b: cargo ? String(n(rg.B)) : '',
-    n: !cargo && n(rg.B) ? (meta ? meta.n : 1) : 0, p: !cargo && n(rg.B) ? String(meta ? meta.p : n(rg.B)) : '',
+    n: bagPax > 0 ? (meta ? meta.n : 1) : 0, p: bagPax > 0 ? String(meta ? meta.p : bagPax) : '',
     clavier: false, repro: new Set() };
   const f = ouvrir('<div id="rg"></div>');
   const zone = f.querySelector('#rg');
   const poidsManquant = () => st.mode === 'pax' && st.n > 0 && !(Number(st.p) > 0);
   // ce que fera « OK » : le rang et les rangs cochés reçoivent le chargement (sauf manque de sièges)
-  const appliquer = (cible, cibleBag = null) => {
+  const appliquer = (cible, cibleBag = null, cibleSieges = null) => {
     const refus = [];
     for (const j of [i, ...st.repro]) {
       const r = d.rangs[j];
-      if (st.mode === 'pax' && st.a + st.e > r.sieges) { refus.push(nom(j)); continue; }
+      if (st.mode === 'pax' && st.a + st.e + sacs.length > r.sieges) { refus.push(nom(j)); continue; }
       delete cible[r.A]; delete cible[r.E]; delete cible[r.B];
       if (cibleBag) delete cibleBag[r.B];
+      if (cibleSieges) delete cibleSieges[r.B];
       if (st.mode === 'pax') {
         if (st.a) cible[r.A] = st.a; if (st.e) cible[r.E] = st.e;
-        if (st.n && Number(st.p)) { cible[r.B] = st.n * Number(st.p); if (cibleBag) cibleBag[r.B] = { n: st.n, p: Number(st.p) }; }
+        const bp = st.n && Number(st.p) ? st.n * Number(st.p) : 0;
+        if (bp + kgSacs) cible[r.B] = bp + kgSacs;
+        if (bp && cibleBag) cibleBag[r.B] = { n: st.n, p: Number(st.p) };
+        // sièges redessinés dans l'ordre : adultes, enfants, bagages posés sur les sièges
+        const arr = Array.from({ length: r.sieges }, (_, k) => (k < st.a ? 'A' : k < st.a + st.e ? 'E' : sacs[k - st.a - st.e] ?? ''));
+        if (cibleSieges && arr.some(x => x !== '')) cibleSieges[r.B] = arr;
       } else if (Number(st.b)) cible[r.B] = Number(st.b);
     }
     return refus;
@@ -273,13 +320,13 @@ function fenetreRang(i) {
     const bp = zone.querySelector('#rg-p');
     bp.innerHTML = avecKg(st.p); bp.classList.toggle('manque', poidsManquant());
     zone.querySelector('#rg-bt').textContent = `= ${kg(bagT)} kg pour le rang`;
-    zone.querySelector('#rg-tot').innerHTML = `Total du rang : ${st.a} × 85 + ${st.e} × 35 + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b> = <b>${kg(st.a * 85 + st.e * 35 + bagT)} kg</b>`;
+    zone.querySelector('#rg-tot').innerHTML = `Total du rang : ${st.a} × 85 + ${st.e} × 35 + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>${kgSacs ? ` + <b class="brun">${kg(kgSacs)} sur sièges</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT + kgSacs)} kg</b>`;
   }
   function dessin() {
-    const sieges = rg.sieges;
+    const places = rg.sieges - sacs.length;
     st.n = Math.min(st.n, st.a + st.e);
     const btn = (type, k) => {
-      const dis = type === 'a' ? k + st.e > sieges : type === 'e' ? st.a + k > sieges : k > st.a + st.e;
+      const dis = type === 'a' ? k + st.e > places : type === 'e' ? st.a + k > places : k > st.a + st.e;
       const on = st[type === 'g' ? 'n' : type] === k;
       return `<button class="nbt${on ? ' ' + type : ''}" data-${type}="${k}"${dis ? ' disabled' : ''}>${k}</button>`;
     };
@@ -296,7 +343,8 @@ ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span
 <div class="lab">Bagages <span class="note">(nombre de passagers avec bagage)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('g', k)).join('')}</div>
 ${st.n ? `<div class="poids-ligne"><span>Poids par bagage</span><button class="poids-bag${poidsManquant() ? ' manque' : ''}${st.clavier ? ' actif' : ''}" id="rg-p">${avecKg(st.p)}</button><span class="brun" id="rg-bt">= ${kg(bagT)} kg pour le rang</span></div>
 ${st.clavier ? `<div class="pave-petit">${touches()}</div>` : ''}` : ''}
-<div class="note" id="rg-tot" style="margin-top:6px">Total du rang : ${st.a} × 85 + ${st.e} × 35${st.n ? ` + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT)} kg</b></div>`
+${sacs.length ? `<div class="note brun" id="rg-sacs" style="margin-top:4px">Bagages posés sur les sièges : ${sacs.length} (${kg(kgSacs)} kg) · appui long sur le siège pour les changer</div>` : ''}
+<div class="note" id="rg-tot" style="margin-top:6px">Total du rang : ${st.a} × 85 + ${st.e} × 35${st.n ? ` + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>` : ''}${kgSacs ? ` + <b class="brun">${kg(kgSacs)} sur sièges</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT + kgSacs)} kg</b></div>`
     : `<div class="lab">Cargo sur les sièges du rang (kg)</div><div class="affiche" id="rg-b">${avecKg(st.b)}</div>${touches()}
 <div class="note" style="margin-top:6px">Les sièges s'affichent en marron avec une valise.</div>`}
 <div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
@@ -311,14 +359,56 @@ ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis
     if (bp) bp.onclick = () => { st.clavier = !st.clavier; dessin(); };
     if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = avecKg(x); });
     else if (st.clavier) brancherClavier(zone, () => st.p, x => { st.p = x; majPoids(); });
-    zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; delete bg[r.B]; }); };
+    zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; delete bg[r.B]; delete sieges()[r.B]; }); };
     zone.querySelector('#rg-a').onclick = fermer; // rien ne change, rangs cochés compris
     zone.querySelector('#rg-ok').onclick = () => {
       if (poidsManquant()) { st.clavier = true; dessin(); toast('Tape le poids par bagage (ou mets Bagages à 0).'); return; }
       let refus = [];
       fermer();
-      changer(() => { refus = appliquer(ch, bg); });
+      if (st.mode === 'pax' && st.n) noterPoids(st.p);
+      changer(() => { refus = appliquer(ch, bg, sieges()); });
       if (refus.length) toast(`Pas assez de sièges au rang ${refus.join(', ')} : rang laissé tel quel.`);
+    };
+  }
+  dessin();
+}
+
+// Toucher un siège : vide → adulte → enfant → vide. Rang CARGO : fenêtre du rang (le cargo n'est pas perdu).
+// Siège portant un bagage : fenêtre du siège (le bagage n'est pas perdu).
+function tournerSiege(i, j) {
+  const rg = DEF[E.version].rangs[i], s = lireSieges(rg);
+  if (s.cargo) return fenetreRang(i);
+  const x = s.arr[j];
+  if (estSac(x)) return fenetreSiege(i, j);
+  s.arr[j] = x === '' ? 'A' : x === 'A' ? 'E' : '';
+  changer(() => ecrireRang(rg, s.arr));
+}
+/** Fenêtre d'un siège (appui long) : Vide, Adulte, Enfant ou Bagage (poids au clavier). */
+function fenetreSiege(i, j) {
+  const d = DEF[E.version], rg = d.rangs[i], s = lireSieges(rg);
+  if (s.cargo) return fenetreRang(i);
+  const nom = R.c && R.c['I' + rg.r] !== undefined ? R.c['I' + rg.r] : i + 1;
+  const place = (rg.sieges === 4 ? ['hublot', 'couloir', 'couloir', 'hublot'] : rg.sieges === 2 ? ['couloir', 'hublot'] : ['hublot'])[j];
+  const x = s.arr[j];
+  const st = { c: estSac(x) ? 'B' : x || 'v', p: estSac(x) ? String(x) : dernierPoids() };
+  const f = ouvrir('<div id="sg"></div>');
+  const zone = f.querySelector('#sg');
+  const CHOIX = [['v', 'Vide'], ['A', 'Adulte 85 kg'], ['E', 'Enfant 35 kg'], ['B', 'Bagage']];
+  function dessin() {
+    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom} · siège ${j + 1} <span class="note">(${place})</span></h2></div>
+<div class="choix-siege">${CHOIX.map(([k, t]) => `<button data-c="${k}" class="${st.c === k ? 'on' : ''}">${siegeMini(k)}<span>${t}</span></button>`).join('')}</div>
+${st.c === 'B' ? `<div class="poids-ligne"><span>Poids du bagage</span><span class="poids-bag actif${Number(st.p) > 0 ? '' : ' manque'}" id="sg-p">${avecKg(st.p)}</span></div>
+<div class="pave-petit">${touches()}</div>` : ''}
+<div class="actions"><button class="act annuler" id="sg-a">Annuler</button><button class="act ok" id="sg-ok">OK</button></div>`;
+    zone.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.c = b.dataset.c; dessin(); });
+    if (st.c === 'B') brancherClavier(zone, () => st.p, v => { st.p = v; const bp = zone.querySelector('#sg-p'); bp.innerHTML = avecKg(v); bp.classList.toggle('manque', !(Number(v) > 0)); });
+    zone.querySelector('#sg-a').onclick = fermer;
+    zone.querySelector('#sg-ok').onclick = () => {
+      if (st.c === 'B' && !(Number(st.p) > 0)) { toast('Tape le poids du bagage.'); return; }
+      if (st.c === 'B') noterPoids(st.p);
+      s.arr[j] = st.c === 'v' ? '' : st.c === 'B' ? Number(st.p) : st.c;
+      fermer();
+      changer(() => ecrireRang(rg, s.arr));
     };
   }
   dessin();
@@ -326,8 +416,9 @@ ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis
 
 function touchCabine(k) {
   const d = DEF[E.version], ch = charges(E);
-  const [type, arg] = k.split(':');
+  const [type, arg, arg2] = k.split(':');
   if (type === 'rang') return fenetreRang(Number(arg));
+  if (type === 'siege') return tournerSiege(Number(arg), Number(arg2));
   if (type === 'co') {
     return changer(() => {
       const a = Number(ch[d.co.A]) || 0, e = Number(ch[d.co.E]) || 0;
@@ -451,7 +542,7 @@ function effacer(tout) {
   const neuf = nouvelEtat(E.indicatif);
   const garde = JSON.parse(JSON.stringify(E));
   garde.id = neuf.id; garde.cree = garde.modifie = Date.now();
-  garde.charges = {}; garde.bagages = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
+  garde.charges = {}; garde.bagages = {}; garde.sieges = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
   if (tout) {
     Object.assign(garde, { trajet: '', vol: '', equipage: '', date: aujourdhui(), carbu: { dl: null, etape: null }, maxJour: {},
       cdm: neuf.cdm, conditions: neuf.conditions, si: neuf.si, notes: neuf.notes, prepare: '', approuve: '', clignote: false });
@@ -475,7 +566,7 @@ function fenetreEtape() {
 }
 function etape(copier) {
   const x = etapeSuivante(E);
-  if (!copier) { x.charges = {}; x.bagages = {}; }
+  if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
   const arr = (E.trajet || '').split('-')[1] || '';
   x.trajet = arr.length === 4 ? arr + '-' : '';
   x.vol = /^\d+$/.test(E.vol || '') ? String(Number(E.vol) + 1) : E.vol || '';
@@ -489,7 +580,18 @@ $('#versions').addEventListener('click', ev => {
   if (!b) return;
   const v = b.dataset.version;
   if (!versionDisponible(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas pour ${E.indicatif} dans le tableur.`); return; }
-  changer(() => { E.version = v; });
+  // v1.7 : Pax ↔ Pax + Tank et Combi ↔ Combi + Tank reprennent le chargement (le reste ne change pas)
+  let nonRepris = [];
+  const de = E.version;
+  changer(() => {
+    if (sontSoeurs(de, v)) {
+      const nomR = r => (R && R.ok && R.c['I' + r.r] !== undefined ? R.c['I' + r.r] : undefined);
+      const dDe = { ...DEF[de], rangs: DEF[de].rangs.map(r => ({ ...r, nom: nomR(r) })) };
+      nonRepris = reprendreChargement(E, de, v, dDe, DEF[v]);
+    }
+    E.version = v;
+  });
+  if (sontSoeurs(de, v)) toast(nonRepris.length ? `Chargement repris de ${NOM_VERSION[de]}, sauf (n'existe pas en ${NOM_VERSION[v]}) : ${nonRepris.join(', ')}.` : `Chargement repris de ${NOM_VERSION[de]}.`, nonRepris.length ? 8000 : 2500);
 });
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
@@ -527,6 +629,21 @@ for (const id of CHAMPS_VOL) {
   el.addEventListener('blur', () => { if (id === 'date') marquerDate(true); });
 }
 $('#cabine').addEventListener('click', ev => { const g = ev.target.closest('[data-k]'); if (g) touchCabine(g.dataset.k); });
+// Appui long (0,5 s) sur un siège : fenêtre du siège. Seul le toucher qui le termine est ignoré : pas de rotation,
+// et la fenêtre qui vient de s'ouvrir reste ouverte. Pas de loupe ni de sélection d'iOS (voir app.css).
+let appui = null, ignorerClic = 0; // Infinity pendant l'appui long, puis heure limite pour ignorer le clic qui le termine
+$('#cabine').addEventListener('pointerdown', ev => {
+  const g = ev.target.closest('[data-k^="siege:"]');
+  if (!g) return;
+  const [, i, j] = g.dataset.k.split(':').map(Number);
+  if (appui) clearTimeout(appui.t);
+  appui = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => { appui = null; ignorerClic = Infinity; fenetreSiege(i, j); }, 500) };
+});
+$('#cabine').addEventListener('pointermove', ev => { if (appui && Math.hypot(ev.clientX - appui.x, ev.clientY - appui.y) > 12) { clearTimeout(appui.t); appui = null; } });
+const finAppui = () => { if (appui) { clearTimeout(appui.t); appui = null; } if (ignorerClic === Infinity) ignorerClic = Date.now() + 400; };
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, finAppui, true);
+window.addEventListener('click', ev => { if (Date.now() < ignorerClic) { ignorerClic = 0; ev.stopPropagation(); ev.preventDefault(); } }, true);
+for (const t of ['contextmenu', 'selectstart']) $('#cabine').addEventListener(t, ev => ev.preventDefault());
 document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', () => {
   const ch = b.dataset.champ;
   if (ch === 'dl' || ch === 'etape') {
@@ -567,6 +684,6 @@ $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
   try { mesure = (await polices(window.PDFLib)).mesure; } catch (e) { mesure = (s, t) => String(s).length * t * 0.5; }
   sauver();
   rendre();
-  window.__app = { etat: () => E, calcul: () => R }; // pour les tests
+  window.__app = { etat: () => E, calcul: () => R, saisies: () => saisiesMoteur(sansCDM(E)) }; // pour les tests
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
