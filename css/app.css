@@ -2,11 +2,15 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 /* jamais de zoom : ni double toucher, ni pincement (le défilement reste possible) */
 html, body, * { touch-action: pan-x pan-y; }
+/* v1.11 (C56) : sur l'écran principal, le glissé horizontal est pour changer d'étape (jamais de défilement de côté) */
+.bar, .card.vol, #indispo, .main { touch-action: pan-y; -webkit-user-select: none; user-select: none; } /* glisser ne sélectionne pas de texte */
+.bar input, .main input { -webkit-user-select: text; user-select: text; }
+body { overflow-x: hidden; overflow-x: clip; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { margin: 0; }
 body { font-family: -apple-system, Helvetica, Arial, sans-serif; background: #eef2f6; color: #1b2533; font-size: 14px;
   padding-bottom: env(safe-area-inset-bottom); -webkit-text-size-adjust: 100%;
-  /* v1.8 : la page occupe exactement l'écran ; la place libre va aux 3 cases du bas */
+  /* v1.8 : la page occupe exactement l'écran ; v1.11 (C59) : la place libre va au cadre de l'avion, pas aux 3 cases du bas */
   display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 button { font: inherit; color: inherit; cursor: pointer; }
 input, select { font: inherit; }
@@ -34,6 +38,9 @@ input, select { font: inherit; }
 
 .card { background: #fff; border-radius: 10px; border: 1px solid #d5dce4; }
 .vol { margin: 6px 3px 0; padding: 5px 2px 4px; }
+/* v1.11 (C59, C60) : le cadre de l'avion prend la place restante ; l'avion (hauteur fixe) y est centré sous la ligne des versions */
+.card.vol { flex: 1 0 auto; display: flex; flex-direction: column; }
+.card.vol #cabine { margin: auto 0; padding-top: 4px; }
 .vol .ligne-vol { padding: 0 6px; }
 .ligne-vol { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; margin-bottom: 2px; }
 .ligne-vol > * { flex: 0 0 auto; }
@@ -62,7 +69,7 @@ input, select { font: inherit; }
 .alertes li { margin-left: 16px; }
 .indispo { margin: 10px; padding: 16px; font-weight: 700; color: #a50f15; background: #fdecec; }
 
-.main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 360px; gap: 10px; padding: 10px; flex: 1 0 auto; }
+.main { display: grid; grid-template-columns: 270px minmax(0, 1fr) 360px; gap: 10px; padding: 10px 10px 7px; flex: 0 0 auto; } /* v1.11 : cases à la hauteur de leur contenu, 7 points sous elles */
 .col { display: flex; flex-direction: column; gap: 10px; }
 .k { background: #fff; border: 1px solid #d5dce4; border-radius: 12px; padding: 12px; }
 .k.grand { flex: 1; }

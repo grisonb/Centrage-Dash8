@@ -197,3 +197,18 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Hauteur à 1080 × 810 inchangée : 786 / 786, sans défilement, à vide et très chargé.
 - Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 317/317, synchro faux NAS 66/66,
   synchro avec le script PHP v2 local 63/63 ; tous les tests bloquent les appels au vrai NAS.
+
+## 19/12/2026 — version 1.11
+
+- Changer d'étape au doigt : glisser vers la gauche = étape suivante, vers la droite = étape précédente (au moins
+  80 points, nettement horizontal). Un glissé ne touche jamais un siège, n'ouvre rien, annule l'appui long ; rien si une
+  fenêtre, le menu ou la feuille est ouvert, ni pendant une saisie. Petite animation, rebond à la 1re / dernière étape.
+  Le texte de l'écran principal n'est plus sélectionnable (sauf les champs), sinon un glissé pouvait déplacer du texte.
+- Dessin : sièges des rangs 55 × 40 unités (≈ 28 × 20 points ; v1.10 : 22 × 16), 6 points entre deux rangs (v1.10 : 12),
+  rangs décalés vers l'arrière jusqu'au siège PSC Arr. ; cases avant au moins aussi grandes, plus hautes.
+- Les 3 cases du bas prennent la hauteur de leur contenu (marge de 7 points en bas) ; l'avion passe de 170 à 210 points
+  de haut, cadre aéré (allée 42 points au lieu de 30, « + » décollés, libellés moins collés). Pire cas mesuré (avion
+  surchargé, alerte rouge, hors enveloppe) : encore 11 points de réserve à 1080 × 810.
+- iPad plus larges (textes des cases plus grands) : si la page dépassait l'écran, le dessin rapetisse juste ce qu'il faut.
+- Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 349/349, hauteur 54/54 (7 versions et
+  disposition MR, à vide et très chargé), synchro faux NAS 66/66 ; tous les tests bloquent les appels au vrai NAS.

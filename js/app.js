@@ -203,6 +203,17 @@ function rendre() {
   zone.innerHTML = al.length ? `<b>⚠ Cases rouges du tableur (${al.length}) :</b> ${al.map(echap).join(' · ')}` : '';
   zone.onclick = () => ouvrir(`<div class="entete-f"><h2>Cases rouges du tableur</h2></div><ul class="liste-al">${al.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
 <div class="actions"><button class="act annuler" id="al-f" style="flex:1">Fermer</button></div>`).querySelector('#al-f').onclick = fermer;
+  ajusterAvion();
+}
+// v1.11 (C59) : l'avion garde sa hauteur ; seulement si la page dépassait l'écran (iPad plus larges, où les textes des
+// cases du bas sont plus grands), le dessin rapetisse juste ce qu'il faut (proportions gardées) au lieu de faire défiler.
+// À 1080 × 810 la page ne dépasse jamais : rien ne change.
+function ajusterAvion() {
+  const svg = $('#cabine svg');
+  if (!svg) return;
+  svg.style.maxHeight = '';
+  const exces = document.documentElement.scrollHeight - innerHeight;
+  if (exces > 0) svg.style.maxHeight = Math.max(140, Math.floor(svg.getBoundingClientRect().height - exces)) + 'px';
 }
 
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
@@ -734,7 +745,7 @@ function ajusterResume() {
   const r = $('#resume');
   for (let t = 15; t >= 9.5; t -= 0.5) { r.style.fontSize = t + 'px'; if (r.scrollWidth <= r.clientWidth + 0.5) break; }
 }
-window.addEventListener('resize', () => { if (R && R.ok) ajusterResume(); });
+window.addEventListener('resize', () => { if (R && R.ok) { ajusterResume(); ajusterAvion(); } });
 // Largeur de chaque case = son contenu complet (exemple type), avec la même petite marge ; s'élargit si besoin.
 const MODELES_VOL = { trajet: 'LFTH-LFKB', vol: '88', date: '17/12/26', equipage: 'AAA/BBB/CCC/DDD' };
 const mesureur = document.createElement('canvas').getContext('2d');
@@ -778,6 +789,55 @@ const finAppui = () => { if (appui) { clearTimeout(appui.t); appui = null; } if 
 for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, finAppui, true);
 window.addEventListener('click', ev => { if (Date.now() < ignorerClic) { ignorerClic = 0; ev.stopPropagation(); ev.preventDefault(); } }, true);
 for (const t of ['contextmenu', 'selectstart']) $('#cabine').addEventListener(t, ev => ev.preventDefault());
+
+// v1.11 (C56) : glisser le doigt vers la GAUCHE = étape suivante, vers la DROITE = étape précédente (comme une page).
+// Geste net : au moins 80 points, au moins deux fois plus horizontal que vertical. Partout sur l'écran principal, même
+// en partant d'un siège ou d'un « + » : un glissé ne touche jamais un siège, n'ouvre rien et annule l'appui long.
+// Rien si une fenêtre, le menu ☰ ou la feuille est ouvert, ni pendant une saisie au clavier. Pas d'étape créée.
+const GLISSE_MIN = 80, GLISSE_SUIVI = 12;
+let glisse = null;
+const pagesGlisse = () => ['.card.vol', '#indispo', '#principal'].map(s => $(s));
+function decaler(x, duree = 0, opacite = 1, courbe = 'ease-out') {
+  for (const el of pagesGlisse()) {
+    el.style.transition = duree ? `transform ${duree}ms ${courbe}, opacity ${duree}ms ${courbe}` : 'none';
+    el.style.transform = x ? `translateX(${x}px)` : '';
+    el.style.opacity = opacite === 1 ? '' : String(opacite);
+  }
+}
+const ecranLibre = () => $('#fenetre').hidden && $('#menu').hidden && $('#feuille').hidden
+  && !(document.activeElement && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName));
+document.addEventListener('pointerdown', ev => {
+  if (!ev.isPrimary) { glisse = null; decaler(0, 150); return; } // deuxième doigt : pas de glissé
+  if ((ev.pointerType === 'mouse' && ev.button !== 0) || !ecranLibre() || ev.target.closest('input, select, textarea')) { glisse = null; return; }
+  glisse = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, suivi: false };
+});
+document.addEventListener('pointermove', ev => {
+  if (!glisse || ev.pointerId !== glisse.id) return;
+  const dx = ev.clientX - glisse.x, dy = ev.clientY - glisse.y;
+  if (!glisse.suivi && Math.abs(dx) > GLISSE_SUIVI && Math.abs(dx) > Math.abs(dy)) {
+    glisse.suivi = true;
+    if (appui) { clearTimeout(appui.t); appui = null; } // jamais d'appui long pendant un glissé
+  }
+  if (glisse.suivi) decaler(dx * 0.45);
+});
+document.addEventListener('pointerup', ev => {
+  if (!glisse || ev.pointerId !== glisse.id) return;
+  const g = glisse, dx = ev.clientX - g.x, dy = ev.clientY - g.y;
+  glisse = null;
+  if (!g.suivi) return; // simple toucher : rien à faire ici
+  ignorerClic = Date.now() + 400; // le clic qui suit un glissé n'est jamais un toucher
+  if (!ecranLibre() || Math.abs(dx) < GLISSE_MIN || Math.abs(dx) < 2 * Math.abs(dy)) { decaler(0, 160); return; }
+  const sens = dx < 0 ? 1 : -1; // gauche : suivante ; droite : précédente
+  const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id);
+  if (!t[i + sens]) { decaler(-sens * 28, 90); setTimeout(() => decaler(0, 260, 1, 'cubic-bezier(.3,1.6,.5,1)'), 90); return; } // rebond
+  decaler(-sens * 140, 120, 0);
+  setTimeout(() => {
+    allerEtape(sens); // même enregistrement que les flèches ‹ ›
+    decaler(sens * 140, 0, 0);
+    requestAnimationFrame(() => requestAnimationFrame(() => decaler(0, 170)));
+  }, 120);
+});
+document.addEventListener('pointercancel', ev => { if (glisse && ev.pointerId === glisse.id) { glisse = null; decaler(0, 160); } });
 document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', () => {
   const ch = b.dataset.champ;
   if (ch === 'dl' || ch === 'etape') {

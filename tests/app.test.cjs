@@ -40,7 +40,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.10 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.11 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -561,13 +561,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // ---------------------------------------------------------------- v1.9 : C42, C43, garde-fou
   console.log('— Version 1.9');
   const cab = await p.$eval('#cabine svg', s => { const r = s.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, vue: innerWidth }; });
-  vrai('C42 avion plus haut (156 → ≈ 170 points, +8,8 % ; fuselage +12,7 %), toujours bord à bord', cab.h >= 168 && cab.h <= 172 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
+  vrai('C42/C59 avion plus haut (v1.9 : 170 points ; v1.11 : ≈ 210 points), toujours bord à bord', cab.h >= 208 && cab.h <= 212 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
   const fus = await p.$eval('#cabine svg path[fill="#fff"]', x => x.getBoundingClientRect().height);
-  vrai('C42 fuselage ≈ +12,7 % plus haut qu\'en 1.8 (111,8 → 126 points)', fus >= 124 && fus <= 128.5, fus.toFixed(1));
+  vrai('C60 fuselage plus haut (v1.9 : 126 points ; v1.11 : ≈ 155 points)', fus >= 153 && fus <= 158, fus.toFixed(1));
   const ecart = await p.evaluate(() => [[0, 1], [2, 3]].map(([a, b]) => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(b).top - r(a).bottom; }));
-  vrai('C42 espace entre les 2 sièges collés, en haut et en bas (≈ 3,8 points visibles)', ecart.every(x => x >= 5.5 && x <= 6.5), ecart.map(x => x.toFixed(1)).join(' / ') + ' pt entre coussins');
+  vrai('C60 espace hublot / couloir plus grand (v1.9 : 6 points entre coussins ; v1.11 : ≈ 9 points)', ecart.every(x => x >= 8.5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ' pt entre coussins');
   const taille = await p.$eval('[data-k="siege:5:0"] rect:not([fill="transparent"])', x => { const r = x.getBoundingClientRect(), k = x.ownerSVGElement.getBoundingClientRect().width / 2102; return [r.width / k, r.height / k].map(v => Math.round(v)).join('×'); });
-  verif('C42 taille des sièges inchangée (44 × 32 unités du dessin, comme en 1.8)', taille, '44×32');
+  verif('C57/C60 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40)', taille, '55×40');
   const z9 = [];
   for (const j of [0, 1, 2, 3]) z9.push(await zone(`[data-k="siege:5:${j}"]`));
   vrai('C42 zones de toucher agrandies : hublot ≥ 38 pt, couloir ≥ 26 pt de haut', z9.every(z => z[0] >= 33) && z9[0][1] >= 38 && z9[1][1] >= 26 && z9[2][1] >= 29 && z9[3][1] >= 29, z9.map(z => z.join('×')).join(', '));
@@ -615,7 +615,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     const cases = ['galley', 'cpt2', 'pend'].map(k => R(`[data-k="soute:${k}"] rect`)), autres = [R('[data-k="steward:P78"] rect'), R('[data-k="siege:0:0"] rect'), R('[data-k="siege:0:3"] rect'), R('[data-k="rang:0"] text')];
     return cases.every(c => autres.every(o => sep(c, o)));
   }));
-  vrai('C47 textes plus gros (nom ≈ n° de rang)', await p.evaluate(() => { const n = parseFloat(document.querySelector('[data-k="soute:galley"] text').getAttribute('font-size')); return n >= 20 && n <= 24 && document.querySelector('[data-k="rang:0"] text').getAttribute('font-size') === '24'; }));
+  vrai('C47 textes plus gros (nom ≈ n° de rang)', await p.evaluate(() => { const n = parseFloat(document.querySelector('[data-k="soute:galley"] text').getAttribute('font-size')); return n >= 22 && n <= 28 && document.querySelector('[data-k="rang:0"] text').getAttribute('font-size') === '24'; }));
   await p.click('[data-k="soute:galley"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case Galley se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
   await p.click('[data-k="soute:pend"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case P se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
   await p.click('#btn-corbeille'); await p.click('#cb-tout'); // rangs vides
@@ -637,7 +637,119 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49 avec des kg : l\'ensemble n° + kg est centré dans l\'allée (± 1,5 pt)', bloc && Math.abs(bloc.bloc - bloc.milieu) <= 1.5, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.10 vue plus récente que 1.9 (comparaison des numéros)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, b] = [n(VERSION), n('1.9')]; return VERSION === '1.10' && (a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])); }));
+  vrai('version 1.11 vue plus récente que 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.11' && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.11'); }));
+  // ---------------------------------------------------------------- v1.11 : C56 à C60
+  console.log('— Version 1.11');
+  const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
+  const coussin = (i, j) => R(`[data-k="siege:${i}:${j}"] rect:not([fill="transparent"])`);
+  // C57 : sièges plus larges, moins d'espace entre deux rangs
+  const c50 = await coussin(5, 0), c60 = await coussin(6, 0);
+  vrai('C57 sièges plus larges dans le sens de l\'avion (v1.10 : 22,4 pt ; ≈ 28 pt)', c50.w >= 27 && c50.w <= 29, c50.w.toFixed(1));
+  vrai('C57 espace entre deux rangs réduit (v1.10 : 11,7 pt ; ≈ 6 pt)', c60.l - c50.r >= 5.5 && c60.l - c50.r <= 6.6, (c60.l - c50.r).toFixed(1));
+  vrai('C60 sièges plus hauts (v1.10 : 16,3 pt ; ≈ 20 pt)', c50.h >= 19.5 && c50.h <= 21, c50.h.toFixed(1));
+  const aligne = await p.evaluate(() => {
+    const ecarts = [];
+    document.querySelectorAll('[data-k^="rang:"]:not(.plus)').forEach(g => {
+      const i = g.dataset.k.split(':')[1], cx = e => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; };
+      const n = cx(g.querySelector('text')), plus = cx(document.querySelector(`[data-k="rang:${i}"].plus circle`));
+      const s = [...document.querySelectorAll(`[data-k^="siege:${i}:"]`)].map(x => cx(x.querySelector('rect:not([fill="transparent"])')));
+      ecarts.push(Math.max(...[plus, ...s].map(x => Math.abs(x - n))));
+    });
+    return { n: ecarts.length, max: Math.max(...ecarts) };
+  });
+  vrai('C57 colonnes alignées : sièges, n° de rang et « + » (± 0,6 pt, chaque rang)', aligne.n === 16 && aligne.max <= 0.6, JSON.stringify(aligne));
+  const zh = await p.evaluate(() => { const r = [...document.querySelectorAll('#cabine rect[stroke-dasharray]')].map(x => x.getBoundingClientRect()), s = [...document.querySelectorAll('[data-k^="siege:4:"] rect:not([fill="transparent"])')].map(x => x.getBoundingClientRect());
+    return r.length === 2 && s.every(c => r.some(z => z.left <= c.left - 2 && z.right >= c.right + 2 && z.top <= c.top - 2 && z.bottom >= c.bottom + 2)); });
+  vrai('C57/C60 cadre « zone hélice » autour des sièges du rang 7, sans les toucher', zh);
+  // C58 : décalage vers l'arrière
+  const dernier = await coussin(15, 0), psc = await R('[data-k="steward:P79"] rect:not([fill="transparent"])');
+  vrai('C58 dernier rang juste avant le siège PSC Arr. (petit espace 4 à 12 pt)', psc.l - dernier.r >= 4 && psc.l - dernier.r <= 12, (psc.l - dernier.r).toFixed(1));
+  const premier = await coussin(0, 0), cpt2 = await R('[data-k="soute:cpt2"] rect'), pend = await R('[data-k="soute:pend"] rect'), galley = await R('[data-k="soute:galley"] rect');
+  vrai('C58 espace net entre CPT 2 / P et le premier rang (≥ 25 pt)', premier.l - cpt2.r >= 25 && premier.l - pend.r >= 25, `${(premier.l - cpt2.r).toFixed(1)} / ${(premier.l - pend.r).toFixed(1)}`);
+  vrai('C58/C60 cases avant au moins aussi grandes qu\'en 1.10 (Galley 72,7 × 46,7 ; P 39,6 × 49,8)', galley.w >= 72.5 && galley.h >= 46.7 && pend.w >= 39.5 && pend.h >= 49.8, `Galley ${galley.w.toFixed(1)} × ${galley.h.toFixed(1)}, P ${pend.w.toFixed(1)} × ${pend.h.toFixed(1)}`);
+  const pscArr = await R('[data-k="steward:P79"] rect[fill="transparent"]'), zDernier = await R('[data-k="siege:15:0"] rect[fill="transparent"]');
+  vrai('C58 zone de toucher PSC Arr. après celle du dernier rang', pscArr.l >= zDernier.r - 0.5, `${pscArr.l.toFixed(1)} / ${zDernier.r.toFixed(1)}`);
+  // C60 : allée plus large, RANG toujours centré (contrôle C49 plus haut), « + » décollés, zones de toucher
+  const s51 = await coussin(5, 1), s52 = await coussin(5, 2), fus11 = await R('#cabine svg path[fill="#fff"]'), plus5 = await R('[data-k="rang:5"].plus circle');
+  vrai('C60 allée plus large (v1.10 : 30,5 pt ; ≈ 42 pt)', s52.t - s51.b >= 40 && s52.t - s51.b <= 44, (s52.t - s51.b).toFixed(1));
+  vrai('C60 rangée des « + » décollée du fuselage (≈ 10 pt)', plus5.t - fus11.b >= 8, (plus5.t - fus11.b).toFixed(1));
+  const z11 = [];
+  for (const j of [0, 1, 2, 3]) z11.push(await zone(`[data-k="siege:5:${j}"]`));
+  vrai('C60 zone de toucher = toute la case du siège, plus haute qu\'en 1.10 (v1.10 : 39 / 27 / 30 / 30 pt de haut)', z11.every(z => z[0] >= 33) && z11[0][1] >= 42 && z11[1][1] >= 35 && z11[2][1] >= 35 && z11[3][1] >= 32, z11.map(z => z.join('×')).join(', '));
+  // C56 : glisser pour changer d'étape
+  await p.click('#btn-etape'); await p.click('#et-oui'); await p.click('#btn-etape'); await p.click('#et-oui');
+  const pos = async () => { const m = (await p.textContent('#btn-liste')).match(/(\d+) \/ (\d+)/); return [+m[1], +m[2]]; };
+  const glisser = async (x0, y0, dx, dy = 0, attente = 450) => {
+    await p.mouse.move(x0, y0); await p.mouse.down();
+    for (let k = 1; k <= 10; k++) await p.mouse.move(x0 + dx * k / 10, y0 + dy * k / 10);
+    await p.mouse.up(); await p.waitForTimeout(attente);
+  };
+  const nbCentrages = () => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.centrages') || '[]').length);
+  const [n0, N] = await pos();
+  vrai('C56 départ : dernière étape du jour', n0 === N && N >= 3, `${n0} / ${N}`);
+  const idDernier = (await etat()).id, nb0 = await nbCentrages();
+  await p.click('#v-dl'); await pave('4321'); await p.click('#pv-ok');
+  const vide = await R('#masses');
+  await glisser(vide.cx, vide.cy, 220);
+  verif('C56 glisser vers la DROITE = étape précédente', await pos(), [N - 1, N]);
+  verif('C56 l\'étape quittée est enregistrée (comme les flèches)', await p.evaluate(id => JSON.parse(localStorage.getItem('centrage-dash8.centrages')).find(x => x.id === id).carbu.dl, idDernier), 4321);
+  const avantSieges = await p.$$eval('[data-k^="siege:"]', t => t.map(x => x.dataset.etat).join(''));
+  const s00 = await coussin(5, 0);
+  await glisser(s00.cx, s00.cy, -220);
+  verif('C56 glisser vers la GAUCHE (en partant d\'un siège) = étape suivante', [await pos(), (await etat()).id], [[N, N], idDernier]);
+  await glisser(s00.cx, s00.cy, 220);
+  verif('C56 un glissé parti d\'un siège ne change aucun siège, n\'ouvre rien (aller-retour)', [(await pos())[0], await p.$$eval('[data-k^="siege:"]', t => t.map(x => x.dataset.etat).join('')), await p.locator('#fenetre').isVisible()], [N - 1, avantSieges, false]);
+  await glisser(s00.cx, s00.cy, -220);
+  // fin de liste : rebond, rien d'autre
+  const trans = [];
+  await p.mouse.move(vide.cx, vide.cy); await p.mouse.down();
+  for (let k = 1; k <= 10; k++) await p.mouse.move(vide.cx - 22 * k, vide.cy);
+  trans.push(await p.$eval('#principal', x => x.style.transform));
+  await p.mouse.up(); await p.waitForTimeout(120); trans.push(await p.$eval('#principal', x => x.style.transform)); await p.waitForTimeout(400);
+  trans.push(await p.$eval('#principal', x => x.style.transform));
+  verif('C56 dernière étape + glisser à gauche : rebond, pas d\'étape créée', [await pos(), await nbCentrages(), (await etat()).id], [[N, N], nb0, idDernier]);
+  vrai('C56 petite animation : l\'écran suit le doigt puis revient en place', /translateX\(-/.test(trans[0]) && trans[2] === '', JSON.stringify(trans));
+  for (let k = 1; k < N; k++) await p.click('#et-prec');
+  verif('C56 première étape', (await pos())[0], 1);
+  await glisser(vide.cx, vide.cy, 220);
+  verif('C56 première étape + glisser à droite : rebond, rien d\'autre', [(await pos())[0], await nbCentrages()], [1, nb0]);
+  // gestes refusés
+  await glisser(vide.cx, vide.cy, -60);
+  verif('C56 glissé trop court (60 pt) : rien', (await pos())[0], 1);
+  await glisser(vide.cx, vide.cy - 60, -120, 90);
+  verif('C56 glissé pas assez horizontal : rien', (await pos())[0], 1);
+  const e00 = await p.getAttribute('[data-k="siege:5:0"]', 'data-etat');
+  await glisser(s00.cx, s00.cy, -50);
+  verif('C56 glissé court parti d\'un siège : siège inchangé, rien d\'ouvert', [await p.getAttribute('[data-k="siege:5:0"]', 'data-etat'), await p.locator('#fenetre').isVisible(), (await pos())[0]], [e00, false, 1]);
+  const pl = await R('[data-k="rang:3"].plus circle');
+  await glisser(pl.cx, pl.cy, -200);
+  verif('C56 glissé parti d\'un « + » : étape suivante, aucune fenêtre', [(await pos())[0], await p.locator('#fenetre').isVisible()], [2, false]);
+  await p.click('#v-etape'); await p.locator('#fenetre').waitFor();
+  const fen = await R('#fenetre');
+  await glisser(fen.cx + 60, fen.t + 18, -200);
+  verif('C56 fenêtre ouverte : glisser ne fait rien', [(await pos())[0], await p.locator('#fenetre').isVisible()], [2, true]);
+  await p.click('#pv-a');
+  await p.click('#btn-menu'); await p.waitForTimeout(300);
+  const mn = await R('#menu');
+  await glisser(mn.cx + 100, mn.b - 60, -200);
+  verif('C56 menu ☰ ouvert : glisser ne fait rien', [(await pos())[0], await p.locator('#menu').isVisible()], [2, true]);
+  await p.click('#m-fermer');
+  await p.click('#trajet');
+  await glisser(vide.cx, vide.cy, -220);
+  verif('C56 pendant une saisie au clavier : rien', (await pos())[0], 2);
+  await p.$eval('#trajet', x => x.blur());
+  // toucher simple et appui long toujours bons
+  const etT0 = await p.getAttribute('[data-k="siege:5:0"]', 'data-etat');
+  await p.click('[data-k="siege:5:0"]');
+  verif('C56 toucher simple d\'un siège toujours OK (vide → A → E → vide)', [etT0, await p.getAttribute('[data-k="siege:5:0"]', 'data-etat')], [etT0, { v: 'A', A: 'E', E: 'v' }[etT0]]);
+  await p.click('[data-k="siege:5:0"]'); await p.click('[data-k="siege:5:0"]');
+  verif('C56 trois touchers : siège revenu à son état', await p.getAttribute('[data-k="siege:5:0"]', 'data-etat'), etT0);
+  const s01 = await coussin(5, 1);
+  await p.mouse.move(s01.cx, s01.cy); await p.mouse.down(); await p.waitForTimeout(700); await p.mouse.up();
+  vrai('C56 appui long toujours OK (fenêtre du siège)', await p.locator('#fenetre').isVisible() && (await p.textContent('#fenetre')).includes('Bagage'));
+  await p.keyboard.press('Escape');
+  verif('C56 aucun défilement de côté ni zoom', await p.evaluate(() => [scrollX, document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.main')).touchAction]), [0, true, 'pan-y']);
+  await capture('20-v111-ecran');
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
 
   // C35 : siège du CO
