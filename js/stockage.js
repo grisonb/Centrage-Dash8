@@ -15,3 +15,9 @@ export function enregistrer(e) {
 export function lire(id) { return tous().find(x => x.id === id) || null; }
 export function courant() { const id = localStorage.getItem(CLE_COURANT); return id ? lire(id) : null; }
 export function supprimer(id) { localStorage.setItem(CLE, JSON.stringify(tous().filter(x => x.id !== id))); }
+/** v1.8 (synchro) : remplace ou ajoute un centrage SANS changer l'ordre, la date de modification ni le centrage ouvert. */
+export function remplacer(e) {
+  const t = tous(), i = t.findIndex(x => x.id === e.id);
+  if (i >= 0) t[i] = e; else t.push(e);
+  localStorage.setItem(CLE, JSON.stringify(t.slice(0, 200)));
+}

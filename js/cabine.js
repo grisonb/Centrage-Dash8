@@ -42,7 +42,7 @@ function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22)
 }
 
 // Hauteur du dessin (v1.7) : « zone hélice » au-dessus du fuselage, cercles « + » sous les rangs.
-export const VUE = '0 9 2122 307';
+export const VUE = '9 9 2102 307'; // v1.8 : cadré sur le fuselage (bord à bord), proportions inchangées
 const Y_PLUS = 284, R_PLUS = 28;
 
 /**
@@ -59,7 +59,7 @@ export function svgCabine(v, ch, c, rouges, sieges) {
 
   // CO (v1.7) : siège dessiné au centre du cockpit, tourné vers l'avant, libellé « CO » dessous ; toucher : vide → adulte → enfant
   const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
-  g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="200" y="100" width="90" height="92" fill="transparent"/>${siege(245, 136, co)}` +
+  g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="186" y="66" width="102" height="148" fill="transparent"/>${siege(245, 136, co)}` +
     `<text x="245" y="180" font-size="19" text-anchor="middle" font-weight="800" fill="#1d3fa8">CO</text>${rougeCadre(rouge(d.co.A.slice(1)), 221, 117, 48, 38)}</g>`);
 
   // Penderie (P) : 30 kg + saisie
@@ -72,10 +72,10 @@ export function svgCabine(v, ch, c, rouges, sieges) {
   for (const s of d.stewards) {
     const occ = val(s.cle) > 0;
     if (s.pos === 'av') {
-      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="400" y="175" width="70" height="80" fill="transparent"/>${siege(430, 200, occ ? 'S' : 'v', true)}` +
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="394" y="160" width="84" height="92" fill="transparent"/>${siege(430, 200, occ ? 'S' : 'v', true)}` +
         `<text x="430" y="244" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${s.nom}</text></g>`);
     } else {
-      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="1730" y="100" width="70" height="70" fill="transparent"/>${siege(1770, 140, occ ? 'S' : 'v')}` +
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="1680" y="31" width="114" height="218" fill="transparent"/>${siege(1770, 140, occ ? 'S' : 'v')}` +
         `<text x="1745" y="112" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${s.nom}</text></g>`);
     }
   }
@@ -112,22 +112,28 @@ export function svgCabine(v, ch, c, rouges, sieges) {
     const cargo = st.cargo; // kg sans passager : rang CARGO ; avec passagers : leurs bagages
     // chaque siège se touche seul ; le n° du rang et le « + » ouvrent la fenêtre du rang
     let s = '';
+    // v1.8 : zone de toucher = toute la case du siège (largeur entre deux rangs, hauteur jusqu'au siège voisin,
+    // jusqu'au bord du dessin côté hublot) ; le n° du rang garde une bande au milieu (le « + » ouvre aussi le rang)
+    const HAUT = 9, BAS = 252, N1 = 125, N2 = 150; // bords du dessin, bande du n° de rang
     ys.forEach((cy, j) => {
       const x = st.arr[j], etat = cargo || typeof x === 'number' ? 'B' : x || 'v';
-      s += `<g data-k="siege:${i}:${j}" class="touche" data-etat="${etat}"><rect x="${cx - 33}" y="${cy - 17.5}" width="66" height="35" fill="transparent"/>${siege(cx, cy, etat)}</g>`;
+      const av = ys[j - 1], ap = ys[j + 1], dessus = cy < 140;
+      const y1 = av === undefined ? (dessus ? HAUT : N2) : (av < 140) !== dessus ? N2 : (av + cy) / 2;
+      const y2 = ap === undefined ? (dessus ? N1 : BAS) : (ap < 140) !== dessus ? N1 : (ap + cy) / 2;
+      s += `<g data-k="siege:${i}:${j}" class="touche" data-etat="${etat}"><rect x="${cx - pas / 2}" y="${y1}" width="${pas}" height="${y2 - y1}" fill="transparent"/>${siege(cx, cy, etat)}</g>`;
     });
-    s += `<g data-k="rang:${i}" class="touche"><rect x="${cx - 33}" y="114.5" width="66" height="51" fill="transparent"/>`;
+    s += `<g data-k="rang:${i}" class="touche"><rect x="${cx - pas / 2}" y="${N1}" width="${pas}" height="${N2 - N1}" fill="transparent"/>`;
     s += `<text x="${cx}" y="137" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
-    if (cargo) s += `<text x="${cx}" y="159" font-size="${kg(b).length > 3 ? 14 : 17}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
+    if (cargo) s += `<text pointer-events="none" x="${cx}" y="159" font-size="${kg(b).length > 3 ? 14 : 17}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
     else if (b > 0) {
       // bagages des passagers : petite valise marron + poids
       const t = `${kg(b)} kg`, fs = t.length > 5 ? 12 : 14, l = 14 + 3 + t.length * fs * 0.58, x = cx - l / 2;
-      s += `<g data-bagages="${b}"><rect x="${x}" y="148" width="14" height="11" rx="2" fill="#8a5a2b"/><path d="M${x + 4},148 v-3 h6 v3" fill="none" stroke="#8a5a2b" stroke-width="1.8"/>` +
+      s += `<g data-bagages="${b}" pointer-events="none"><rect x="${x}" y="148" width="14" height="11" rx="2" fill="#8a5a2b"/><path d="M${x + 4},148 v-3 h6 v3" fill="none" stroke="#8a5a2b" stroke-width="1.8"/>` +
         `<text x="${x + 17}" y="159" font-size="${fs}" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
     }
     s += '</g>';
     // « + » sous le fuselage, aligné sur le rang
-    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - 33.5}" y="${Y_PLUS - R_PLUS - 4}" width="67" height="${2 * R_PLUS + 8}" fill="transparent"/>` +
+    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - pas / 2}" y="${BAS}" width="${pas}" height="${9 + 307 - BAS}" fill="transparent"/>` +
       `<circle cx="${cx}" cy="${Y_PLUS}" r="${R_PLUS}" fill="#fff" stroke="#1d5fd1" stroke-width="3"/>` +
       `<path d="M${cx - 13},${Y_PLUS} h26 M${cx},${Y_PLUS - 13} v26" stroke="#1d5fd1" stroke-width="4" stroke-linecap="round"/></g>`;
     if (rouge(rg.r)) s += `<rect x="${cx - 31}" y="36" width="62" height="208" rx="8" fill="none" stroke="#c4161c" stroke-width="5" pointer-events="none"/>`;

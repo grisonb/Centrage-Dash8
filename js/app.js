@@ -13,7 +13,8 @@ import {
   immat, mrMre, versionDisponible,
 } from './etat.js';
 import * as Stock from './stockage.js';
-import { formater } from './saisie.js';
+import { formater, completerFdm } from './saisie.js';
+import * as Sync from './synchro.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement } from './reprise.js';
@@ -145,12 +146,14 @@ function rendre() {
   rendreVersions();
   rendreEtapes();
   const sel = $('#indicatif');
-  if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option>${a}</option>`).join('');
+  // v1.8 (C39) : « M78 » à l'écran ; la valeur reste « MILAN 78 » (tableur, impression)
+  if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option value="${a}">${a.replace(/^MILAN\s*/, 'M')}</option>`).join('');
   sel.value = E.indicatif;
   $('#immat').textContent = `${immat(E.indicatif)} · ${mrMre(E.indicatif)}`;
   for (const id of CHAMPS_VOL) { if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || ''; ajusterLargeur($('#' + id)); }
   marquerDate();
 
+  majPastille();
   R = calculerTout();
   $('#indispo').hidden = R.ok;
   $('#principal').hidden = !R.ok;
@@ -202,7 +205,9 @@ function rendre() {
 <div class="actions"><button class="act annuler" id="al-f" style="flex:1">Fermer</button></div>`).querySelector('#al-f').onclick = fermer;
 }
 
-function changer(fn) { fn(); sauver(); rendre(); }
+// Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
+function changer(fn) { fn(); rattacher(E); sauver(); rendre(); }
+function rattacher(e) { const f = Sync.reglages().fdm; if (!e.fdm && Sync.fdmValide(f)) e.fdm = f; }
 
 // ------------------------------------------------------------ fenêtres
 function ouvrir(html, large = false) {
@@ -456,6 +461,7 @@ function nomFichier() {
 // (iPad : elle doit s'ouvrir dans le geste du doigt).
 let pdfPret = null;
 function ouvrirFeuille() {
+  fermerMenu();
   if (!R || !R.ok) { toast('Rien à montrer : version indisponible pour cet avion.'); return; }
   const pages = pagesEnCours();
   $('#f-pages').innerHTML = pages.map(p => `<div class="page-a4">${pageSVG(p)}</div>`).join('');
@@ -507,22 +513,126 @@ function allerEtape(sens) {
   if (!x) return;
   E = Stock.lire(x.id) || x; sauver(); rendre();
 }
-function fenetreListe() {
+// v1.8 : la liste des centrages est dans le menu ☰ (même ordre, Ouvrir, Supprimer, Nouveau centrage)
+function rendreListe() {
   const t = trier(Stock.tous());
-  const f = ouvrir(`<div class="entete-f"><h2>Centrages enregistrés</h2><button class="btn" id="l-n">Nouveau centrage</button></div>
-<ul class="liste-c">${t.map(x => `<li data-id="${x.id}"><span class="q"><b>${echap(x.date || 'sans date')} · vol ${echap(x.vol || '—')}</b> · ${echap(x.trajet || 'sans trajet')}<br><span class="note">${echap(x.indicatif)} · ${NOM_VERSION[x.version]}${x.id === E.id ? ' · <b class="ouvert">ouvert</b>' : ''}</span></span>
-<button class="btn2" data-ouvrir="${x.id}">Ouvrir</button><button class="act vider" data-suppr="${x.id}" style="padding:7px 10px">Supprimer</button></li>`).join('') || '<li>Aucun centrage enregistré.</li>'}</ul>
-<div class="actions"><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`);
-  f.querySelector('#l-f').onclick = fermer;
-  f.querySelector('#l-n').onclick = () => { fermer(); E = nouvelEtat(E.indicatif); sauver(); rendre(); toast('Nouveau centrage.'); };
-  f.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermer(); rendre(); });
-  f.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
+  const z = $('#m-liste');
+  z.innerHTML = t.map(x => `<div data-id="${x.id}"${x.id === E.id ? ' class="actuelle"' : ''}><span class="q"><b>${echap(x.date || 'sans date')} · vol ${echap(x.vol || '—')}</b> · ${echap(x.trajet || 'sans trajet')}<br><span class="note">${echap(x.indicatif)} · ${NOM_VERSION[x.version]}${x.fdm ? ` · FDM ${echap(x.fdm)}` : ''}</span></span>
+${x.id === E.id ? '<b class="marque ouvert">ouvert</b>' : `<button class="lien" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="lien" data-suppr="${x.id}" style="color:#c4161c">Supprimer</button></div>`).join('')
+    + '<div><button class="lien" id="l-n">+ Nouveau centrage</button></div>';
+  z.querySelector('#l-n').onclick = () => { fermerMenu(); E = nouvelEtat(E.indicatif); rattacher(E); sauver(); rendre(); toast('Nouveau centrage.'); };
+  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermerMenu(); rendre(); });
+  z.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
     if (!confirm('Supprimer ce centrage ?')) return;
+    Sync.noterSuppression(Stock.lire(b.dataset.suppr));
     Stock.supprimer(b.dataset.suppr);
     if (b.dataset.suppr === E.id) { E = trier(Stock.tous())[0] || nouvelEtat(E.indicatif); sauver(); rendre(); }
-    fenetreListe();
+    majPastille(); rendreMenu();
   });
 }
+
+// ------------------------------------------------------------ menu ☰ et synchro (v1.8)
+const heure = s => { const d = new Date(Number(s) * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const heureMs = ms => heure(ms / 1000);
+function majPastille() {
+  const p = $('#pastille-sync'), et = Sync.etatSynchro();
+  p.hidden = !et; p.className = 'pastille-sync' + (et ? ' ' + et : '');
+  p.title = { vert: 'À jour', orange: 'Modifications pas encore envoyées', rouge: 'NAS injoignable ou dernière MAJ en échec' }[et] || '';
+}
+// Passagers et masse au décollage d'une étape (lignes de l'historique)
+function resumeEtape(e) {
+  const ch = (e.charges || {})[e.version] || {}, d = DEF[e.version];
+  const { a, e: en } = d ? comptePax(d, ch) : { a: 0, e: 0 };
+  let dl = null;
+  try { const r = calculer(e.version, saisiesMoteur(sansCDM(e))); if (r.ok) dl = Math.round(r.c.H39); } catch (_) { /* version indisponible */ }
+  return { pax: a + en, dl };
+}
+const ligneVersion = v => `${heure(v.quand)} · ${echap(v.tri)} · ${v.supprime ? 'supprimée' : `${v.pax ?? '?'} pax · D/L ${v.dl === null || v.dl === undefined ? '—' : kg(v.dl) + ' kg'}`}`;
+function rendreMenu() {
+  const r = Sync.reglages();
+  if (document.activeElement !== $('#m-tri')) $('#m-tri').value = r.tri;
+  if (document.activeElement !== $('#m-fdm')) $('#m-fdm').value = r.fdm;
+  if (document.activeElement !== $('#m-nas')) $('#m-nas').value = r.adresse;
+  const z = $('#m-etat'), f = r.fdm, mod = Sync.modifiee(E) && E.fdm === f && Sync.fdmValide(f);
+  let h = '';
+  if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
+  else if (r.derniere[f]) h += `<div class="ok">● Dernière MAJ ${heureMs(r.derniere[f])}</div>`;
+  else if (Sync.fdmValide(f)) h += '<div class="att">Pas encore de MAJ pour cette mission.</div>';
+  if (E.sync && E.sync.tri && E.fdm === f) h += `<div>modifié par ${echap(E.sync.tri)} à ${heure(E.sync.quand)}</div>`;
+  if (Sync.etatSynchro() === 'orange' && !r.echec[f]) h += '<div class="att">Modifications pas encore envoyées</div>';
+  z.innerHTML = h;
+  // historique de l'étape ouverte
+  $('#m-h-fdm').textContent = E.fdm ? `(FDM ${E.fdm})` : '';
+  const hist = ((r.histo[E.fdm] || {})[E.id]) || [];
+  let lh = '';
+  if (mod && hist.length) { const x = resumeEtape(E); lh += `<div class="locale"><span class="q">Sur cet iPad · pas encore envoyé · ${x.pax} pax · D/L ${x.dl === null ? '—' : kg(x.dl) + ' kg'}</span></div>`; }
+  lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : v.supprime ? '' : `<button class="lien" data-revenir="${v.n}">Revenir</button>`}</div>`).join('');
+  $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version envoyée : touche MAJ.' : 'Étape hors mission : tape un n° de FDM.'}</div>`;
+  $('#m-hist').querySelectorAll('[data-revenir]').forEach(b => b.onclick = () => revenir(Number(b.dataset.revenir), hist.find(v => v.n === Number(b.dataset.revenir))));
+  rendreListe();
+}
+function ouvrirMenu(partie) {
+  rendreMenu();
+  $('#menu').hidden = false; $('#voile-menu').hidden = false;
+  if (partie === 'liste') $('#m-liste').scrollIntoView({ block: 'nearest' });
+  else $('#menu').scrollTop = 0;
+}
+function fermerMenu() { $('#menu').hidden = true; $('#voile-menu').hidden = true; }
+async function lancerMaj(revenirA = null) {
+  const b = $('#m-maj');
+  if (b.disabled) return;
+  b.disabled = true; $('#m-etat').innerHTML = '<div class="att">MAJ en cours…</div>';
+  try {
+    sauver();
+    const res = await Sync.maj({ resume: resumeEtape, revenir: revenirA });
+    E = Stock.lire(E.id) || trier(Stock.tous())[0] || nouvelEtat(E.indicatif);
+    sauver(); rendre();
+    let t = revenirA ? 'Version reprise : elle devient la dernière version.' : `MAJ faite : ${res.envoyees} envoyée${res.envoyees > 1 ? 's' : ''}, ${res.recues} reçue${res.recues > 1 ? 's' : ''}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''}` : ''}.`;
+    if (res.ecrasees.length) t += ` Ta version a remplacé celle de ${res.ecrasees.map(x => `${x.tri} (${heure(x.quand)})`).join(', ')} : elle reste dans l'historique.`;
+    toast(t, res.ecrasees.length ? 8000 : 3500);
+  } catch (err) {
+    toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
+  } finally {
+    b.disabled = false; majPastille(); rendreMenu();
+  }
+}
+function revenir(n, v) {
+  if (!v) return;
+  if (!confirm(`Revenir à la version de ${heure(v.quand)} (${v.tri}) ?\nElle devient une nouvelle version ; les autres restent dans l'historique.`)) return;
+  lancerMaj({ id: E.id, n });
+}
+$('#btn-menu').addEventListener('click', () => ouvrirMenu());
+$('#voile-menu').addEventListener('click', fermerMenu);
+$('#m-fermer').addEventListener('click', fermerMenu);
+$('#m-maj').addEventListener('click', () => lancerMaj());
+$('#m-tri').addEventListener('input', ev => {
+  const el = ev.target, r = formater('tri', el.value);
+  if (el.value !== r.texte) el.value = r.texte;
+  Sync.changerReglage('tri', r.texte); majPastille();
+});
+$('#m-fdm').addEventListener('input', ev => {
+  const el = ev.target, r = formater('fdm', el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
+  if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (_) { /* rien */ } }
+  el.classList.remove('faux');
+});
+// fin de la saisie du n° de FDM : complété (023/2026) ; l'étape ouverte et celles du même jour rejoignent la mission
+// (aussi celles rattachées au n° précédent mais jamais envoyées : correction d'une faute de frappe)
+function validerFdm() {
+  const el = $('#m-fdm'), f = completerFdm(el.value);
+  el.value = f;
+  const avant = Sync.reglages().fdm;
+  Sync.changerReglage('fdm', f);
+  if (f && f !== avant) {
+    for (const x of etapesDuJour()) {
+      const y = x.id === E.id ? E : Stock.lire(x.id);
+      if (y && (!y.fdm || (y.fdm === avant && !y.sync))) { y.fdm = f; if (y === E) sauver(); else Stock.remplacer(y); }
+    }
+  }
+  majPastille(); rendreMenu();
+}
+$('#m-fdm').addEventListener('change', validerFdm);
+$('#m-fdm').addEventListener('blur', validerFdm);
+$('#m-nas').addEventListener('change', ev => { Sync.changerReglage('adresse', Sync.normaliserAdresse(ev.target.value)); rendreMenu(); });
 
 // ------------------------------------------------------------ corbeille
 // Les centrages enregistrés ne sont jamais modifiés : l'effacement crée un nouveau centrage (nouvel id),
@@ -542,6 +652,7 @@ function effacer(tout) {
   const neuf = nouvelEtat(E.indicatif);
   const garde = JSON.parse(JSON.stringify(E));
   garde.id = neuf.id; garde.cree = garde.modifie = Date.now();
+  delete garde.sync; // nouvelle étape : jamais envoyée (elle reste dans la même mission)
   garde.charges = {}; garde.bagages = {}; garde.sieges = {}; // tout le chargement (penderie : 30 kg de base, comme le tableur)
   if (tout) {
     Object.assign(garde, { trajet: '', vol: '', equipage: '', date: aujourdhui(), carbu: { dl: null, etape: null }, maxJour: {},
@@ -566,6 +677,7 @@ function fenetreEtape() {
 }
 function etape(copier) {
   const x = etapeSuivante(E);
+  delete x.sync; // nouvelle étape : jamais envoyée (même mission)
   if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
   const arr = (E.trajet || '').split('-')[1] || '';
   x.trajet = arr.length === 4 ? arr + '-' : '';
@@ -664,11 +776,11 @@ $('#btn-etape').addEventListener('click', fenetreEtape);
 $('#btn-feuille').addEventListener('click', ouvrirFeuille);
 $('#f-fermer').addEventListener('click', fermerFeuille);
 $('#f-partager').addEventListener('click', partager);
-$('#btn-liste').addEventListener('click', fenetreListe);
+$('#btn-liste').addEventListener('click', () => ouvrirMenu('liste'));
 $('#et-prec').addEventListener('click', () => allerEtape(-1));
 $('#et-suiv').addEventListener('click', () => allerEtape(1));
 $('#btn-corbeille').addEventListener('click', fenetreCorbeille);
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if (!$('#fenetre').hidden) fermer(); else if (!$('#feuille').hidden) fermerFeuille(); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { if (!$('#fenetre').hidden) fermer(); else if (!$('#feuille').hidden) fermerFeuille(); else if (!$('#menu').hidden) fermerMenu(); } });
 // Jamais de zoom : Safari ignore parfois « user-scalable=no », on bloque donc aussi ses gestes de pincement.
 for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, ev => ev.preventDefault(), { passive: false });
 document.addEventListener('touchmove', ev => { if (ev.touches.length > 1) ev.preventDefault(); }, { passive: false });

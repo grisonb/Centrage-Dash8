@@ -26,6 +26,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const etat = () => p.evaluate(() => window.__app.etat());
   const calc = () => p.evaluate(() => { const r = window.__app.calcul(); return { ok: r.ok, c: r.c, rouges: r.ok ? [...r.rouges] : [] }; });
   const capture = nom => p.screenshot({ path: path.join(SORTIES, nom + '.png') });
+  const feuille = async () => { await p.click('#btn-menu'); await p.waitForTimeout(250); await p.click('#btn-feuille'); }; // v1.8 : dans le menu ☰
   const pave = async chiffres => { for (const t of String(chiffres)) await p.click(`#fenetre .kp button[data-t="${t}"]`); };
 
   await p.goto(s.url);
@@ -36,8 +37,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('7 versions', await p.locator('#versions .chip').count(), 7);
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
+  verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.7 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.8 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -209,7 +211,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   // ---------------------------------------------------------------- enveloppe
   console.log('— Enveloppe');
-  await p.click('#btn-liste'); await p.click('#l-n');
+  await p.click('#btn-liste'); await p.click('#m-liste #l-n');
   await p.click('[data-k="soute:cpt3"]'); await pave('1000'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('454'); await p.click('#pv-ok');
   await p.click('#v-dl'); await pave('500'); await p.click('#pv-ok');
@@ -238,7 +240,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     ['LFKB-', '13', avE.date, avE.equipage, JSON.stringify(avE.maxJour), avE.indicatif, avE.version, null]);
   verif('C21 trajet affiché « LFKB- », il reste l\'arrivée', await p.$eval('#trajet', x => x.value), 'LFKB-');
   vrai('C21 nouveau centrage', e.id !== id1);
-  await p.click('#btn-liste'); await p.click(`#fenetre [data-ouvrir="${id1}"]`);
+  await p.click('#btn-liste'); await p.click(`#m-liste [data-ouvrir="${id1}"]`);
   const sansDate = x => JSON.stringify({ ...x, modifie: 0 });
   verif('C21 étape précédente intacte', sansDate(await etat()), sansDate(avE));
   await p.click('#btn-etape'); await p.click('#et-oui');
@@ -251,9 +253,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#v-etape'); await pave('300'); await p.click('#pv-ok');
   vrai('ne clignotent plus après saisie', !(await p.$eval('#v-dl', b => b.classList.contains('clignote'))));
   await p.click('#btn-liste');
-  const nb = await p.locator('#fenetre [data-ouvrir]').count();
+  const nb = await p.locator('#m-liste [data-ouvrir]').count();
   vrai('liste des centrages', nb >= 3, String(nb));
-  await p.click(`#fenetre [data-ouvrir="${id1}"]`);
+  await p.click(`#m-liste [data-ouvrir="${id1}"]`);
   verif('centrage rouvert', (await etat()).id, id1);
   await p.reload(); await p.waitForFunction(() => window.__app);
   verif('conservé après rechargement', (await etat()).id, id1);
@@ -286,7 +288,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="rang:0"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#rg-ok');
   await p.click('[data-champ="zfw"]'); await pave('25000'); await p.click('#pv-ok');
   const av0 = await etat();
-  vrai('corbeille tout à droite (C33)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'btn-etape' && !document.querySelector('#btn-corbeille').nextElementSibling));
+  vrai('corbeille juste avant ☰, tout à droite (C33, C37)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'btn-etape' && document.querySelector('#btn-corbeille').nextElementSibling.id === 'btn-menu' && !document.querySelector('#btn-menu').nextElementSibling));
   await p.click('#btn-corbeille');
   verif('3 choix', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Tout effacer', 'Effacer le chargement', 'Annuler']);
   await p.click('#cb-annuler');
@@ -303,9 +305,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('Tout effacer : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
   verif('Tout effacer : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
   await p.click('#btn-liste');
-  vrai('centrage enregistré intact dans la liste', (await p.textContent('#fenetre')).includes('vol 7 · LFMQ-LFKB'));
+  vrai('centrage enregistré intact dans la liste', (await p.textContent('#m-liste')).includes('vol 7 · LFMQ-LFKB'));
   await p.keyboard.press('Escape');
-  await p.click('#btn-liste'); await p.locator('#fenetre li', { hasText: 'vol 7' }).first().locator('button').first().click();
+  vrai('Échap ferme le menu', await p.locator('#menu').isHidden());
+  await p.click('#btn-liste'); await p.locator('#m-liste [data-id]', { hasText: 'vol 7' }).first().locator('[data-ouvrir]').click();
   verif('centrage enregistré rouvert tel quel', [(await etat()).maxJour, (await etat()).charges], [av0.maxJour, av0.charges]);
 
   // ---------------------------------------------------------------- v1.4 : C13 à C20
@@ -435,13 +438,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     localStorage.setItem('centrage-dash8.courant', 't-e');
   });
   await p.reload(); await p.waitForFunction(() => window.__app);
-  const ordre = async () => { await p.click('#btn-liste'); const o = await p.$$eval('#fenetre li[data-id]', t => t.map(x => x.dataset.id + (x.querySelector('.ouvert') ? '*' : ''))); return o; };
+  const ordre = async () => { await p.click('#btn-liste'); const o = await p.$$eval('#m-liste [data-id]', t => t.map(x => x.dataset.id + (x.querySelector('.marque.ouvert') ? '*' : ''))); return o; };
   verif('C22 ordre : date récente en haut, puis vol croissant ; « ouvert » marqué', await ordre(), ['t-c', 't-e*', 't-b', 't-a', 't-d']);
-  verif('C23 Fermer de la liste en rouge', await rouge('#l-f'), ROUGE);
-  await p.click('#fenetre [data-ouvrir="t-a"]');
+  verif('C23 Fermer du menu en rouge', await rouge('#m-fermer'), ROUGE);
+  await p.click('#m-liste [data-ouvrir="t-a"]');
   await p.click('#v-dl'); await pave('2100'); await p.click('#pv-ok');
   verif('C22 ouvrir et modifier ne change pas l\'ordre', await ordre(), ['t-c', 't-e', 't-b', 't-a*', 't-d']);
-  await p.click('#fenetre [data-ouvrir="t-b"]');
+  await p.click('#m-liste [data-ouvrir="t-b"]');
   // C26 : sélecteur d'étape
   verif('C26 « Étape 3 / 3 », droite grisée', [await p.textContent('#btn-liste'), await p.$eval('#et-prec', b => b.disabled), await p.$eval('#et-suiv', b => b.disabled)], ['Étape 3 / 3', false, true]);
   await p.click('#et-prec');
@@ -453,8 +456,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#et-suiv'); await p.click('#et-suiv');
   verif('C26 flèche droite jusqu\'au vol 3', (await etat()).id, 't-b');
   await p.click('#btn-liste');
-  verif('C26 toucher « Étape » ouvre la liste de tous les jours', [await p.textContent('#fenetre h2'), await p.locator('#fenetre li[data-id]').count()], ['Centrages enregistrés', 5]);
-  await p.click('#l-f');
+  verif('C26 toucher « Étape » ouvre le menu sur la liste de tous les jours', [await p.locator('#menu').isVisible(), await p.locator('#m-liste [data-id]').count()], [true, 5]);
+  await p.click('#m-fermer');
   await capture('12-etapes');
   // C23 : tous les Fermer / Annuler en rouge
   await p.click('[data-k="soute:cpt3"]'); verif('C23 Annuler du pavé en rouge', await rouge('#pv-a'), ROUGE); await p.click('#pv-a');
@@ -468,8 +471,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Version 1.6');
   await p.setViewportSize({ width: 1080, height: 810 - 24 });
   const ecranEntier = async nom => {
-    const [bas, vue, doc] = await p.evaluate(() => [document.querySelector('#btn-feuille').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
-    vrai(`C30 ${nom} : bouton « Feuille de centrage » entier, marge dessous, sans défilement`, bas <= vue - 6 && doc <= vue, `bas ${Math.round(bas)} / ${vue}, page ${doc}`);
+    const [bas, vue, doc] = await p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
+    vrai(`C30 ${nom} : écran entier, sans défilement`, bas <= vue && doc <= vue, `bas ${Math.round(bas)} / ${vue}, page ${doc}`);
   };
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
   await ecranEntier('avion vide');
@@ -500,10 +503,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await uneLigne('ABE (retardant)');
   await p.click('#versions [data-version="Pax"]');
   // C33 : ordre de la barre du haut
-  verif('C33 ordre de la barre', await p.$$eval('.bar > *', t => t.map(x => x.id || x.className)), ['t', 'versions', 'etapes', 'btn-etape', 'btn-corbeille']);
-  const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#versions').right, et: R('#etapes'), suiv: R('#btn-etape'), corb: R('#btn-corbeille'), vue: innerWidth }; });
-  vrai('C33 « Étape n / N » centré entre ABE et « Étape suivante »', Math.abs((g.et.left - g.abe) - (g.suiv.left - g.et.right)) <= 2, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.suiv.left - g.et.right)}`);
-  vrai('C33 poubelle tout à droite, petit espace avant', g.corb.right >= g.vue - 14 && g.corb.left - g.suiv.right >= 12, `${Math.round(g.corb.left - g.suiv.right)} px`);
+  verif('C33/C37 ordre de la barre : badge, vol, étapes, étape suivante, poubelle, ☰', await p.$$eval('.bar > *', t => t.map(x => x.id || x.className)), ['t', 'vol-haut', 'etapes', 'btn-etape', 'btn-corbeille', 'btn-menu']);
+  const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#vol-haut').right, et: R('#etapes'), suiv: R('#btn-etape'), corb: R('#btn-corbeille'), menu: R('#btn-menu'), vue: innerWidth }; });
+  vrai('C33 « Étape n / N » centré entre l\'équipage et « Étape suivante »', Math.abs((g.et.left - g.abe) - (g.suiv.left - g.et.right)) <= 2, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.suiv.left - g.et.right)}`);
+  vrai('C37 ☰ tout à droite, poubelle juste avant', g.menu.right >= g.vue - 14 && g.corb.left - g.suiv.right >= 12 && g.menu.left >= g.corb.right, `${Math.round(g.corb.left - g.suiv.right)} px`);
   await p.setViewportSize({ width: 1180, height: 820 });
 
   // ---------------------------------------------------------------- v1.7 : C34 à C36
@@ -516,12 +519,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   };
   const trie = o => Object.fromEntries(Object.entries(o || {}).sort(([x], [y]) => (x < y ? -1 : 1)));
   const ouverte = () => p.evaluate(() => !document.querySelector('#fenetre').hidden);
-  // Hauteur de page (règle absolue) : à 1080 × 810 (barre d'état ôtée), bas du bouton au plus haut comme en v1.6 (739,4 et 773,4)
+  // Hauteur de page (règle absolue) : à 1080 × 810 (barre d'état ôtée), l'écran tient sans défiler (v1.8 : plus de gros bouton en bas)
   await p.setViewportSize({ width: 1080, height: 810 - 24 });
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
-  const basBouton = () => p.evaluate(() => [document.querySelector('#btn-feuille').getBoundingClientRect().bottom, document.documentElement.scrollHeight, innerHeight]);
+  const basBouton = () => p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, document.documentElement.scrollHeight, innerHeight]);
   let [bas17, doc17, vue17] = await basBouton();
-  vrai('hauteur : avion vide, bouton pas plus bas qu\'en v1.6 (739,4), sans défilement', bas17 <= 739.45 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
+  vrai('hauteur : avion vide, écran entier sans défilement', bas17 <= vue17 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
   await p.evaluate(() => {
     const e = window.__app.etat(); const ch = e.charges.Pax = {}; const bg = (e.bagages ??= {}).Pax = {};
     for (let r = 82; r <= 96; r++) { ch['O' + r] = 3; ch['P' + r] = 1; ch['Q' + r] = 100; bg['Q' + r] = { n: 4, p: 25 }; }
@@ -530,8 +533,30 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   });
   await p.click('#versions [data-version="Pax"]');
   [bas17, doc17, vue17] = await basBouton();
-  vrai('hauteur : avion très chargé, bouton pas plus bas qu\'en v1.6 (773,4), sans défilement', bas17 <= 773.45 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
+  vrai('hauteur : avion très chargé, écran entier sans défilement', bas17 <= vue17 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
   await capture('14-v17-charge');
+  // ---------------------------------------------------------------- v1.8 : C38, avion bord à bord, menu
+  console.log('— Version 1.8');
+  verif('C38 ligne avion : avion, immatriculation, versions, résumé', await p.$$eval('.ligne-vol > *', t => t.map(x => x.id || x.firstElementChild.id)), ['indicatif', 'immat', 'versions', 'resume']);
+  verif('C38 trajet, vol, date, équipage dans la barre du haut', await p.$$eval('#vol-haut input', t => t.map(x => x.id)), ['trajet', 'vol', 'date', 'equipage']);
+  vrai('C38 versions plus rectangulaires (arrondi 6), indisponibles en pointillés', await p.evaluate(() => { const c = [...document.querySelectorAll('#versions .chip')]; return c.every(x => getComputedStyle(x).borderTopLeftRadius === '6px') && c.filter(x => x.disabled).every(x => getComputedStyle(x).borderTopStyle === 'dashed'); }));
+  vrai('C38 résumé sur une ligne à droite de la ligne avion', await p.evaluate(() => { const r = document.querySelector('#resume').getBoundingClientRect(), v = document.querySelector('#versions').getBoundingClientRect(); return r.left >= v.right && r.height < 26; }));
+  vrai('Avion bord à bord : cadre blanc presque d\'un bord à l\'autre', await p.evaluate(() => { const r = document.querySelector('#cabine svg').getBoundingClientRect(); return r.left <= 12 && r.right >= innerWidth - 12; }), await p.evaluate(() => JSON.stringify(document.querySelector('#cabine svg').getBoundingClientRect())));
+  const zone = sel => p.$eval(sel, z => { const r = (z.querySelector('rect.hit') || z.querySelector('rect') || z).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
+  const zs = await zone('[data-k="siege:5:0"]'), zi = await zone('[data-k="siege:5:1"]');
+  vrai('zone de toucher d\'un siège = sa case entière (≈ 34 pt de large)', zs[0] >= 32 && zi[0] >= 32 && zs[1] >= 30 && zi[1] >= 20, `bord ${zs.join('×')}, intérieur ${zi.join('×')}`);
+  const zp = await zone('[data-k="rang:5"].plus');
+  vrai('zone de toucher du « + » = largeur du rang', zp[0] >= 32 && zp[1] >= 18, zp.join('×'));
+  const zco = await zone('[data-k="co"]');
+  vrai('zone de toucher du CO assez grande', zco[0] >= 44 && zco[1] >= 60, zco.join('×'));
+  verif('plus de gros bouton en bas de l\'écran', await p.locator('.bb').count(), 0);
+  vrai('« Feuille de centrage » : première ligne du menu ☰', await p.$eval('#menu', m => m.firstElementChild.id === 'btn-feuille'));
+  const h0 = await p.evaluate(() => document.documentElement.scrollHeight);
+  await p.click('#btn-menu'); await p.waitForTimeout(300);
+  vrai('menu par-dessus l\'écran, glissé depuis la droite, page pas plus haute', await p.evaluate(h0 => { const m = document.querySelector('#menu'), r = m.getBoundingClientRect(); return getComputedStyle(m).position === 'fixed' && Math.abs(r.right - innerWidth) < 1 && r.top === 0 && document.documentElement.scrollHeight === h0; }, h0));
+  await capture('15-v18-menu');
+  await p.click('#voile-menu');
+  vrai('toucher à côté ferme le menu', await p.locator('#menu').isHidden());
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
 
   // C35 : siège du CO
@@ -588,7 +613,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C36 un « + » par rang (16)', plus.length, 16);
   vrai('C36 « + » alignés sur les rangs, sous le fuselage', plus.every(x => x.dx < 1 && x.hors));
   vrai('C36 « + » : cercle ≈ 27 points, zone de toucher ≥ 30 points', plus.every(x => x.d >= 26.5 && x.l >= 30 && x.h >= 30), `cercle ${plus[0].d.toFixed(1)}, zone ${plus[0].l.toFixed(1)} × ${plus[0].h.toFixed(1)}`);
-  vrai('C36 « zone hélice » au-dessus du rang 7', await p.evaluate(() => { const t = [...document.querySelectorAll('.cabine text')].find(x => x.textContent === 'zone hélice'); return t.getBoundingClientRect().bottom <= document.querySelector('[data-k="siege:4:0"] rect').getBoundingClientRect().top; }));
+  vrai('C36 « zone hélice » au-dessus du rang 7', await p.evaluate(() => { const t = [...document.querySelectorAll('.cabine text')].find(x => x.textContent === 'zone hélice'); return t.getBoundingClientRect().bottom <= document.querySelector('[data-k="siege:4:0"] rect:not([fill="transparent"])').getBoundingClientRect().top; }));
   await p.click('.plus[data-k="rang:3"]');
   vrai('C36 « + » ouvre la fenêtre « Rang 6 », bagages des sièges indiqués', (await p.textContent('#rg h2')) === 'Rang 6' && (await p.textContent('#rg-sacs')).includes('2 (35 kg)'));
   vrai('C36 fenêtre du rang : places prises par les bagages', await p.locator('#rg [data-a="3"]').isDisabled() && !(await p.locator('#rg [data-a="2"]').isDisabled()));
@@ -655,7 +680,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   console.log('— Feuille de centrage');
   await p.fill('#trajet', ''); await p.type('#trajet', 'lftwlfth');
-  await p.click('#btn-feuille');
+  await feuille();
   verif('C29 plein écran, 4 pages', [await p.$eval('#feuille', f => { const r = f.getBoundingClientRect(); return [r.left, r.top, r.width === innerWidth, r.height === innerHeight].join(); }), await p.locator('#f-pages .page-a4 svg').count()], ['0,0,true,true', 4]);
   vrai('C29 pages en pleine largeur', await p.$$eval('#f-pages svg', t => t.every(s => s.getBoundingClientRect().width > innerWidth - 40)));
   const txtApercu = await p.textContent('#f-pages');
@@ -682,7 +707,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#f-fermer');
   vrai('C29 Fermer revient à l\'écran principal', await p.$eval('#feuille', f => f.hidden));
   await p.fill('#trajet', '');
-  await p.click('#btn-feuille');
+  await feuille();
   verif('C29 trajet vide : « Centrage rév. 34.pdf »', await p.textContent('#f-nom'), 'Centrage rév. 34.pdf');
   await p.click('#f-fermer');
 
@@ -729,7 +754,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.reload(); await p.waitForFunction(() => window.__app, null, { timeout: 15000 });
   vrai('appli ouverte sans réseau', (await calc()).ok);
   verif('aucune requête au serveur', s.etat.requetes.length, avantHL);
-  await p.click('#btn-feuille');
+  await feuille();
   const [dl2] = await Promise.all([p.waitForEvent('download'), p.click('#f-partager')]);
   vrai('PDF créé sans réseau', fs.readFileSync(await dl2.path()).toString('latin1').startsWith('%PDF'));
   await ctx.setOffline(false);

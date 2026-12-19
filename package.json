@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "node tests/moteur.test.mjs && node tests/feuille.test.mjs && node tests/saisie.test.mjs && node tests/reprise.test.mjs",
-    "test:app": "outils/nodew.sh tests/app.test.cjs",
+    "test:app": "outils/nodew.sh tests/app.test.cjs && outils/nodew.sh tests/synchro.test.cjs",
     "comparer-impression": "node outils/comparer-impression.mjs",
     "serveur": "node outils/serveur.mjs"
   },

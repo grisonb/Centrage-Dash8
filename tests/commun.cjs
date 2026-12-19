@@ -12,13 +12,42 @@ const TYPES = {
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png',
 };
 
-/** Serveur des fichiers du projet (jamais donnees-privees ni node_modules). hors : coupe le « réseau ». */
+/**
+ * Serveur des fichiers du projet (jamais donnees-privees ni node_modules). hors : coupe le « réseau ».
+ * v1.8 : faux NAS de synchro sous /nas/centrage-sync.php (tests/faux-nas.cjs) ; etat.nasEteint : le NAS ne répond pas ;
+ * /nas-absent/… : script pas installé (page HTML 404, comme un serveur web). VRAI_SYNC=http://… : relais vers un vrai
+ * centrage-sync.php local (php -S), jamais le NAS.
+ */
 function demarrerServeur() {
-  const etat = { hors: false, requetes: [] };
+  const etat = { hors: false, requetes: [], nasEteint: false, appelsNas: 0 };
+  const nas = require('./faux-nas.cjs').fauxNas();
+  etat.nas = nas;
   const srv = http.createServer((req, res) => {
-    const p0 = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const u = new URL(req.url, 'http://x');
+    const p0 = decodeURIComponent(u.pathname);
     etat.requetes.push(p0);
     if (etat.hors) { req.socket.destroy(); return; }
+    if (p0.startsWith('/nas-absent/')) { res.writeHead(404, { 'Content-Type': 'text/html' }); res.end('<html><body>404 Not Found</body></html>'); return; }
+    if (p0 === '/nas/centrage-sync.php') {
+      etat.appelsNas++;
+      if (etat.nasEteint) { req.socket.destroy(); return; }
+      let corps = '';
+      req.on('data', c => { corps += c; });
+      req.on('end', () => {
+        if (process.env.VRAI_SYNC) { // relais vers le vrai script PHP local, avec l'origine de l'app
+          const r2 = http.request(process.env.VRAI_SYNC + '/carnet-api/centrage-sync.php' + u.search, { method: req.method,
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8', Origin: 'https://grisonb.github.io', 'Content-Length': Buffer.byteLength(corps) } }, r => {
+            let t = ''; r.on('data', c => { t += c; }); r.on('end', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(t); });
+          });
+          r2.on('error', () => { req.socket.destroy(); });
+          r2.end(corps);
+          return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(nas.repondre(u.searchParams.get('action'), req.method, corps)));
+      });
+      return;
+    }
     const p = p0.endsWith('/') ? p0 + 'index.html' : p0;
     const f = path.normalize(path.join(RACINE, p));
     if (!f.startsWith(RACINE) || /donnees-privees|node_modules|[\\/]\.git/.test(f)) { res.writeHead(403); res.end(); return; }

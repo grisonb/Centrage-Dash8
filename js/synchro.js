@@ -1,0 +1,157 @@
+// Synchronisation des centrages entre iPads par n° de FDM (v1.8), par le NAS (centrage-sync.php, à côté de carnet.php).
+// - AUCUNE mise à jour automatique : seulement sur « MAJ » (envoie mes modifications, puis récupère celles des autres).
+// - Une mission (n° de FDM) regroupe ses étapes ; chaque étape garde son identifiant (le même sur tous les iPads).
+// - La dernière version envoyée gagne ; le NAS garde l'historique de chaque étape (« Revenir » crée une nouvelle version).
+// - Une modification locale pas encore envoyée n'est JAMAIS écrasée en silence : MAJ l'envoie d'abord (elle devient la
+//   dernière version), la version de l'autre reste dans l'historique et un message le dit.
+// - Réglages gardés sur l'iPad seulement (trigramme, n° de FDM, adresse du NAS) : jamais dans le code public.
+import * as Stock from './stockage.js';
+
+const CLE = 'centrage-dash8.synchro';
+export const DELAI_MS = 15000;
+export const MESSAGE_NAS = 'Le NAS ne répond pas, réessaie plus tard.';
+
+export class ErreurSynchro extends Error {}
+
+const lireJson = (k, def) => { try { return JSON.parse(localStorage.getItem(k) || '') || def; } catch (_) { return def; } };
+const ecrireJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* plein */ } };
+
+// ---------- réglages et état (sur l'iPad) ----------
+// { tri, fdm, adresse, derniere: {fdm: ms}, echec: {fdm: message}, histo: {fdm: {id: [versions]}}, suppr: [{fdm, id, n}] }
+export const reglages = () => ({ tri: '', fdm: '', adresse: '', derniere: {}, echec: {}, histo: {}, suppr: [], ...lireJson(CLE, {}) });
+function modifierReglages(f) { const r = reglages(); f(r); ecrireJson(CLE, r); return r; }
+export const changerReglage = (k, v) => modifierReglages(r => { r[k] = v; });
+export const trigrammeValide = t => /^[A-Z]{3}$/.test(t || '');
+export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
+export function normaliserAdresse(a) {
+  let v = String(a || '').trim().replace(/\/+$/, '').replace(/\/(carnet|centrage-sync|fiche-sync)\.php$/i, '');
+  if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
+  return v;
+}
+
+// ---------- contenu d'une étape et modifications locales ----------
+const HORS = new Set(['modifie', 'sync']); // métadonnées : pas du contenu
+const stable = v => (Array.isArray(v) ? `[${v.map(stable).join(',')}]`
+  : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
+    : JSON.stringify(v === undefined ? null : v));
+const contenu = e => { const c = {}; for (const k of Object.keys(e)) if (!HORS.has(k)) c[k] = e[k]; return c; };
+export function signature(e) {
+  const t = stable(contenu(e));
+  let h = 5381;
+  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0;
+  return `${h.toString(36)}.${t.length}`;
+}
+/** Vrai si l'étape a des modifications pas encore envoyées (ou n'a jamais été envoyée). */
+export const modifiee = e => !e.sync || e.sync.signe !== signature(e);
+export const etapesMission = fdm => Stock.tous().filter(e => e.fdm === fdm);
+/** Étape vide (écran ouvert au démarrage, rien de tapé) : jamais envoyée tant qu'elle reste vide. */
+export const estVide = e => !e.trajet && !e.vol && !e.equipage && !(e.carbu && (e.carbu.dl || e.carbu.etape))
+  && !Object.values(e.charges || {}).some(c => Object.values(c || {}).some(v => Number(v)));
+const aEnvoyer = e => modifiee(e) && !(estVide(e) && !e.sync);
+
+/** Pastille du bouton ☰ : null (pas de FDM), 'rouge' (NAS injoignable / dernière MAJ en échec), 'orange', 'vert'. */
+export function etatSynchro() {
+  const r = reglages();
+  if (!fdmValide(r.fdm)) return null;
+  if (r.echec[r.fdm]) return 'rouge';
+  if (etapesMission(r.fdm).some(aEnvoyer) || r.suppr.some(x => x.fdm === r.fdm)) return 'orange';
+  return r.derniere[r.fdm] ? 'vert' : 'orange';
+}
+
+/** Centrage supprimé de la liste : la suppression partira au prochain MAJ (s'il a déjà été envoyé). */
+export function noterSuppression(e) {
+  if (e && e.fdm && e.sync && e.sync.n) modifierReglages(r => { r.suppr = r.suppr.filter(x => x.id !== e.id).concat([{ fdm: e.fdm, id: e.id, n: e.sync.n }]); });
+}
+
+// ---------- appel au NAS ----------
+function messageCode(rep) {
+  const c = rep && rep.code;
+  if (c === 429) return 'Trop de MAJ en une minute : réessaie dans un instant.';
+  if (c === 413) return `Le NAS refuse : ${rep.erreur || 'envoi trop gros'}.`;
+  if (c === 400) return `Le NAS refuse la demande : ${rep.erreur || 'demande invalide'}.`;
+  return rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_NAS;
+}
+async function appeler(adresse, action, corps) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const t = setTimeout(() => ctl && ctl.abort(), DELAI_MS);
+  let rep;
+  try {
+    // text/plain : requête « simple » (pas de pré-vol CORS) ; le corps est du JSON
+    const r = await fetch(`${adresse}/centrage-sync.php?action=${action}`, {
+      method: 'POST', body: JSON.stringify(corps), headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit',
+    });
+    rep = await r.json();
+  } catch (_) {
+    throw new ErreurSynchro(MESSAGE_NAS); // hors réseau, NAS éteint ou script pas installé (page HTML)
+  } finally { clearTimeout(t); }
+  if (!rep || rep.code !== 200) throw new ErreurSynchro(messageCode(rep));
+  return rep;
+}
+
+/**
+ * MAJ : envoie les étapes modifiées de la mission (et les suppressions), puis applique ce que le NAS renvoie.
+ * resume(e) → { pax, dl } (pour l'historique). revenir : { id, n } (« Revenir » à une version de l'historique).
+ * Renvoie { envoyees, recues, supprimees, ecrasees: [{id, tri, quand}] } ; lève ErreurSynchro (message pour le pilote).
+ */
+export async function maj({ resume = () => ({}), revenir = null } = {}) {
+  const r = reglages();
+  if (!trigrammeValide(r.tri)) throw new ErreurSynchro('Tape ton trigramme (3 lettres) avant MAJ.');
+  if (!fdmValide(r.fdm)) throw new ErreurSynchro('Tape le n° de FDM (par exemple 023/2026) avant MAJ.');
+  if (!r.adresse) throw new ErreurSynchro('Tape l\'adresse du NAS (la même que dans la Fiche Suivi Vol) avant MAJ.');
+  const fdm = r.fdm;
+  const locales = etapesMission(fdm);
+  const envoyees = locales.filter(aEnvoyer);
+  const signeEnvoi = {}; // signature au moment de l'envoi : ce qui change PENDANT la MAJ reste « à envoyer »
+  const envois = envoyees.map(e => {
+    signeEnvoi[e.id] = signature(e);
+    const d = contenu(e);
+    let res = {};
+    try { res = resume(e) || {}; } catch (_) { /* rien */ }
+    return { id: e.id, base: (e.sync && e.sync.n) || 0, donnees: d, pax: res.pax ?? null, dl: res.dl ?? null };
+  });
+  const suppr = r.suppr.filter(x => x.fdm === fdm);
+  for (const s of suppr) envois.push({ id: s.id, base: s.n || 0, supprime: true });
+  const connus = {};
+  for (const e of locales) connus[e.id] = (e.sync && e.sync.n) || 0;
+  let rep;
+  try {
+    rep = await appeler(r.adresse, 'maj', { fdm, tri: r.tri, envois, connus, revenir });
+  } catch (err) {
+    modifierReglages(x => { x.echec[fdm] = err.message; });
+    throw err;
+  }
+  const bilan = { envoyees: envois.length, recues: 0, supprimees: 0, ecrasees: [] };
+  const histo = {};
+  for (const [id, et] of Object.entries(rep.etapes || {})) {
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !et || !et.dernier) continue;
+    histo[id] = Array.isArray(et.historique) ? et.historique : [];
+    const d = et.dernier, loc = Stock.lire(id);
+    const meta = { n: d.n, tri: d.tri, quand: d.quand };
+    // modifications locales faites pendant la MAJ (ou jamais envoyées) : jamais écrasées
+    const intacte = !loc || signature(loc) === (signeEnvoi[id] ?? (loc.sync && loc.sync.signe));
+    if (et.ecrase) bilan.ecrasees.push({ id, tri: et.ecrase.tri, quand: et.ecrase.quand });
+    if (d.supprime) {
+      if (loc && intacte) { Stock.supprimer(id); bilan.supprimees++; }
+      continue;
+    }
+    let donnees = null; // texte JSON de l'étape (gardé tel quel par le NAS)
+    if (typeof et.donnees === 'string') { try { donnees = JSON.parse(et.donnees); } catch (_) { donnees = null; } }
+    if (donnees && typeof donnees === 'object' && !Array.isArray(donnees)) {
+      if (!intacte) continue;
+      const e = { ...donnees, id, fdm };
+      e.sync = { ...meta, signe: signature(e) };
+      Stock.remplacer(e); bilan.recues++;
+    } else if (loc) {
+      loc.sync = { ...meta, signe: signeEnvoi[id] ?? (loc.sync && loc.sync.signe) ?? signature(loc) };
+      Stock.remplacer(loc);
+    }
+  }
+  modifierReglages(x => {
+    x.derniere[fdm] = Date.now();
+    delete x.echec[fdm];
+    x.histo[fdm] = histo;
+    x.suppr = x.suppr.filter(s => !(s.fdm === fdm && suppr.some(t => t.id === s.id)));
+  });
+  return bilan;
+}

@@ -1,5 +1,6 @@
 // Tests de la mise en forme des saisies (trajet, date, équipage, n° de vol). Exemples inventés.
-import { formater, longueurMax } from '../js/saisie.js';
+import { formater, longueurMax, completerFdm } from '../js/saisie.js';
+import { trigrammeValide, fdmValide, normaliserAdresse } from '../js/synchro.js';
 let ko = 0, n = 0;
 const v = (nom, obtenu, attendu) => { n++; const ok = obtenu === attendu; if (!ok) ko++; console.log(`${ok ? 'OK' : 'KO'}  ${nom} : ${JSON.stringify(obtenu)}${ok ? '' : ' (attendu ' + JSON.stringify(attendu) + ')'}`); };
 // frappe caractère par caractère, comme sur l'iPad
@@ -24,5 +25,19 @@ v('équipage : effacer', effacer('equipage', 'ABC/D', 1), 'ABC');
 v('n° de vol : chiffres seulement, 3 au plus', taper('vol', '1a2b34567'), '123');
 v('longueurs maximales', [longueurMax('trajet'), longueurMax('date'), longueurMax('equipage')].join(','), '9,8,15');
 v('curseur en milieu de trajet', JSON.stringify(formater('trajet', 'LFTXH-LFKB', 4)), JSON.stringify({ texte: 'LFTX-HLFK', curseur: 5 }));
+// v1.8 (C37) : n° de FDM « 023/2026 » et trigramme
+v('FDM : barre posée après 3 chiffres', taper('fdm', '023'), '023/');
+v('FDM tapé en entier', taper('fdm', '0232026'), '023/2026');
+v('FDM : lettres ignorées, 7 chiffres au plus', taper('fdm', '0a23202699'), '023/2026');
+v('FDM « 23 » complété', completerFdm('23', 2026), '023/2026');
+v('FDM « 023 » complété', completerFdm('023', 2026), '023/2026');
+v('FDM « 023/ » complété', completerFdm('023/', 2026), '023/2026');
+v('FDM « 0232026 » accepté', completerFdm('0232026', 2030), '023/2026');
+v('FDM année modifiable', completerFdm('023/2027', 2026), '023/2027');
+v('FDM vide reste vide', completerFdm('', 2026), '');
+v('FDM valide / invalide', [fdmValide('023/2026'), fdmValide('23/2026'), fdmValide('023-2026'), fdmValide('../2026')].join(), 'true,false,false,false');
+v('trigramme : 3 lettres en majuscules', taper('tri', 'ab1cd'), 'ABC');
+v('trigramme valide / invalide', [trigrammeValide('ABC'), trigrammeValide('AB'), trigrammeValide('AB1')].join(), 'true,false,false');
+v('adresse du NAS : https ajouté, / final ôté', normaliserAdresse('nas.exemple.test/carnet-api/'), 'https://nas.exemple.test/carnet-api');
 console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S)` : ''}.`);
 process.exit(ko ? 1 : 0);

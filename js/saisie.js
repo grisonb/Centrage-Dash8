@@ -15,7 +15,22 @@ const FORMATS = {
   equipage: { garder: lettres, max: 12, groupes: [3, 3, 3, 3], sep: '/' },
   // n° de vol : chiffres seulement
   vol: { garder: chiffres, max: 3, groupes: [3], sep: '' },
+  // n° de FDM (v1.8) : 023/2026
+  fdm: { garder: chiffres, max: 7, groupes: [3, 4], sep: '/' },
+  // trigramme (v1.8) : 3 lettres
+  tri: { garder: lettres, max: 3, groupes: [3], sep: '' },
 };
+
+/**
+ * N° de FDM complété à la fin de la saisie (v1.8) : « 23 » ou « 023 » → « 023/2026 » (année en cours),
+ * « 0232026 » → « 023/2026 ». Année incomplète : année en cours. Rien tapé : ''.
+ */
+export function completerFdm(brut, annee = new Date().getFullYear()) {
+  const c = chiffres(String(brut || ''));
+  if (!c) return '';
+  if (c.length === 7) return `${c.slice(0, 3)}/${c.slice(3)}`;
+  return `${c.slice(0, 3).padStart(3, '0')}/${annee}`;
+}
 
 function grouper(utiles, f, efface) {
   let out = '', i = 0;

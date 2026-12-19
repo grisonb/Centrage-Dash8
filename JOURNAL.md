@@ -135,3 +135,29 @@ Saisie siège par siège et reprise du chargement entre versions Tank. Aucun cal
 - 3 cas saisis siège par siège dans WebKit (Pax, Pax + Tank, Combi, bagages sur sièges) comparés à LibreOffice :
   aucune différence (tests/cas-sieges.cjs).
 - Tests WebKit : 271 vérifications réussies.
+
+## 19/12/2026 — version 1.8
+
+Menu ☰, synchro par n° de FDM, avion plus grand. Aucun calcul changé, impression inchangée.
+- Hauteur (iPad 9, 1080 × 810, barre d'état ôtée) : avant, bas du bouton « Feuille de centrage » 738,8 / 772,8 points
+  (vide / très chargé) ; après, l'écran remplit exactement 786 / 786 points dans les deux cas, sans défilement.
+  La place du gros bouton va d'abord à l'avion (1 068 points de large au lieu d'environ 1 038), puis aux 3 cases du bas.
+  iPad mini en paysage (1133 × 744) : défilement de 87 points en v1.7, 38 points maintenant (hors règle absolue).
+- C38 : versions (arrondi 6, indisponibles en pointillés) dans la ligne avion, après l'avion et l'immatriculation ;
+  trajet, vol, date et équipage dans la barre du haut, après le badge. Résumé à droite de la ligne avion.
+- C39 : l'écran affiche « M73 » … « M80 » ; impression inchangée.
+- Avion : même dessin, cadré sur le fuselage, bord à bord. Zone de toucher = case entière : siège côté hublot
+  34 × 36 points, sièges côté couloir 34 × 23 à 26 (plus haut impossible sans changer le dessin : sièges serrés),
+  « + » 34 × 33, CO 52 × 75, soutes inchangées.
+- Gros bouton « Feuille de centrage » : première ligne du menu ☰.
+- C37 : menu ☰ (glisse depuis la droite, par-dessus l'écran) : Feuille de centrage, Connexion mission (trigramme,
+  n° de FDM « 023/2026 », adresse du NAS gardée sur l'iPad comme dans la Fiche Suivi Vol, MAJ), Historique de
+  l'étape (Revenir), Centrages enregistrés, Fermer. Pastille sur ☰ : verte, orange, rouge, ou rien sans FDM.
+  MAJ seulement au toucher : envoie mes étapes modifiées puis reçoit celles des autres ; une modification locale
+  n'est jamais écrasée ; si mon envoi remplace la version d'un autre, l'app le dit et elle reste dans l'historique.
+  Suppression synchronisée (version « supprimée » dans l'historique). Écran vide jamais envoyé.
+- Script du NAS et paquet d'installation : privés (donnees-privees/, hors dépôt), testés en local seulement.
+  PHP 7.3 non disponible ici : syntaxe vérifiée à la main, tests avec PHP 8.5 (33 vérifications), simulation de
+  l'installation et du retour arrière (9 vérifications).
+- Tests : WebKit 285 vérifications ; synchro entre deux iPads simulés 47 vérifications (faux NAS) et 46 avec le vrai
+  script PHP local ; saisie 31 ; calculs : aucun écart. Fichiers de calcul inchangés (vérifié avec git).
