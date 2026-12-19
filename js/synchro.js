@@ -9,7 +9,10 @@
 // - v1.9 (C41) : mot de passe commun à l'équipe, gardé sur l'iPad, envoyé dans un en-tête HTTPS (jamais dans l'adresse).
 //   MAJ demande d'abord au NAS sa version (« etat », sans données) : NAS en version 1 (sans mot de passe) → envoi sans
 //   mot de passe (l'appli 1.9 marche avant la mise à jour du NAS) ; version 2 → mot de passe obligatoire.
+// - v1.13 (C69) : plusieurs missions sur l'iPad ; la synchro suit la mission OUVERTE et son n° de FDM (une mission sans
+//   FDM n'appelle jamais le NAS) ; elle ne touche jamais une autre mission. Trigramme et mot de passe : communs à l'iPad.
 import * as Stock from './stockage.js';
+import { missionDe } from './missions.js';
 
 export const ADRESSE_NAS = 'https://grisonb.synology.me/carnet-api';
 export const MDP_MIN = 10;
@@ -35,7 +38,7 @@ export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
 export const oublierMdp = () => modifierReglages(r => { delete r.mdp; });
 
 // ---------- contenu d'une étape et modifications locales ----------
-const HORS = new Set(['modifie', 'sync']); // métadonnées : pas du contenu
+const HORS = new Set(['modifie', 'sync', 'mission']); // métadonnées : pas du contenu (la mission est propre à cet iPad)
 const stable = v => (Array.isArray(v) ? `[${v.map(stable).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
     : JSON.stringify(v === undefined ? null : v));
@@ -48,19 +51,25 @@ export function signature(e) {
 }
 /** Vrai si l'étape a des modifications pas encore envoyées (ou n'a jamais été envoyée). */
 export const modifiee = e => !e.sync || e.sync.signe !== signature(e);
-export const etapesMission = fdm => Stock.tous().filter(e => e.fdm === fdm);
+/** Étapes de la mission (sur cet iPad) rattachées à son n° de FDM. */
+export const etapesMission = m => (m && m.fdm ? Stock.tous().filter(e => e.fdm === m.fdm && missionDe(e) === m.id) : []);
+export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM pour synchroniser';
 /** Étape vide (écran ouvert au démarrage, rien de tapé) : jamais envoyée tant qu'elle reste vide. */
 export const estVide = e => !e.trajet && !e.vol && !e.equipage && !(e.carbu && (e.carbu.dl || e.carbu.etape))
   && !Object.values(e.charges || {}).some(c => Object.values(c || {}).some(v => Number(v)));
 const aEnvoyer = e => modifiee(e) && !(estVide(e) && !e.sync);
 
-/** Pastille du bouton ☰ : null (pas de FDM), 'rouge' (NAS injoignable / dernière MAJ en échec), 'orange', 'vert'. */
-export function etatSynchro() {
-  const r = reglages();
-  if (!fdmValide(r.fdm)) return null;
-  if (r.echec[r.fdm]) return 'rouge';
-  if (etapesMission(r.fdm).some(aEnvoyer) || r.suppr.some(x => x.fdm === r.fdm)) return 'orange';
-  return r.derniere[r.fdm] ? 'vert' : 'orange';
+/** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernière MAJ en échec), 'orange', 'vert'. */
+export function etatSynchro(m) {
+  const r = reglages(), f = m && m.fdm;
+  if (!fdmValide(f)) return null;
+  if (r.echec[f]) return 'rouge';
+  if (etapesMission(m).some(aEnvoyer) || r.suppr.some(x => x.fdm === f)) return 'orange';
+  return r.derniere[f] ? 'vert' : 'orange';
+}
+/** Mission supprimée de l'iPad : on oublie son état de synchro (rien n'est envoyé au NAS). */
+export function oublierMission(fdm) {
+  if (fdm) modifierReglages(r => { delete r.derniere[fdm]; delete r.echec[fdm]; delete r.histo[fdm]; r.suppr = r.suppr.filter(x => x.fdm !== fdm); });
 }
 
 /** Centrage supprimé de la liste : la suppression partira au prochain MAJ (s'il a déjà été envoyé). */
@@ -127,11 +136,11 @@ export async function verifierMdp(brut) {
  * resume(e) → { pax, dl } (pour l'historique). revenir : { id, n } (« Revenir » à une version de l'historique).
  * Renvoie { envoyees, recues, supprimees, ecrasees: [{id, tri, quand}] } ; lève ErreurSynchro (message pour le pilote).
  */
-export async function maj({ resume = () => ({}), revenir = null } = {}) {
+export async function maj({ mission, resume = () => ({}), revenir = null } = {}) {
   const r = reglages();
+  if (!mission || !fdmValide(mission.fdm)) throw new ErreurSynchro(MESSAGE_SANS_FDM + '.');
   if (!trigrammeValide(r.tri)) throw new ErreurSynchro('Tape ton trigramme (3 lettres) avant MAJ.');
-  if (!fdmValide(r.fdm)) throw new ErreurSynchro('Tape le n° de FDM (par exemple 023/2026) avant MAJ.');
-  const fdm = r.fdm;
+  const fdm = mission.fdm;
   // version du NAS (sans données) : v1 sans mot de passe, v2 avec
   let mdp = null;
   try {
@@ -146,7 +155,7 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
     modifierReglages(x => { x.echec[fdm] = err.message; });
     throw err;
   }
-  const locales = etapesMission(fdm);
+  const locales = etapesMission(mission);
   const envoyees = locales.filter(aEnvoyer);
   const signeEnvoi = {}; // signature au moment de l'envoi : ce qui change PENDANT la MAJ reste « à envoyer »
   const envois = envoyees.map(e => {
@@ -173,6 +182,7 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id) || !et || !et.dernier) continue;
     histo[id] = Array.isArray(et.historique) ? et.historique : [];
     const d = et.dernier, loc = Stock.lire(id);
+    if (loc && missionDe(loc) !== mission.id) continue; // étape d'une autre mission de cet iPad : jamais touchée
     const meta = { n: d.n, tri: d.tri, quand: d.quand };
     // modifications locales faites pendant la MAJ (ou jamais envoyées) : jamais écrasées
     const intacte = !loc || signature(loc) === (signeEnvoi[id] ?? (loc.sync && loc.sync.signe));
@@ -185,7 +195,7 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
     if (typeof et.donnees === 'string') { try { donnees = JSON.parse(et.donnees); } catch (_) { donnees = null; } }
     if (donnees && typeof donnees === 'object' && !Array.isArray(donnees)) {
       if (!intacte) continue;
-      const e = { ...donnees, id, fdm };
+      const e = { ...donnees, id, fdm, mission: mission.id };
       e.sync = { ...meta, signe: signature(e) };
       Stock.remplacer(e); bilan.recues++;
     } else if (loc) {

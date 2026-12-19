@@ -59,10 +59,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Menu ☰ et réglages');
   verif('aucune pastille sans n° de FDM', await pastille(A), 'aucune');
   await menu(A);
-  verif('C66 menu en sections : feuille, connexion mission, mot de passe, historique, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
-    ['sec-feuille', 'sec-connexion', 'sec-mdp', 'sec-hist', 'm-fermer']);
+  verif('C66/C69 menu en sections : feuille, mission, connexion mission, mot de passe, historique, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
+    ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-mdp', 'sec-hist', 'm-fermer']);
   verif('C66 titres des sections (gris, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color])),
-    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Mot de passe de l\'équipe', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
+    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Mot de passe de l\'équipe', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
   const sec = await A.$$eval('#menu .m-sec', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
   vrai('C66 un trait et 16 à 20 pt entre les sections', sec.slice(1).every(([e, t]) => e >= 16 && e <= 20 && t === 'solid'), JSON.stringify(sec));
   verif('C66 dans « Connexion mission » : Trigramme, FDM, ligne MAJ', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-maj']);

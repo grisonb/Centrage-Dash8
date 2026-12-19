@@ -230,3 +230,21 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 360/360, hauteur 54/54 (pas de défilement,
   7 versions + MR, à vide et très chargé), synchro faux NAS 85/85, avec le vrai PHP v2 en local 82/82 ; tous les tests
   bloquent les appels au vrai NAS.
+
+## 19/12/2026 — version 1.13
+
+- Plusieurs MISSIONS sur l'iPad : une mission = ses étapes + son n° de FDM (facultatif) + son nom. Nom affiché
+  « FDM 023/2026 » si un n° est saisi, sinon le nom tapé (l'ancien nom reste en petit sous le nom FDM). Deux missions de
+  l'iPad n'ont jamais le même n° de FDM (message + « Ouvrir cette mission »).
+- Menu ☰ : nouvelle section « Mission » (nom en gros + « Changer de mission ») sous Feuille de centrage. La fenêtre
+  liste les missions (la plus récente en haut, l'ouverte marquée) : Ouvrir, Renommer, Supprimer (confirmation rouge ;
+  la mission ouverte ne se supprime pas ; efface sur cet iPad seulement, jamais sur le NAS), « + Nouvelle mission »
+  (n° de FDM ou nom ; elle s'ouvre vide, avec l'avion et la version de la mission précédente).
+- « Étape n / N », flèches, glissé, liste des centrages : seulement la mission ouverte (par date puis n° de vol). La
+  synchro suit la mission ouverte et son n° de FDM ; sans n° : « Saisis un n° de FDM pour synchroniser », aucun appel.
+  Le champ « mission » est propre à l'iPad : il n'est jamais envoyé au NAS. Trigramme et mot de passe : communs.
+- Passage en 1.13 : tout ce qui est sur l'iPad devient UNE mission (« FDM xxx/aaaa » si un n° était enregistré, sinon
+  « Mission du JJ/MM ») sans réécrire les étapes ; copie des anciennes données gardée jusqu'à la vérification ; en cas
+  d'échec, l'appli continue avec les anciennes données et réessaie au démarrage suivant. Plus de limite de 200 centrages :
+  rien ne s'efface tout seul.
+- Aucun calcul, aucune impression, rien côté NAS ne change.

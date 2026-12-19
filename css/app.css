@@ -132,6 +132,20 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .menu .m-sec:first-child h4 { border-top: 0; padding-top: 0; }
 .menu .m-sec .feuille-btn { width: 100%; }
 #sec-hist { margin-bottom: 18px; }
+/* v1.13 (C69) : mission ouverte en gros + « Changer de mission » ; fenêtres des missions */
+.m-mission { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.m-mission-txt { display: flex; flex-direction: column; min-width: 0; }
+.m-mission-txt b { font-size: 22px; font-weight: 800; color: #1b2533; overflow-wrap: anywhere; }
+.m-mission-txt .note { font-size: 13px; }
+.m-mission-txt .note:empty { display: none; }
+.m-mission .btn2 { font-size: 16px; padding: 9px 12px; flex: 0 0 auto; }
+.m-liste.missions > div { padding: 9px 10px; }
+.m-liste.missions .mi-nom { font-size: 17px; }
+.m-liste.missions .mi-info { font-size: 13.5px; color: #4a5768; }
+.m-liste .lien.rouge { color: #c4161c; }
+.msg-mission { font-size: 16px; margin: 6px 0 4px; line-height: 1.4; }
+.note-mission { font-size: 13px; color: #56657a; margin: 2px 0; }
+.ou-mission { text-align: center; color: #7a8696; margin: 2px 0; font-size: 14px; }
 /* v1.12 (C68) : libellés plus gros (≈ +22 %), alignés à droite juste devant leur case */
 .m-ligne { display: flex; align-items: center; justify-content: flex-end; gap: 11px; margin: 5px 0; font-size: 19.5px; text-align: right; }
 .m-champ { width: 136px; text-align: center; font-size: 18px; font-weight: 800; background: #e8f0fb; border: 1px solid #9fb6d6; border-radius: 8px; padding: 6px 8px; color: #1b2533; }
