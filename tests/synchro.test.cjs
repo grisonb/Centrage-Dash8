@@ -39,13 +39,42 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const maj = async p => { await menu(p); await p.click('#m-maj'); await p.waitForFunction(() => !document.querySelector('#m-maj').disabled); };
   const etat = p => p.evaluate(() => window.__app.etat());
   const dessin = p => p.$$eval('[data-k^="siege:"], [data-k="co"]', t => t.map(x => x.dataset.etat).join(''));
+  // v1.12 (C61) : le mot de passe s'enregistre seulement par « Valider » (ou Entrée), vérifié par le NAS (faux NAS ici)
+  const valider = async (p, mdp, { entree = false } = {}) => {
+    await menu(p);
+    if (await p.locator('#m-mdp-saisie').isHidden()) await p.click('#m-changer');
+    await saisir(p, '#m-mdp', mdp);
+    const a0 = s.etat.appelsNas;
+    if (entree) await p.press('#m-mdp', 'Enter'); else await p.click('#m-valider');
+    await p.waitForFunction(() => { const t = document.querySelector('#m-mdp-msg').textContent; return t && !t.startsWith('Vérification'); });
+    return { msg: await p.textContent('#m-mdp-msg'), appels: s.etat.appelsNas - a0, rouge: (await p.getAttribute('#m-mdp-msg', 'class')).includes('ko') };
+  };
+  const mdpGarde = p => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}').mdp || null); // vide = rien de gardé
+  const garderMdp = (p, m) => p.evaluate(m => { const r = JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}'); r.mdp = m; localStorage.setItem('centrage-dash8.synchro', JSON.stringify(r)); }, m);
+  // le mot de passe n'apparaît nulle part dans la page : ni dans une case, ni dans le HTML
+  const mdpVisible = (p, m) => p.evaluate(m => [...document.querySelectorAll('input, textarea')].some(x => x.value.includes(m)) || document.documentElement.outerHTML.includes(m) || document.body.innerText.includes(m), m);
+  const FAUX = 'Mot de passe incorrect (au moins 10 caractères).';
   const histo = p => p.$$eval('#m-hist > div', t => t.map(x => x.textContent.replace(/\d\d:\d\d/, 'hh:mm').replace(/\s+/g, ' ').trim()));
 
   console.log('— Menu ☰ et réglages');
   verif('aucune pastille sans n° de FDM', await pastille(A), 'aucune');
   await menu(A);
-  verif('menu : feuille, connexion (MAJ, mot de passe, oublier), historique, Fermer — plus de liste (C45)', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase()).filter(x => x !== 'label')),
-    ['btn-feuille', 'h4', 'div', 'div', 'div', 'h4', 'm-hist', 'm-fermer']);
+  verif('C66 menu en sections : feuille, connexion mission, mot de passe, historique, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
+    ['sec-feuille', 'sec-connexion', 'sec-mdp', 'sec-hist', 'm-fermer']);
+  verif('C66 titres des sections (gris, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color])),
+    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Mot de passe de l\'équipe', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
+  const sec = await A.$$eval('#menu .m-sec', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
+  vrai('C66 un trait et 16 à 20 pt entre les sections', sec.slice(1).every(([e, t]) => e >= 16 && e <= 20 && t === 'solid'), JSON.stringify(sec));
+  verif('C66 dans « Connexion mission » : Trigramme, FDM, ligne MAJ', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-maj']);
+  const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-maj'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
+  vrai('C67 ligne MAJ : texte à gauche, bouton vert à droite, aligné sur le bord droit des cases', lm.etat.left - lm.sec.left < 1 && lm.etat.right <= lm.maj.left && Math.abs(lm.maj.right - lm.tri.right) < 1 && Math.abs(lm.maj.right - lm.fdm.right) < 1, JSON.stringify([lm.etat.left - lm.sec.left, lm.maj.right, lm.tri.right]));
+  verif('C67 même bouton MAJ (vert, flèche ronde)', await A.$eval('#m-maj', b => [getComputedStyle(b).backgroundColor, !!b.querySelector('svg'), b.getAttribute('aria-label')]), ['rgb(26, 158, 74)', true, 'MAJ']);
+  const lib = await A.evaluate(() => [['#m-tri', '#m-tri'], ['#m-fdm', '#m-fdm'], ['label[for="m-mdp"]', '#m-mdp']].map(([l, c]) => {
+    const champ = document.querySelector(c), lab = l.startsWith('#') ? champ.closest('label').querySelector('span') : document.querySelector(l);
+    const rl = lab.getBoundingClientRect(), rc = champ.getBoundingClientRect();
+    return { t: lab.textContent, f: parseFloat(getComputedStyle(lab).fontSize), fc: parseFloat(getComputedStyle(champ).fontSize), ecart: rc.left - rl.right };
+  }));
+  vrai('C68 libellés plus gros (≈ +22 %, ≈ taille du texte des cases), juste devant leur case (10 à 12 pt)', lib.map(x => x.t).join('|') === 'Mon Trigramme|N° de FDM|Mot de Passe' && lib.every(x => x.f >= 19 && x.f <= 20.5 && x.f >= x.fc && x.ecart >= 10 && x.ecart <= 12), JSON.stringify(lib));
   vrai('menu par-dessus l\'écran, depuis la droite, page pas plus haute', await A.evaluate(() => { const m = document.querySelector('#menu').getBoundingClientRect(); return getComputedStyle(document.querySelector('#menu')).position === 'fixed' && Math.abs(m.right - innerWidth) < 1 && document.documentElement.scrollHeight <= innerHeight; }));
   await saisir(A, '#m-tri', 'abc');
   verif('trigramme en majuscules, 3 lettres', await A.inputValue('#m-tri'), 'ABC');
@@ -63,16 +92,25 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
   vrai('C41 MAJ sans mot de passe : message clair (au moins 10 caractères)', (await toast(A)).includes('mot de passe de l\'équipe (au moins 10 caractères)'), await toast(A));
   vrai('C43 adresse tapée en 1.8 ignorée : appel à l\'adresse écrite dans l\'appli', s.etat.appelsNas >= 1);
+  verif('C61 « Valider » bleu, à droite de la case, grisé tant que la case est vide', await A.evaluate(() => { const v = document.querySelector('#m-valider'), c = document.querySelector('#m-mdp').getBoundingClientRect(); return [v.disabled, v.textContent, v.getBoundingClientRect().left > c.right, getComputedStyle(v).backgroundColor !== getComputedStyle(document.querySelector('#m-maj')).backgroundColor]; }), [true, 'Valider', true, true]);
   await saisir(A, '#m-mdp', 'court');
+  verif('C61 Valider actif dès qu\'un mot de passe est tapé', await A.$eval('#m-valider', v => v.disabled), false);
+  const vc = await valider(A, 'court');
+  verif('C61 trop court : message rouge, aucun appel au NAS, rien de gardé', [vc.msg, vc.rouge, vc.appels, await mdpGarde(A)], [FAUX, true, 0, null]);
+  await garderMdp(A, 'court'); // comme un mot de passe gardé par une ancienne version
   await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
   vrai('C41 MAJ avec un mot de passe trop court : refusée sur l\'iPad', (await toast(A)).startsWith('Mot de passe trop court : au moins 10 caractères'), await toast(A));
+  await A.click('#m-oublier');
   await saisir(B, '#m-fdm', '0232030'); await menu(B); await B.click('#m-maj');
   vrai('MAJ sans trigramme : message clair', (await toast(B)).includes('trigramme'));
   await fermerMenu(B);
 
   console.log('— NAS pas installé');
-  await saisir(A, '#m-mdp', MDP_TEST);
-  verif('C41 mot de passe gardé sur l\'iPad', await A.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.synchro')).mdp.length), MDP_TEST.length);
+  const nMaj0 = s.etat.requetes.length, va = await valider(A, MDP_TEST);
+  verif('C61 bon mot de passe : « Mot de passe accepté » en vert, un seul appel, gardé sur l\'iPad', [va.msg, va.rouge, va.appels, (await mdpGarde(A)).length], ['Mot de passe accepté', false, 1, MDP_TEST.length]);
+  verif('C61 Valider n\'envoie ni ne reçoit aucun chargement', [Object.keys(s.etat.nas.missions || {}).length, (await etat(A)).sync ?? null], [0, null]);
+  verif('C65 ensuite : « Mot de passe enregistré ✓ », ni case, ni points, ni œil', [await A.isVisible('#m-mdp-ok'), (await A.textContent('#m-mdp-ok')).includes('Mot de passe enregistré ✓'), await A.isVisible('#m-mdp'), await A.isVisible('#m-oeil'), await A.isVisible('#m-valider')], [true, true, false, false, false]);
+  verif('C65 le mot de passe n\'est dans aucune case ni nulle part dans la page', await mdpVisible(A, MDP_TEST), false);
   s.etat.nasAbsent = true;
   await A.click('#m-fermer');
   await A.click('[data-k="siege:0:0"]'); await A.click('[data-k="siege:1:2"]'); await A.click('[data-k="siege:1:2"]');
@@ -94,7 +132,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const idEtape = (await etat(A)).id;
   await fermerMenu(A);
   // iPad B (autre trigramme) : reçoit l'étape
-  await saisir(B, '#m-tri', 'XYZ'); await saisir(B, '#m-mdp', MDP_TEST);
+  await saisir(B, '#m-tri', 'XYZ');
+  const vb = await valider(B, MDP_TEST, { entree: true });
+  verif('C61 touche Entrée = Valider (un seul appel)', [vb.msg, vb.appels], ['Mot de passe accepté', 1]);
   await maj(B);
   const msgB = await toast(B); await liste(B);
   vrai('B reçoit l\'étape de A', msgB.includes('1 reçue') && (await B.locator(`#l-liste [data-id="${idEtape}"]`).count()) === 1, msgB);
@@ -172,34 +212,50 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C46 « Étape n/N » ouvre la liste seule (pas le menu)', await A.locator('#fenetre').isVisible() && await A.locator('#l-liste').isVisible() && await A.locator('#menu').isHidden());
   await A.click('#l-f'); await menu(A);
   await A.waitForTimeout(400); await A.locator('#menu').evaluate(m => { m.scrollTop = 0; });
-  await A.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v110.png') });
+  await A.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v112.png') });
   await A.click('#m-fermer');
   vrai('Fermer (rouge)', await A.locator('#menu').isHidden() && (await A.getAttribute('#m-fermer', 'class')).includes('annuler'));
 
-  console.log('— Mot de passe (C41)');
+  console.log('— Mot de passe (C41, C61, C65)');
   await B.reload(); await B.waitForFunction(() => window.__app);
   await menu(B);
-  verif('mot de passe toujours là après rechargement, caractères masqués', [await B.inputValue('#m-mdp'), await B.getAttribute('#m-mdp', 'type')], [MDP_TEST, 'password']);
+  verif('C65 après rechargement : « enregistré ✓ », jamais remis dans une case', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await mdpVisible(B, MDP_TEST), await mdpGarde(B)], [true, false, '', false, MDP_TEST]);
+  await B.click('#m-changer');
+  verif('C65 « Changer » : case vide + œil + Valider (grisé)', [await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await B.isVisible('#m-oeil'), await B.$eval('#m-valider', v => v.disabled), await B.isVisible('#m-mdp-ok')], [true, '', true, true, false]);
+  await saisir(B, '#m-mdp', 'essai-oeil-1234');
   await B.click('#m-oeil');
-  verif('bouton œil : mot de passe visible pour vérifier', await B.getAttribute('#m-mdp', 'type'), 'text');
+  verif('bouton œil (pendant la saisie) : mot de passe visible pour vérifier', await B.getAttribute('#m-mdp', 'type'), 'text');
   await B.click('#m-oeil');
   verif('bouton œil : de nouveau masqué', await B.getAttribute('#m-mdp', 'type'), 'password');
-  await saisir(B, '#m-mdp', 'mauvais-mot-de-passe');
+  const mv1 = await valider(B, 'mauvais-mot-de-passe');
+  verif('C61 mauvais mot de passe : message rouge, un seul appel, l\'ancien reste gardé', [mv1.msg, mv1.rouge, mv1.appels, await mdpGarde(B)], [FAUX, true, 1, MDP_TEST]);
   await maj(B);
-  verif('mauvais mot de passe : « Mot de passe incorrect », pastille rouge', [await toast(B), await pastille(B)], ['Mot de passe incorrect.', 'rouge']);
-  await saisir(B, '#m-mdp', MDP_TEST);
+  vrai('le mot de passe gardé marche toujours : MAJ faite, pastille verte', (await toast(B)).startsWith('MAJ faite') && await pastille(B) === 'vert', await toast(B));
+  const mv2 = await valider(B, 'mot-de-passé-123');
+  verif('C61 mot de passe avec accent : message clair, aucun appel', [mv2.msg, mv2.appels], ['Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.', 0]);
+  s.etat.nasEteint = true;
+  const mv3 = await valider(B, 'un-autre-essai-99');
+  s.etat.nasEteint = false;
+  verif('C61 NAS éteint : « NAS injoignable », rien de changé', [mv3.msg, mv3.rouge, mv3.appels, await mdpGarde(B)], ['NAS injoignable : réessaie plus tard.', true, 1, MDP_TEST]);
+  await saisir(B, '#m-mdp', 'double-appui-123');
+  const a2 = s.etat.appelsNas;
+  await B.evaluate(() => { const v = document.querySelector('#m-valider'); v.click(); v.click(); v.click(); });
+  await B.waitForFunction(() => { const t = document.querySelector('#m-mdp-msg').textContent; return t && !t.startsWith('Vérification'); });
+  verif('C61 appuis répétés : un seul appel au NAS', s.etat.appelsNas - a2, 1);
+  const mv4 = await valider(B, `  ${MDP_TEST} `);
+  verif('C61 espaces au début ou à la fin ignorés', [mv4.msg, await mdpGarde(B)], ['Mot de passe accepté', MDP_TEST]);
+  await garderMdp(B, 'mauvais-mot-de-passe'); // mot de passe de l'équipe changé sur le NAS
   await maj(B);
-  vrai('bon mot de passe : MAJ faite, pastille verte', (await toast(B)).startsWith('MAJ faite') && await pastille(B) === 'vert', await toast(B));
-  await saisir(B, '#m-mdp', 'mot-de-passé-123');
-  await maj(B);
-  verif('mot de passe avec accent : message clair (pas « NAS injoignable »)', await toast(B), 'Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
-  await saisir(B, '#m-mdp', `  ${MDP_TEST} `);
-  await maj(B);
-  vrai('espaces au début ou à la fin ignorés', (await toast(B)).startsWith('MAJ faite'), await toast(B));
+  verif('MAJ avec un mot de passe gardé devenu faux : « Mot de passe incorrect », pastille rouge', [await toast(B), await pastille(B)], ['Mot de passe incorrect.', 'rouge']);
+  await valider(B, MDP_TEST);
   await B.click('#m-oublier');
-  verif('« Oublier sur cet iPad » : case vide, rien de gardé', [await B.inputValue('#m-mdp'), await B.evaluate(() => 'mdp' in JSON.parse(localStorage.getItem('centrage-dash8.synchro'))), await toast(B)], ['', false, 'Mot de passe oublié sur cet iPad.']);
+  verif('« Oublier sur cet iPad » : case vide, rien de gardé', [await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await mdpGarde(B), await toast(B)], [true, '', null, 'Mot de passe oublié sur cet iPad.']);
   await maj(B);
   vrai('après « Oublier » : MAJ demande le mot de passe', (await toast(B)).includes('Tape le mot de passe'), await toast(B));
+  await fermerMenu(B);
+  await garderMdp(B, MDP_TEST); // mot de passe gardé par la 1.11
+  await menu(B);
+  verif('C65 mot de passe gardé en 1.11 : directement « enregistré ✓ »', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp')], [true, false]);
   await fermerMenu(B);
   if (!VRAI) {
     console.log('— NAS encore en version 1 (sans mot de passe)');
@@ -211,20 +267,22 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     s.etat.nas.reglage.version = 2;
   }
 
-  console.log('— Blocage après 5 essais faux (C41)');
+  console.log('— Blocage après 5 essais faux (C41, C61)');
   const C = await ipad('ipad-C');
-  await saisir(C, '#m-tri', 'klm'); await saisir(C, '#m-fdm', '0232030'); await saisir(C, '#m-mdp', 'faux-mot-de-passe');
-  const msgs = [];
-  for (let k = 0; k < 6; k++) { await maj(C); msgs.push(await toast(C)); }
-  verif('5 essais faux : « Mot de passe incorrect », le 6e : « Trop d\'essais, réessaie dans 15 min »', msgs, [...Array(5).fill('Mot de passe incorrect.'), 'Trop d\'essais, réessaie dans 15 min.']);
-  await saisir(C, '#m-mdp', MDP_TEST); await maj(C);
-  verif('bloqué même avec le bon mot de passe pendant 15 min', await toast(C), 'Trop d\'essais, réessaie dans 15 min.');
-  verif('pastille rouge pendant le blocage', await pastille(C), 'rouge');
+  await saisir(C, '#m-tri', 'klm'); await saisir(C, '#m-fdm', '0232030');
+  const msgs = [], appels = [];
+  for (let k = 0; k < 6; k++) { const v = await valider(C, 'faux-mot-de-passe'); msgs.push(v.msg); appels.push(v.appels); }
+  verif('5 essais faux : « Mot de passe incorrect », le 6e : « Trop d\'essais, réessaie dans 15 min »', msgs, [...Array(5).fill(FAUX), 'Trop d\'essais, réessaie dans 15 min.']);
+  verif('un appel par appui', appels, [1, 1, 1, 1, 1, 1]);
+  const vC = await valider(C, MDP_TEST);
+  verif('bloqué même avec le bon mot de passe pendant 15 min, rien de gardé', [vC.msg, await mdpGarde(C)], ['Trop d\'essais, réessaie dans 15 min.', null]);
+  await garderMdp(C, MDP_TEST); await maj(C);
+  verif('MAJ pendant le blocage : message et pastille rouge', [await toast(C), await pastille(C)], ['Trop d\'essais, réessaie dans 15 min.', 'rouge']);
   if (!VRAI) { // avec le vrai PHP en local, tous les iPads ont la même adresse (127.0.0.1)
-    await saisir(A, '#m-mdp', MDP_TEST); await maj(A);
+    await maj(A);
     vrai('le blocage ne vise que l\'adresse fautive : l\'iPad A marche', (await toast(A)).startsWith('MAJ faite'), await toast(A));
   }
-  await C.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v110-blocage.png') });
+  await C.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v112-blocage.png') });
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S)` : ''}.`);
   await b.close(); s.srv.close();

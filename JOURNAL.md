@@ -212,3 +212,21 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - iPad plus larges (textes des cases plus grands) : si la page dépassait l'écran, le dessin rapetisse juste ce qu'il faut.
 - Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 349/349, hauteur 54/54 (7 versions et
   disposition MR, à vide et très chargé), synchro faux NAS 66/66 ; tous les tests bloquent les appels au vrai NAS.
+
+## 19/12/2026 — version 1.12
+
+- Dessin : la masse cargo / bagages d'un rang est écrite AU-DESSUS du fuselage, centrée sur sa colonne, sur la ligne de
+  « zone hélice » (marron, taille 18, réduite si besoin pour tenir dans la colonne) ; la toucher ouvre le rang. Si le rang
+  hélice ou un voisin a une masse, « zone hélice » monte d'une ligne : rien ne se chevauche. Dans l'allée : « RANG » + n°.
+- Sièges des rangs 61 × 40 unités (≈ 31 × 20 points ; v1.11 : 28), 4 points entre deux rangs ; PSC Avt., PSC Arr. et
+  le siège du cockpit ont exactement la même taille, chacun dans son sens.
+- À l'écran « CO » devient « JS » (Jump Seat) ; l'impression garde « CO ».
+- Menu ☰ en sections (titre gris + trait) : Feuille de centrage, Connexion mission (Trigramme, FDM, ligne MAJ : texte à
+  gauche, bouton vert à droite), Mot de passe de l'équipe, Historique ; libellés plus gros, alignés devant leur case.
+- Mot de passe : bouton bleu « Valider » (ou touche Entrée) qui vérifie SEULEMENT le mot de passe auprès du NAS, en un
+  appel, sans envoyer ni recevoir de chargement (demande déjà comprise par centrage-sync.php v2, NAS inchangé), puis le
+  garde sur l'iPad s'il est bon. Ensuite « Mot de passe enregistré ✓ » : plus jamais réaffiché (ni case, ni points, ni
+  œil) ; « Changer » rouvre une case vide. Un mot de passe gardé en 1.11 passe directement à « enregistré ✓ ».
+- Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 360/360, hauteur 54/54 (pas de défilement,
+  7 versions + MR, à vide et très chargé), synchro faux NAS 85/85, avec le vrai PHP v2 en local 82/82 ; tous les tests
+  bloquent les appels au vrai NAS.

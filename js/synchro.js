@@ -80,6 +80,12 @@ function messageCode(rep) {
   return rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_NAS;
 }
 async function appeler(action, corps, mdp = null) {
+  const rep = await appelerBrut(action, corps, mdp);
+  if (!rep || rep.code !== 200) throw new ErreurSynchro(messageCode(rep));
+  return rep;
+}
+// réponse du NAS telle quelle (code dans le JSON) ; seule une absence de réponse lève une erreur
+async function appelerBrut(action, corps, mdp = null) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const t = setTimeout(() => ctl && ctl.abort(), DELAI_MS);
   let rep;
@@ -95,8 +101,25 @@ async function appeler(action, corps, mdp = null) {
   } catch (_) {
     throw new ErreurSynchro(MESSAGE_NAS); // hors réseau, NAS éteint ou script pas installé (page HTML)
   } finally { clearTimeout(t); }
-  if (!rep || rep.code !== 200) throw new ErreurSynchro(messageCode(rep));
   return rep;
+}
+
+// v1.12 (C61) : « Valider » vérifie SEULEMENT le mot de passe, en UN appel : une demande « maj » sans n° de FDM.
+// centrage-sync.php v2 contrôle le mot de passe en premier (401 faux, 423 adresse bloquée, compteur d'essais), puis
+// refuse la demande (400 « n° de FDM invalide ») AVANT toute lecture ou écriture de mission : rien n'est envoyé ni reçu.
+// Bon mot de passe → enregistré sur l'iPad. Une erreur de forme est signalée sans appeler le NAS (pas d'essai compté).
+export const MESSAGE_MDP_FAUX = `Mot de passe incorrect (au moins ${MDP_MIN} caractères).`;
+export const MESSAGE_INJOIGNABLE = 'NAS injoignable : réessaie plus tard.';
+export async function verifierMdp(brut) {
+  const mdp = String(brut || '').trim();
+  if (/[^\x20-\x7E]/.test(mdp)) throw new ErreurSynchro('Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
+  if (mdp.length < MDP_MIN) throw new ErreurSynchro(MESSAGE_MDP_FAUX);
+  let rep;
+  try { rep = await appelerBrut('maj', {}, mdp); } catch (_) { throw new ErreurSynchro(MESSAGE_INJOIGNABLE); }
+  if (rep && rep.code === 400 && /FDM/.test(String(rep.erreur || ''))) { changerReglage('mdp', mdp); return true; }
+  if (rep && rep.code === 401) throw new ErreurSynchro(MESSAGE_MDP_FAUX);
+  if (rep && (rep.code === 423 || rep.code === 429)) throw new ErreurSynchro(messageCode(rep));
+  throw new ErreurSynchro(rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_INJOIGNABLE);
 }
 
 /**
@@ -116,7 +139,7 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
     if ((Number(et.version) || 1) >= 2) {
       mdp = String(r.mdp || '').trim(); // un en-tête HTTP perd les espaces du début et de la fin
       if (mdp && /[^\x20-\x7E]/.test(mdp)) throw new ErreurSynchro('Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
-      if (!mdp) throw new ErreurSynchro(`Tape le mot de passe de l'équipe (au moins ${MDP_MIN} caractères) avant MAJ.`);
+      if (!mdp) throw new ErreurSynchro(`Tape le mot de passe de l'équipe (au moins ${MDP_MIN} caractères) et touche Valider avant MAJ.`);
       if (mdp.length < MDP_MIN) throw new ErreurSynchro(`Mot de passe trop court : au moins ${MDP_MIN} caractères (celui choisi pour l'équipe).`);
     }
   } catch (err) {

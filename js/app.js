@@ -30,6 +30,7 @@ const NOM_VERSION = { 'Pax': 'Pax', 'Pax +Tank': 'Pax + Tank', 'Fret': 'Fret', '
 let E = Stock.courant() || nouvelEtat();
 let R = null; // dernier calcul : { ok, c, lire, rouges, env }
 let mesure = null; // mesure des textes (polices du PDF), chargée au démarrage
+let changementMdp = false, verifMdp = false; // v1.12 : « Changer » le mot de passe en cours ; vérification en cours
 
 function sauver() { Stock.enregistrer(E); }
 function toast(t, ms = 3500) {
@@ -571,8 +572,8 @@ function rendreMenu() {
   const r = Sync.reglages();
   if (document.activeElement !== $('#m-tri')) $('#m-tri').value = r.tri;
   if (document.activeElement !== $('#m-fdm')) $('#m-fdm').value = r.fdm;
-  if (document.activeElement !== $('#m-mdp')) $('#m-mdp').value = r.mdp || '';
-  noteMdp();
+  noteMdp(); // v1.12 (C65) : le mot de passe enregistré n'est jamais remis dans la case
+
   const z = $('#m-etat'), f = r.fdm, mod = Sync.modifiee(E) && E.fdm === f && Sync.fdmValide(f);
   let h = '';
   if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
@@ -591,11 +592,15 @@ function rendreMenu() {
   $('#m-hist').querySelectorAll('[data-revenir]').forEach(b => b.onclick = () => revenir(Number(b.dataset.revenir), hist.find(v => v.n === Number(b.dataset.revenir))));
 }
 function ouvrirMenu() {
+  messageMdp('');
   rendreMenu();
   $('#menu').hidden = false; $('#voile-menu').hidden = false;
   $('#menu').scrollTop = 0;
 }
-function fermerMenu() { $('#menu').hidden = true; $('#voile-menu').hidden = true; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu'); }
+function fermerMenu() {
+  $('#menu').hidden = true; $('#voile-menu').hidden = true;
+  viderSaisieMdp(); changementMdp = false; // un mot de passe tapé sans Valider ne reste pas dans la page
+}
 async function lancerMaj(revenirA = null) {
   const b = $('#m-maj');
   if (b.disabled) return;
@@ -653,8 +658,34 @@ $('#m-fdm').addEventListener('blur', validerFdm);
 // v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
 // dans une adresse) ; œil pour vérifier ce qui est tapé ; « Oublier sur cet iPad » l'efface.
 // v1.10 (C44, C51) : plus de petits textes gris ; le rappel « au moins 10 caractères » est seulement dans le message d'erreur
-function noteMdp() { $('#m-oublier').disabled = !Sync.reglages().mdp; }
-$('#m-mdp').addEventListener('input', ev => { Sync.changerReglage('mdp', ev.target.value); noteMdp(); });
+// v1.12 (C61, C65) : le mot de passe n'est enregistré qu'après « Valider » (vérifié par le NAS, un seul appel) ; ensuite
+// la section affiche seulement « Mot de passe enregistré ✓ » (ni case remplie, ni points, ni œil) ; « Changer » rouvre
+// une case vide. Le mot de passe reste enregistré sur l'iPad pour la synchro.
+// (changementMdp, verifMdp : déclarés en haut du fichier)
+function noteMdp() {
+  const enregistre = !!Sync.reglages().mdp, saisie = !enregistre || changementMdp;
+  $('#m-mdp-saisie').hidden = !saisie; $('#m-mdp-ok').hidden = saisie;
+  $('#m-oublier').disabled = !enregistre;
+  $('#m-valider').disabled = verifMdp || !$('#m-mdp').value.trim();
+}
+function messageMdp(t, genre = '') { const m = $('#m-mdp-msg'); m.textContent = t; m.className = 'm-mdp-msg' + (genre ? ' ' + genre : ''); }
+function viderSaisieMdp() { $('#m-mdp').value = ''; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu'); $('#m-oeil').setAttribute('aria-label', 'Afficher le mot de passe'); }
+async function validerMdp() {
+  const v = $('#m-mdp').value;
+  if (verifMdp || !v.trim()) return; // un seul appel par appui
+  verifMdp = true; noteMdp(); messageMdp('Vérification…', 'att');
+  try {
+    await Sync.verifierMdp(v);
+    viderSaisieMdp(); changementMdp = false;
+    messageMdp('Mot de passe accepté', 'ok');
+  } catch (err) {
+    messageMdp(err.message, 'ko');
+  } finally { verifMdp = false; noteMdp(); }
+}
+$('#m-mdp').addEventListener('input', () => { messageMdp(''); noteMdp(); });
+$('#m-mdp').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); validerMdp(); } });
+$('#m-valider').addEventListener('click', validerMdp);
+$('#m-changer').addEventListener('click', () => { changementMdp = true; viderSaisieMdp(); messageMdp(''); noteMdp(); $('#m-mdp').focus(); });
 $('#m-oeil').addEventListener('click', () => {
   const el = $('#m-mdp'), vu = el.type === 'password';
   el.type = vu ? 'text' : 'password';
@@ -663,7 +694,7 @@ $('#m-oeil').addEventListener('click', () => {
 });
 $('#m-oublier').addEventListener('click', () => {
   Sync.oublierMdp();
-  $('#m-mdp').value = ''; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu');
+  viderSaisieMdp(); changementMdp = false; messageMdp('');
   noteMdp(); toast('Mot de passe oublié sur cet iPad.');
 });
 
@@ -675,7 +706,7 @@ function fenetreCorbeille() {
 <p class="note" style="margin:4px 0 10px">Le centrage enregistré reste dans la liste « Centrages ». L'avion et la version restent choisis.</p>
 <div class="choix-corbeille">
 <button class="act vider" id="cb-tout"><b>Tout effacer</b><span>trajet, vol, équipage, carburants, chargement, CDM et remarques · date du jour · max du jour = max structure</span></button>
-<button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, CO, PSC, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
+<button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, JS, PSC, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
 <button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
   f.querySelector('#cb-charge').onclick = () => { fermer(); effacer(false); toast('Chargement effacé.'); };
@@ -701,7 +732,7 @@ function fenetreEtape() {
   const f = ouvrir(`<div class="entete-f"><h2>Étape suivante</h2><span class="note">${echap(E.trajet || '')}</span></div>
 <p style="margin:6px 0 12px;font-size:17px;font-weight:700">Copier le chargement de l'étape précédente ?</p>
 <div class="choix-corbeille">
-<button class="act ok" id="et-oui"><b>Oui, copier</b><span>rangs (avec bagages), CO, PSC, soutes, penderie</span></button>
+<button class="act ok" id="et-oui"><b>Oui, copier</b><span>rangs (avec bagages), JS, PSC, soutes, penderie</span></button>
 <button class="act neutre" id="et-non"><b>Non, cabine vide</b><span>chargement vidé, penderie à 30 kg</span></button>
 <button class="act annuler" id="et-annuler">Annuler</button></div>`);
   f.querySelector('#et-annuler').onclick = fermer;

@@ -125,19 +125,39 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .menu .feuille-btn { background: #0b3f7a; color: #fff; border: 0; border-radius: 10px; font-size: 18px; font-weight: 800; padding: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .menu .feuille-btn .sous { font-weight: 600; font-size: 14px; opacity: .9; }
 .menu h4 { margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid #e1e6ec; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: #56657a; }
-.m-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 5px 0; font-size: 16px; }
+/* v1.12 (C66) : sections bien séparées (titre gris + trait, 18 px entre elles) */
+.m-sec { display: flex; flex-direction: column; margin-top: 18px; }
+.m-sec:first-child { margin-top: 0; }
+.menu .m-sec h4 { margin: 0 0 8px; }
+.menu .m-sec:first-child h4 { border-top: 0; padding-top: 0; }
+.menu .m-sec .feuille-btn { width: 100%; }
+#sec-hist { margin-bottom: 18px; }
+/* v1.12 (C68) : libellés plus gros (≈ +22 %), alignés à droite juste devant leur case */
+.m-ligne { display: flex; align-items: center; justify-content: flex-end; gap: 11px; margin: 5px 0; font-size: 19.5px; text-align: right; }
 .m-champ { width: 136px; text-align: center; font-size: 18px; font-weight: 800; background: #e8f0fb; border: 1px solid #9fb6d6; border-radius: 8px; padding: 6px 8px; color: #1b2533; }
 .m-champ.large { width: 190px; font-size: 15px; font-weight: 600; text-align: left; }
 .m-champ.faux { background: #ff99cc; border-color: #c4161c; }
 /* v1.9 (C41) : mot de passe de l'équipe, bouton œil, « Oublier sur cet iPad » */
 .m-mdp { display: flex; align-items: center; gap: 6px; }
-.m-mdp .m-champ { width: 176px; }
+.m-mdp .m-champ { width: 150px; }
+/* v1.12 (C61, C65) : Valider (bleu), état « enregistré ✓ », message sous la case */
+.btn.valider { height: 36px; padding: 0 14px; font-size: 16px; flex: 0 0 auto; }
+.btn.valider:disabled { opacity: .4; }
+.m-mdp-ok { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin: 5px 0; font-size: 18px; color: #137a2f; }
+.m-mdp-ok[hidden] { display: none; }
+.m-mdp-ok .btn2 { font-size: 16px; }
+.m-mdp-msg { text-align: right; font-size: 14.5px; font-weight: 700; min-height: 0; margin: 2px 0; }
+.m-mdp-msg:empty { display: none; }
+.m-mdp-msg.ok { color: #137a2f; } .m-mdp-msg.ko { color: #c4161c; }
+.m-mdp-msg.att { color: #b86a00; }
+.m-ligne[hidden] { display: none; }
 .oeil { width: 40px; height: 36px; border: 1px solid #9fb6d6; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
 .oeil .barre { display: none; } .oeil.vu .barre { display: inline; } .oeil.vu { background: #e8f0fb; }
 .m-oublier { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -2px 0 2px; font-size: 14px; }
 .m-oublier .lien { font-size: 14px; background: none; border: 0; color: #0b4f8a; font-weight: 800; padding: 4px 2px; }
 .m-oublier .lien:disabled { color: #9aa5b2; }
-.m-maj { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.m-maj { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; } /* v1.12 (C67) : texte à gauche, bouton à droite */
+.m-maj .m-etat { flex: 1 1 auto; min-width: 0; }
 .m-maj .btn { font-size: 18px; padding: 10px 22px; }
 /* v1.10 (C53) : MAJ vert, flèche ronde blanche qui tourne pendant la MAJ */
 .m-maj .btn.maj { background: #1a9e4a; width: 74px; height: 50px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
@@ -157,7 +177,6 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .m-liste .marque { color: #137a2f; font-weight: 800; font-size: 13px; }
 .m-liste .vide { color: #7a8696; }
 .m-fermer { margin-top: auto; padding: 12px; font-size: 18px; }
-.menu .m-liste + .m-fermer, .menu .m-liste ~ .m-fermer { margin-top: 18px; }
 /* sélecteur d'étape */
 .etapes { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .etapes .fl { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #0b4f8a; background: #fff; color: #0b4f8a; font-size: 24px; font-weight: 700; line-height: 1; padding: 0 0 3px; }

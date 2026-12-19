@@ -7,8 +7,9 @@ export const sontSoeurs = (de, vers) => SOEURS[de] === vers;
 /** Cases de chargement d'une version (dessin de l'écran) → libellé lisible. */
 function casesChargement(d) {
   const m = new Map();
-  m.set(d.co.A, 'CO'); m.set(d.co.E, 'CO');
-  for (const s of d.stewards) m.set(s.cle, s.nom);
+  // noms de l'écran : « JS » (v1.12) et « PSC Avt. / Arr. » (v1.10) ; l'impression garde les noms du tableur
+  m.set(d.co.A, 'JS'); m.set(d.co.E, 'JS');
+  for (const s of d.stewards) m.set(s.cle, s.pos === 'arr' ? 'PSC Arr.' : 'PSC Avt.');
   d.rangs.forEach((r, i) => { for (const k of [r.A, r.E, r.B]) m.set(k, `Rang ${r.nom ?? i + 1}`); });
   for (const s of d.soutes) m.set(s.cle, s.nom);
   for (const p of d.palettes) m.set(p.cle, `Palette ${p.n}`);

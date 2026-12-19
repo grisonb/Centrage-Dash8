@@ -8,7 +8,7 @@ const kg = n => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
 // « kg » plus petit et gris après le nombre (cases de saisie de masse)
 const KG = '<tspan font-size="0.72em" font-weight="600" fill="#7a8696"> kg</tspan>';
 
-// l × h : taille du siège (v1.11 : sièges des rangs 55 × 40, CO et PSC gardent 44 × 32)
+// l × h : taille du siège (v1.11 : sièges des rangs 55 × 40 ; v1.12 : 61 × 40, et JS / PSC prennent la même taille)
 function siege(cx, cy, etat, dosAvant = false, l = 44, h = 32) {
   const x = cx - l / 2, y = cy - h / 2, f = COUL[etat], dos = Math.round(l * 0.23), d = dos / 2 + 1;
   let s = `<g stroke="${L}" stroke-width="2.5" stroke-linejoin="round"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="6" fill="${f}"/>` +
@@ -56,16 +56,20 @@ function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22)
 // Hauteur du dessin (v1.7) : « zone hélice » au-dessus du fuselage, cercles « + » sous les rangs.
 // v1.8 : cadré sur le fuselage (bord à bord) ; v1.9 : plus haut (cabine étirée, « zone hélice » et « + » suivent)
 // v1.11 : 414 unités de haut (≈ 210 points), « + » à 20 unités du fuselage
-export const VUE = '9 2 2102 414';
+// v1.12 (C62) : 11 unités de plus en haut : ligne des masses, et « zone hélice » sur une ligne au-dessus si besoin
+export const VUE = '9 -9 2102 425';
 const R_PLUS = 28, Y_PLUS = FB + 20 + R_PLUS;       // cercles « + » (382)
 // v1.11 (C57, C60) : sièges des rangs 55 × 40 (dans le sens de l'avion × en travers ; v1.10 : 44 × 32), pas de 67 entre
 // deux rangs (12 unités ≈ 6 points entre deux sièges) ; centres : 2 paires, 18 unités entre les 2 sièges d'une paire
 // (v1.10 : 12), allée de 82 unités au milieu (v1.10 : 60)
-const SL = 55, SH = 40, PAS = 67;
+// v1.12 (C63) : sièges encore élargis dans la place libre : 61 × 40 (≈ 31,5 × 20 points), pas de 69 (8 unités ≈ 4 points entre deux rangs)
+const SL = 61, SH = 40, PAS = 69;
 const YS4 = [C - 119, C - 61, C + 61, C + 119], YS2 = [YS4[2], YS4[3]], YS1 = [YS4[3]];
 const ALLEE = C;                                    // milieu de l'allée
-// v1.11 (C58) : rangs décalés vers l'arrière : le dernier rang s'arrête 14 unités avant le siège PSC Arr. (bord x 1748)
-const xRangs = (v, nR) => (v === 'Pax' || v === 'Pax +Tank' ? Math.round(1748 - 14 - SL / 2 - (nR - 1) * PAS) : 621);
+// v1.11 (C58) : rangs décalés vers l'arrière ; v1.12 : le dernier rang s'arrête à x 1720, ≈ 5 points avant le siège PSC Arr.
+// (désormais de la taille des sièges passagers, x 1729,5 à 1790,5), et le premier reste à ≈ 10 points de CPT 2
+const X_PSC_ARR = 1760;
+const xRangs = (v, nR) => (v === 'Pax' || v === 'Pax +Tank' ? 1720 - SL / 2 - (nR - 1) * PAS : 621);
 // v1.10 (C48) : à l'écran, « PSC Avt. » / « PSC Arr. » (les noms du tableur restent pour l'impression)
 const nomPSC = s => (s.pos === 'arr' ? 'PSC Arr.' : 'PSC Avt.');
 
@@ -81,11 +85,12 @@ export function svgCabine(v, ch, c, rouges, sieges) {
   const so = id => d.soutes.find(s => s.id === id);
   const masseSoute = s => (c ? c['S' + s.r] : (s.base || 0) + val(s.cle));
 
-  // CO (v1.7) : siège dessiné au centre du cockpit, tourné vers l'avant, libellé « CO » dessous ; toucher : vide → adulte → enfant
+  // CO (v1.7) : siège dessiné au centre du cockpit, tourné vers l'avant ; toucher : vide → adulte → enfant
+  // v1.12 (C63, C64) : même taille que les sièges passagers ; à l'écran il s'appelle « JS » (Jump Seat), l'impression garde « CO »
   const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
   const yCO = C - 8;
-  g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="186" y="${Y(66)}" width="102" height="${H(148)}" fill="transparent"/>${siege(245, yCO, co)}` +
-    `<text x="245" y="${yCO + 52}" font-size="21" text-anchor="middle" font-weight="800" fill="#1d3fa8">CO</text>${rougeCadre(rouge(d.co.A.slice(1)), 221, yCO - 19, 48, 38)}</g>`);
+  g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="186" y="${Y(66)}" width="102" height="${H(148)}" fill="transparent"/>${siege(245, yCO, co, false, SL, SH)}` +
+    `<text x="245" y="${yCO + 54}" font-size="21" text-anchor="middle" font-weight="800" fill="#1d3fa8">JS</text>${rougeCadre(rouge(d.co.A.slice(1)), 245 - SL / 2, yCO - SH / 2, SL, SH)}</g>`);
 
   // Penderie (P) : 30 kg + saisie
   const pend = so('pend');
@@ -102,12 +107,13 @@ export function svgCabine(v, ch, c, rouges, sieges) {
     if (s.pos === 'av') {
       // v1.11 : PSC Avt. à côté de la penderie, libellé moins collé au siège
       const yS = C + 72;
-      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="394" y="${C + 22}" width="84" height="${FB - C - 22}" fill="transparent"/>${siege(430, yS, occ ? 'S' : 'v', true)}` +
-        `<text x="430" y="${yS + 44}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s)}</text></g>`);
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="394" y="${C + 22}" width="84" height="${FB - C - 22}" fill="transparent"/>${siege(430, yS, occ ? 'S' : 'v', true, SL, SH)}` +
+        `<text x="430" y="${yS + 48}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s)}</text></g>`);
     } else {
-      // v1.11 : la zone de toucher commence après celle du dernier rang (x 1741)
-      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="1741" y="${FH + 1}" width="53" height="${FB - FH - 2}" fill="transparent"/>${siege(1770, C, occ ? 'S' : 'v')}` +
-        `<text x="1770" y="${C - 42}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s).replace(' ', ` <tspan x="1770" dy="17">`)}</tspan></text></g>`);
+      // v1.11 : la zone de toucher commence après celle du dernier rang ; v1.12 : siège de la taille des sièges passagers, dos à CPT 3
+      const xz = 1720 + (PAS - SL) / 2;
+      g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="${xz}" y="${FH + 1}" width="${1794 - xz}" height="${FB - FH - 2}" fill="transparent"/>${siege(X_PSC_ARR, C, occ ? 'S' : 'v', false, SL, SH)}` +
+        `<text x="${X_PSC_ARR}" y="${C - 52}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s).replace(' ', ` <tspan x="${X_PSC_ARR}" dy="17">`)}</tspan></text></g>`);
     }
   }
 
@@ -140,7 +146,14 @@ export function svgCabine(v, ch, c, rouges, sieges) {
   const x0 = xRangs(v, nR), pas = PAS;
   // v1.10 (C49) : « RANG » et n° centrés dans l'allée (milieu y = C, entre le bas des sièges du haut et le haut de ceux
   // du bas) ; avec des kg sous le n°, l'ensemble n° + kg est centré. Hauteur des chiffres ≈ 0,71 × taille.
-  if (nR) g.push(`<text x="${x0 - 65}" y="${ALLEE + 0.71 * 20 / 2}" font-size="20" text-anchor="middle" font-weight="700" fill="#56657a">RANG</text>`);
+  if (nR) g.push(`<text x="${x0 - 67}" y="${ALLEE + 0.71 * 20 / 2}" font-size="20" text-anchor="middle" font-weight="700" fill="#56657a">RANG</text>`);
+  // v1.12 (C62) : masses cargo / bagages d'un rang AU-DESSUS du fuselage (côté opposé aux « + »), centrées sur la colonne,
+  // sur la ligne de « zone hélice ». Taille 18, réduite pour tenir dans la colonne (« 1 234 kg ») : jamais de chevauchement.
+  // « zone hélice » est plus large qu'une colonne : si le rang hélice ou un voisin a une masse, il monte d'une ligne.
+  const Y_MASSE = FH - 7, LARG = 0.58; // largeur moyenne d'un caractère gras ≈ 0,58 × taille
+  const tailleMasse = t => Math.min(18, Math.floor((pas - 6) / (t.length * LARG)));
+  const aMasse = i => !!d.rangs[i] && val(d.rangs[i].B) > 0;
+  const heliceHaut = d.helice !== undefined && [d.helice - 1, d.helice, d.helice + 1].some(aMasse);
   d.rangs.forEach((rg, i) => {
     const cx = x0 + i * pas;
     const a = val(rg.A), e = val(rg.E), b = val(rg.B);
@@ -162,29 +175,28 @@ export function svgCabine(v, ch, c, rouges, sieges) {
       s += `<g data-k="siege:${i}:${j}" class="touche" data-etat="${etat}"><rect x="${cx - pas / 2}" y="${y1}" width="${pas}" height="${y2 - y1}" fill="transparent"/>${siege(cx, cy, etat, false, SL, SH)}</g>`;
     });
     s += `<g data-k="rang:${i}" class="touche"><rect x="${cx - pas / 2}" y="${N1}" width="${pas}" height="${N2 - N1}" fill="transparent"/>`;
-    const avecKg = b > 0, yN = avecKg ? ALLEE - 16 + 17 : ALLEE + 0.71 * 24 / 2, yK = yN + 4 + 11.5; // n° seul, ou n° + kg
-    s += `<text x="${cx}" y="${r1(yN)}" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
-    if (cargo) s += `<text pointer-events="none" x="${cx}" y="${r1(yK)}" font-size="${kg(b).length > 3 ? 14 : 17}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${kg(b)} kg</text>`;
-    else if (b > 0) {
-      // bagages des passagers : petite valise marron + poids
-      const t = `${kg(b)} kg`, fs = t.length > 5 ? 12 : 14, l = 14 + 3 + t.length * fs * 0.58, x = cx - l / 2, yv = r1(yK - 11);
-      s += `<g data-bagages="${b}" pointer-events="none"><rect x="${x}" y="${yv}" width="14" height="11" rx="2" fill="#8a5a2b"/><path d="M${x + 4},${yv} v-3 h6 v3" fill="none" stroke="#8a5a2b" stroke-width="1.8"/>` +
-        `<text x="${x + 17}" y="${r1(yK)}" font-size="${fs}" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
-    }
+    s += `<text x="${cx}" y="${r1(ALLEE + 0.71 * 24 / 2)}" font-size="24" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text>`;
     s += '</g>';
+    if (b > 0) {
+      // cargo (sans passager) ou bagages des passagers : la masse, en marron, au-dessus du fuselage ; la toucher ouvre le rang
+      const t = `${kg(b)} kg`;
+      s += `<g data-k="rang:${i}" class="touche masse"><rect x="${cx - pas / 2}" y="-9" width="${pas}" height="${FH + 7}" fill="transparent"/>` +
+        `<text ${cargo ? '' : `data-bagages="${b}" `}pointer-events="none" x="${cx}" y="${Y_MASSE}" font-size="${tailleMasse(t)}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
+    }
     // « + » sous le fuselage, aligné sur le rang
     s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - pas / 2}" y="${BAS}" width="${pas}" height="${416 - BAS}" fill="transparent"/>` +
       `<circle cx="${cx}" cy="${Y_PLUS}" r="${R_PLUS}" fill="#fff" stroke="#1d5fd1" stroke-width="3"/>` +
       `<path d="M${cx - 13},${Y_PLUS} h26 M${cx},${Y_PLUS - 13} v26" stroke="#1d5fd1" stroke-width="4" stroke-linecap="round"/></g>`;
-    if (rouge(rg.r)) s += `<rect x="${cx - 32.5}" y="${YS4[0] - SH / 2 - 8}" width="65" height="${YS4[3] - YS4[0] + SH + 16}" rx="8" fill="none" stroke="#c4161c" stroke-width="5" pointer-events="none"/>`;
+    if (rouge(rg.r)) s += `<rect x="${cx - pas / 2 + 1}" y="${YS4[0] - SH / 2 - 8}" width="${pas - 2}" height="${YS4[3] - YS4[0] + SH + 16}" rx="8" fill="none" stroke="#c4161c" stroke-width="5" pointer-events="none"/>`;
     g.push(s);
   });
   // Zone hélice (affichage seulement)
   if (d.helice !== undefined) {
     const cx = x0 + d.helice * pas;
     // v1.11 : 7 unités autour des sièges (moins collé), suit la largeur des sièges
-    for (const y0 of [YS4[0] - SH / 2 - 7, YS4[2] - SH / 2 - 7]) g.push(`<rect x="${cx - 32}" y="${y0}" width="64" height="${YS4[1] - YS4[0] + SH + 14}" rx="8" fill="none" stroke="#d11" stroke-width="3" stroke-dasharray="9 6" pointer-events="none"/>`);
-    g.push(`<text x="${cx}" y="${FH - 7}" font-size="17" text-anchor="middle" fill="#d11" font-weight="800" pointer-events="none">zone hélice</text>`);
+    for (const y0 of [YS4[0] - SH / 2 - 7, YS4[2] - SH / 2 - 7]) g.push(`<rect x="${cx - SL / 2 - 4.5}" y="${y0}" width="${SL + 9}" height="${YS4[1] - YS4[0] + SH + 14}" rx="8" fill="none" stroke="#d11" stroke-width="3" stroke-dasharray="9 6" pointer-events="none"/>`);
+    g.push(heliceHaut ? `<text class="helice" x="${cx}" y="2" font-size="13" text-anchor="middle" fill="#d11" font-weight="800" pointer-events="none">zone hélice</text>`
+      : `<text class="helice" x="${cx}" y="${FH - 7}" font-size="17" text-anchor="middle" fill="#d11" font-weight="800" pointer-events="none">zone hélice</text>`);
   }
 
   // Palettes
