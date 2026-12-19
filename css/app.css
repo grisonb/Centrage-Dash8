@@ -18,9 +18,9 @@ input, select { font: inherit; }
 @media (max-width: 1100px) { .chip { padding: 6px 7px; } .btn2, .btn { padding: 7px 8px; font-size: 13.5px; } .bar { gap: 5px; } }
 .apropos-f p { margin: 8px 0; line-height: 1.4; }
 .chips { display: flex; gap: 5px; flex-wrap: wrap; }
-.chip { padding: 6px 9px; border-radius: 6px; background: #fff; border: 1px solid #b9c4d0; font-size: 13px; white-space: nowrap; }
+.chip { padding: 6px 9px; border-radius: 6px; background: #e4e8ee; border: 1px solid #a9b4c1; color: #1b2533; font-size: 13px; white-space: nowrap; }
 .chip.on { background: #0b4f8a; color: #fff; border-color: #0b4f8a; font-weight: 700; }
-.chip.off { color: #a8b1bc; border-style: dashed; }
+.chip.off { background: #fff; color: #a8b1bc; border-color: #b9c4d0; border-style: dashed; } /* v1.10 (C55) : disponibles en gris, indisponibles en blanc pointillé */
 .btn { padding: 8px 12px; border-radius: 8px; background: #0b4f8a; color: #fff; font-weight: 700; border: 0; white-space: nowrap; }
 .btn2 { padding: 7px 10px; border-radius: 8px; background: #fff; border: 1px solid #0b4f8a; color: #0b4f8a; font-weight: 600; white-space: nowrap; }
 /* barre du haut (v1.6) : étapes centrées dans l'espace libre ; « Étape suivante » puis la poubelle à droite */
@@ -87,7 +87,7 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .gl .mx { color: #c4161c; font-weight: 800; font-size: 17px; }
 .masse-base { background: #e3f4e6; border: 1.5px solid #1a9e4a; color: #0f6b2e; border-radius: 10px; padding: 8px 14px; margin: 4px 0 10px; }
 .masse-base .l1 { display: flex; justify-content: space-between; align-items: baseline; font-size: 20px; }
-.masse-base .l1 b:first-child { font-size: 20px; font-weight: 800; }
+.masse-base .l1 b:first-child { font-size: 26px; font-weight: 800; } /* v1.10 (C50) : titre ≈ taille de la valeur */
 .masse-base .l1 .v { font-size: 26px; font-weight: 800; }
 .masse-base .l2 { font-size: 13px; color: #4d6b55; }
 .gb { position: relative; height: 16px; background: #e6e9ee; border-radius: 8px; margin: 5px 6px 3px 0; }
@@ -127,12 +127,17 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .m-mdp .m-champ { width: 176px; }
 .oeil { width: 40px; height: 36px; border: 1px solid #9fb6d6; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
 .oeil .barre { display: none; } .oeil.vu .barre { display: inline; } .oeil.vu { background: #e8f0fb; }
-.m-oublier { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: -2px 0 2px; font-size: 14px; }
+.m-oublier { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: -2px 0 2px; font-size: 14px; }
 .m-oublier .lien { font-size: 14px; background: none; border: 0; color: #0b4f8a; font-weight: 800; padding: 4px 2px; }
 .m-oublier .lien:disabled { color: #9aa5b2; }
 .m-maj { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .m-maj .btn { font-size: 18px; padding: 10px 22px; }
-.m-maj .btn:disabled { opacity: .6; }
+/* v1.10 (C53) : MAJ vert, flèche ronde blanche qui tourne pendant la MAJ */
+.m-maj .btn.maj { background: #1a9e4a; width: 74px; height: 50px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.m-maj .btn.maj svg { display: block; }
+.m-maj .btn.maj.tourne svg { animation: tourne-maj .9s linear infinite; }
+@keyframes tourne-maj { to { transform: rotate(360deg); } }
+.m-maj .btn:disabled { opacity: .75; }
 .m-etat { font-size: 13.5px; line-height: 1.35; color: #4a5768; }
 .m-etat .ok { color: #137a2f; background: none; border: 0; padding: 0; text-align: left; font-weight: 700; }
 .m-etat .ko { color: #c4161c; background: none; padding: 0; } .m-etat .att { color: #b86a00; font-weight: 600; }
@@ -150,7 +155,7 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .etapes { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .etapes .fl { width: 34px; height: 34px; border-radius: 8px; border: 1px solid #0b4f8a; background: #fff; color: #0b4f8a; font-size: 24px; font-weight: 700; line-height: 1; padding: 0 0 3px; }
 .etapes .fl:disabled { border-color: #c8d0da; color: #b6bec8; background: #f3f5f8; }
-.etapes .et-txt { background: none; border: 0; color: #0b2f55; font-weight: 800; font-size: 15px; text-decoration: underline dotted; text-underline-offset: 3px; padding: 4px 2px; white-space: nowrap; }
+.etapes .et-txt { height: 34px; background: #fff; border: 1px solid #0b4f8a; border-radius: 8px; color: #0b4f8a; font-weight: 800; font-size: 15px; padding: 0 12px; white-space: nowrap; } /* v1.10 (C46) : vrai bouton */
 /* écran plein écran « Feuille de centrage » */
 .feuille { position: fixed; inset: 0; z-index: 25; background: #5b6472; display: flex; flex-direction: column; }
 .feuille-barre { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); background: #eef2f6; border-bottom: 1px solid #b9c4d0; }
@@ -244,7 +249,7 @@ table.t .rose { background: #ff99cc; color: #800080; }
   .main { grid-template-columns: 228px minmax(0, 1fr) 316px; }
   .inp { font-size: 14px; } .inp .v { font-size: 16px; min-width: 76px; }
   .gl { font-size: 14px; } .pastille { font-size: 19px; padding: 1px 6px; } .gl .mx { font-size: 13px; } .gl .m { gap: 4px; }
-  .masse-base .l1 .v { font-size: 22px; } .masse-base .l2 { font-size: 12px; } .masse-base .l1 b:first-child { font-size: 18px; }
+  .masse-base .l1 .v { font-size: 22px; } .masse-base .l2 { font-size: 12px; } .masse-base .l1 b:first-child { font-size: 22px; }
   .dispo b.gros { font-size: 24px; }
   .mac span { font-size: 26px; }
 }

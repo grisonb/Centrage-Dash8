@@ -178,7 +178,7 @@ function rendre() {
 
   // masses
   const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
-  $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de base</b><b class="v">${kg(c.H11)} kg</b></div>
+  $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de Base</b><b class="v">${kg(c.H11)} kg</b></div>
 <div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11) + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11);
   const dispo = $('#dispo');
   dispo.classList.toggle('neg', c.T33 < 0);
@@ -513,21 +513,29 @@ function allerEtape(sens) {
   if (!x) return;
   E = Stock.lire(x.id) || x; sauver(); rendre();
 }
-// v1.8 : la liste des centrages est dans le menu ☰ (même ordre, Ouvrir, Supprimer, Nouveau centrage)
+// v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par le bouton « Étape n / N »
+// (même ordre, Ouvrir, Supprimer, + Nouveau centrage, Fermer rouge) ; elle n'est plus dans le menu ☰.
+function fenetreListe() {
+  const f = ouvrir(`<div class="entete-f"><h2>Centrages enregistrés</h2></div><div id="l-liste" class="m-liste"></div>
+<div class="actions"><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`);
+  f.querySelector('#l-f').onclick = fermer;
+  rendreListe();
+}
 function rendreListe() {
   const t = trier(Stock.tous());
-  const z = $('#m-liste');
+  const z = $('#l-liste');
+  if (!z) return;
   z.innerHTML = t.map(x => `<div data-id="${x.id}"${x.id === E.id ? ' class="actuelle"' : ''}><span class="q"><b>${echap(x.date || 'sans date')} · vol ${echap(x.vol || '—')}</b> · ${echap(x.trajet || 'sans trajet')}<br><span class="note">${echap(x.indicatif)} · ${NOM_VERSION[x.version]}${x.fdm ? ` · FDM ${echap(x.fdm)}` : ''}</span></span>
 ${x.id === E.id ? '<b class="marque ouvert">ouvert</b>' : `<button class="lien" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="lien" data-suppr="${x.id}" style="color:#c4161c">Supprimer</button></div>`).join('')
     + '<div><button class="lien" id="l-n">+ Nouveau centrage</button></div>';
-  z.querySelector('#l-n').onclick = () => { fermerMenu(); E = nouvelEtat(E.indicatif); rattacher(E); sauver(); rendre(); toast('Nouveau centrage.'); };
-  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermerMenu(); rendre(); });
+  z.querySelector('#l-n').onclick = () => { fermer(); E = nouvelEtat(E.indicatif); rattacher(E); sauver(); rendre(); toast('Nouveau centrage.'); };
+  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermer(); rendre(); });
   z.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
     if (!confirm('Supprimer ce centrage ?')) return;
     Sync.noterSuppression(Stock.lire(b.dataset.suppr));
     Stock.supprimer(b.dataset.suppr);
     if (b.dataset.suppr === E.id) { E = trier(Stock.tous())[0] || nouvelEtat(E.indicatif); sauver(); rendre(); }
-    majPastille(); rendreMenu();
+    majPastille(); rendreListe();
   });
 }
 
@@ -570,19 +578,17 @@ function rendreMenu() {
   lh += hist.map(v => `<div data-n="${v.n}"${v.n === (E.sync && E.sync.n) && !mod ? ' class="actuelle"' : ''}><span class="q">${ligneVersion(v)}</span>${v.n === (E.sync && E.sync.n) && !mod ? '<b class="marque">actuelle</b>' : v.supprime ? '' : `<button class="lien" data-revenir="${v.n}">Revenir</button>`}</div>`).join('');
   $('#m-hist').innerHTML = lh || `<div class="vide">${E.fdm ? 'Aucune version envoyée : touche MAJ.' : 'Étape hors mission : tape un n° de FDM.'}</div>`;
   $('#m-hist').querySelectorAll('[data-revenir]').forEach(b => b.onclick = () => revenir(Number(b.dataset.revenir), hist.find(v => v.n === Number(b.dataset.revenir))));
-  rendreListe();
 }
-function ouvrirMenu(partie) {
+function ouvrirMenu() {
   rendreMenu();
   $('#menu').hidden = false; $('#voile-menu').hidden = false;
-  if (partie === 'liste') $('#m-liste').scrollIntoView({ block: 'nearest' });
-  else $('#menu').scrollTop = 0;
+  $('#menu').scrollTop = 0;
 }
 function fermerMenu() { $('#menu').hidden = true; $('#voile-menu').hidden = true; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu'); }
 async function lancerMaj(revenirA = null) {
   const b = $('#m-maj');
   if (b.disabled) return;
-  b.disabled = true; $('#m-etat').innerHTML = '<div class="att">MAJ en cours…</div>';
+  b.disabled = true; b.classList.add('tourne'); $('#m-etat').innerHTML = '<div class="att">MAJ en cours…</div>';
   try {
     sauver();
     const res = await Sync.maj({ resume: resumeEtape, revenir: revenirA });
@@ -594,7 +600,7 @@ async function lancerMaj(revenirA = null) {
   } catch (err) {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
   } finally {
-    b.disabled = false; majPastille(); rendreMenu();
+    b.disabled = false; b.classList.remove('tourne'); majPastille(); rendreMenu();
   }
 }
 function revenir(n, v) {
@@ -635,12 +641,8 @@ $('#m-fdm').addEventListener('change', validerFdm);
 $('#m-fdm').addEventListener('blur', validerFdm);
 // v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
 // dans une adresse) ; œil pour vérifier ce qui est tapé ; « Oublier sur cet iPad » l'efface.
-function noteMdp() {
-  const v = $('#m-mdp').value, n = $('#m-mdp-note');
-  n.textContent = !v ? `Au moins ${Sync.MDP_MIN} caractères.` : v.length < Sync.MDP_MIN ? `Trop court : au moins ${Sync.MDP_MIN} caractères.` : 'Gardé sur cet iPad.';
-  n.style.color = v && v.length < Sync.MDP_MIN ? '#c4161c' : '';
-  $('#m-oublier').disabled = !Sync.reglages().mdp;
-}
+// v1.10 (C44, C51) : plus de petits textes gris ; le rappel « au moins 10 caractères » est seulement dans le message d'erreur
+function noteMdp() { $('#m-oublier').disabled = !Sync.reglages().mdp; }
 $('#m-mdp').addEventListener('input', ev => { Sync.changerReglage('mdp', ev.target.value); noteMdp(); });
 $('#m-oeil').addEventListener('click', () => {
   const el = $('#m-mdp'), vu = el.type === 'password';
@@ -662,7 +664,7 @@ function fenetreCorbeille() {
 <p class="note" style="margin:4px 0 10px">Le centrage enregistré reste dans la liste « Centrages ». L'avion et la version restent choisis.</p>
 <div class="choix-corbeille">
 <button class="act vider" id="cb-tout"><b>Tout effacer</b><span>trajet, vol, équipage, carburants, chargement, CDM et remarques · date du jour · max du jour = max structure</span></button>
-<button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, CO, stewards, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
+<button class="act vider" id="cb-charge"><b>Effacer le chargement</b><span>rangs, CO, PSC, soutes · penderie à 30 kg · le reste ne bouge pas</span></button>
 <button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
   f.querySelector('#cb-charge').onclick = () => { fermer(); effacer(false); toast('Chargement effacé.'); };
@@ -688,7 +690,7 @@ function fenetreEtape() {
   const f = ouvrir(`<div class="entete-f"><h2>Étape suivante</h2><span class="note">${echap(E.trajet || '')}</span></div>
 <p style="margin:6px 0 12px;font-size:17px;font-weight:700">Copier le chargement de l'étape précédente ?</p>
 <div class="choix-corbeille">
-<button class="act ok" id="et-oui"><b>Oui, copier</b><span>rangs (avec bagages), CO, stewards, soutes, penderie</span></button>
+<button class="act ok" id="et-oui"><b>Oui, copier</b><span>rangs (avec bagages), CO, PSC, soutes, penderie</span></button>
 <button class="act neutre" id="et-non"><b>Non, cabine vide</b><span>chargement vidé, penderie à 30 kg</span></button>
 <button class="act annuler" id="et-annuler">Annuler</button></div>`);
   f.querySelector('#et-annuler').onclick = fermer;
@@ -796,7 +798,7 @@ $('#btn-etape').addEventListener('click', fenetreEtape);
 $('#btn-feuille').addEventListener('click', ouvrirFeuille);
 $('#f-fermer').addEventListener('click', fermerFeuille);
 $('#f-partager').addEventListener('click', partager);
-$('#btn-liste').addEventListener('click', () => ouvrirMenu('liste'));
+$('#btn-liste').addEventListener('click', fenetreListe);
 $('#et-prec').addEventListener('click', () => allerEtape(-1));
 $('#et-suiv').addEventListener('click', () => allerEtape(1));
 $('#btn-corbeille').addEventListener('click', fenetreCorbeille);

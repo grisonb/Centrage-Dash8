@@ -182,3 +182,18 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Tests : garde-fou dans tous les tests WebKit (aucun appel au NAS ne peut partir de la page) ; les iPads simulés de la
   synchro bloquent le service worker et passent par un faux NAS intercepté dans le navigateur.
   WebKit 293 vérifications ; synchro 67 (faux NAS) et 62 avec le vrai script PHP local ; saisie 32 ; calculs : aucun écart.
+
+## 19/12/2026 — version 1.10
+
+- Barre du haut : « Étape n / N » devient un vrai bouton (cadre bleu arrondi) ; il ouvre seulement la liste des
+  centrages, dans une fenêtre à part (Ouvrir / Supprimer / + Nouveau centrage, Fermer rouge). La liste quitte le menu ☰.
+- Versions : disponibles sur fond gris clair, choisie en bleu plein, indisponibles en blanc pointillé.
+- Menu ☰, Connexion mission : Mon Trigramme, N° de FDM, bouton MAJ vert (flèche ronde dessinée, qui tourne pendant
+  la MAJ) avec « Dernière MAJ », puis Mot de Passe (œil) et « Oublier sur cet iPad ». Petits textes gris supprimés.
+- Avion : cases Galley / CPT1 / CPT2 et Penderie agrandies dans la place libre (toutes versions, textes plus gros,
+  toute la case se touche) ; « PSC Avt. » / « PSC Arr. » à l'écran (impression inchangée) ; « RANG » et n° de rang
+  centrés dans l'allée (n° + kg centrés ensemble).
+- « Masse de Base » : titre de la taille de la valeur, bandeau pas plus haut.
+- Hauteur à 1080 × 810 inchangée : 786 / 786, sans défilement, à vide et très chargé.
+- Aucun calcul, aucune impression, rien côté NAS ne change. Tests : écran 317/317, synchro faux NAS 66/66,
+  synchro avec le script PHP v2 local 63/63 ; tous les tests bloquent les appels au vrai NAS.

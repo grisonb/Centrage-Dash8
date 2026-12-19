@@ -40,7 +40,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.9 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.10 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -212,7 +212,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   // ---------------------------------------------------------------- enveloppe
   console.log('— Enveloppe');
-  await p.click('#btn-liste'); await p.click('#m-liste #l-n');
+  await p.click('#btn-liste'); await p.click('#l-liste #l-n');
   await p.click('[data-k="soute:cpt3"]'); await pave('1000'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('454'); await p.click('#pv-ok');
   await p.click('#v-dl'); await pave('500'); await p.click('#pv-ok');
@@ -241,7 +241,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     ['LFKB-', '13', avE.date, avE.equipage, JSON.stringify(avE.maxJour), avE.indicatif, avE.version, null]);
   verif('C21 trajet affiché « LFKB- », il reste l\'arrivée', await p.$eval('#trajet', x => x.value), 'LFKB-');
   vrai('C21 nouveau centrage', e.id !== id1);
-  await p.click('#btn-liste'); await p.click(`#m-liste [data-ouvrir="${id1}"]`);
+  await p.click('#btn-liste'); await p.click(`#l-liste [data-ouvrir="${id1}"]`);
   const sansDate = x => JSON.stringify({ ...x, modifie: 0 });
   verif('C21 étape précédente intacte', sansDate(await etat()), sansDate(avE));
   await p.click('#btn-etape'); await p.click('#et-oui');
@@ -254,9 +254,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#v-etape'); await pave('300'); await p.click('#pv-ok');
   vrai('ne clignotent plus après saisie', !(await p.$eval('#v-dl', b => b.classList.contains('clignote'))));
   await p.click('#btn-liste');
-  const nb = await p.locator('#m-liste [data-ouvrir]').count();
+  const nb = await p.locator('#l-liste [data-ouvrir]').count();
   vrai('liste des centrages', nb >= 3, String(nb));
-  await p.click(`#m-liste [data-ouvrir="${id1}"]`);
+  await p.click(`#l-liste [data-ouvrir="${id1}"]`);
   verif('centrage rouvert', (await etat()).id, id1);
   await p.reload(); await p.waitForFunction(() => window.__app);
   verif('conservé après rechargement', (await etat()).id, id1);
@@ -306,10 +306,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('Tout effacer : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
   verif('Tout effacer : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
   await p.click('#btn-liste');
-  vrai('centrage enregistré intact dans la liste', (await p.textContent('#m-liste')).includes('vol 7 · LFMQ-LFKB'));
+  vrai('centrage enregistré intact dans la liste', (await p.textContent('#l-liste')).includes('vol 7 · LFMQ-LFKB'));
   await p.keyboard.press('Escape');
-  vrai('Échap ferme le menu', await p.locator('#menu').isHidden());
-  await p.click('#btn-liste'); await p.locator('#m-liste [data-id]', { hasText: 'vol 7' }).first().locator('[data-ouvrir]').click();
+  vrai('Échap ferme la liste', await p.locator('#fenetre').isHidden());
+  await p.click('#btn-liste'); await p.locator('#l-liste [data-id]', { hasText: 'vol 7' }).first().locator('[data-ouvrir]').click();
   verif('centrage enregistré rouvert tel quel', [(await etat()).maxJour, (await etat()).charges], [av0.maxJour, av0.charges]);
 
   // ---------------------------------------------------------------- v1.4 : C13 à C20
@@ -439,13 +439,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     localStorage.setItem('centrage-dash8.courant', 't-e');
   });
   await p.reload(); await p.waitForFunction(() => window.__app);
-  const ordre = async () => { await p.click('#btn-liste'); const o = await p.$$eval('#m-liste [data-id]', t => t.map(x => x.dataset.id + (x.querySelector('.marque.ouvert') ? '*' : ''))); return o; };
+  const ordre = async () => { await p.click('#btn-liste'); const o = await p.$$eval('#l-liste [data-id]', t => t.map(x => x.dataset.id + (x.querySelector('.marque.ouvert') ? '*' : ''))); return o; };
   verif('C22 ordre : date récente en haut, puis vol croissant ; « ouvert » marqué', await ordre(), ['t-c', 't-e*', 't-b', 't-a', 't-d']);
-  verif('C23 Fermer du menu en rouge', await rouge('#m-fermer'), ROUGE);
-  await p.click('#m-liste [data-ouvrir="t-a"]');
+  verif('C23 Fermer de la liste en rouge', await rouge('#l-f'), ROUGE);
+  await p.click('#l-liste [data-ouvrir="t-a"]');
   await p.click('#v-dl'); await pave('2100'); await p.click('#pv-ok');
   verif('C22 ouvrir et modifier ne change pas l\'ordre', await ordre(), ['t-c', 't-e', 't-b', 't-a*', 't-d']);
-  await p.click('#m-liste [data-ouvrir="t-b"]');
+  await p.click('#l-liste [data-ouvrir="t-b"]');
   // C26 : sélecteur d'étape
   verif('C26 « Étape 3 / 3 », droite grisée', [await p.textContent('#btn-liste'), await p.$eval('#et-prec', b => b.disabled), await p.$eval('#et-suiv', b => b.disabled)], ['Étape 3 / 3', false, true]);
   await p.click('#et-prec');
@@ -457,8 +457,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#et-suiv'); await p.click('#et-suiv');
   verif('C26 flèche droite jusqu\'au vol 3', (await etat()).id, 't-b');
   await p.click('#btn-liste');
-  verif('C26 toucher « Étape » ouvre le menu sur la liste de tous les jours', [await p.locator('#menu').isVisible(), await p.locator('#m-liste [data-id]').count()], [true, 5]);
-  await p.click('#m-fermer');
+  verif('C26/C46 toucher « Étape » ouvre la liste de tous les jours (fenêtre à part, pas le menu)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.locator('#l-liste [data-id]').count()], [true, false, 5]);
+  await p.click('#l-f');
   await capture('12-etapes');
   // C23 : tous les Fermer / Annuler en rouge
   await p.click('[data-k="soute:cpt3"]'); verif('C23 Annuler du pavé en rouge', await rouge('#pv-a'), ROUGE); await p.click('#pv-a');
@@ -577,6 +577,67 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#m-fermer');
   vrai('garde-fou des tests : aucun appel au NAS ne peut partir', await p.evaluate(async () => { try { await fetch('https://grisonb.synology.me/carnet-api/centrage-sync.php?action=etat'); return false; } catch (e) { return e.message === 'NAS bloqué dans les tests'; } }));
   verif('C43 adresse du NAS écrite dans l\'appli', await p.evaluate(async () => (await import('./js/synchro.js')).ADRESSE_NAS), 'https://grisonb.synology.me/carnet-api');
+  // ---------------------------------------------------------------- v1.10 : C44 à C55
+  console.log('— Version 1.10');
+  const styleDe = (sel, props) => p.$eval(sel, (x, props) => { const c = getComputedStyle(x); return props.map(k => c[k]); }, props);
+  verif('C46 « Étape n/N » : vrai bouton (cadre bleu arrondi comme « Étape suivante », sans pointillés)', await styleDe('#btn-liste', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'textDecorationLine']), [...(await styleDe('#btn-etape', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius'])), 'none']);
+  vrai('C46 bouton entre les deux flèches', await p.$$eval('#etapes > *', t => t.map(x => x.id).join()) === 'et-prec,btn-liste,et-suiv');
+  await p.click('#btn-liste');
+  verif('C46 le toucher ouvre UNIQUEMENT la liste (pas le menu ☰)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.textContent('#fenetre h2')], [true, false, 'Centrages enregistrés']);
+  vrai('C46 liste : Ouvrir / Supprimer / + Nouveau centrage, Fermer rouge', await p.locator('#l-liste #l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
+  await capture('17-v110-liste');
+  await p.click('#l-f');
+  vrai('C46 Fermer ferme la liste', await p.locator('#fenetre').isHidden());
+  const fondChip = await p.$$eval('#versions .chip', t => t.map(x => ({ on: x.classList.contains('on'), off: x.classList.contains('off'), fond: getComputedStyle(x).backgroundColor, bord: getComputedStyle(x).borderTopStyle, texte: getComputedStyle(x).color })));
+  vrai('C55 versions disponibles non choisies : fond gris clair (#e4e8ee), bord plein', fondChip.filter(x => !x.on && !x.off).every(x => x.fond === 'rgb(228, 232, 238)' && x.bord === 'solid'), JSON.stringify(fondChip));
+  vrai('C55 version choisie : bleu plein ; indisponibles : blanc en pointillés, texte grisé', fondChip.filter(x => x.on).every(x => x.fond === 'rgb(11, 79, 138)') && fondChip.filter(x => x.off).every(x => x.fond === 'rgb(255, 255, 255)' && x.bord === 'dashed' && x.texte === 'rgb(168, 177, 188)'));
+  await p.click('#btn-menu'); await p.waitForTimeout(300);
+  verif('C45 plus de liste des centrages dans le menu', [await p.locator('#menu #m-liste, #menu #l-liste').count(), (await p.textContent('#menu')).includes('Centrages enregistrés')], [0, false]);
+  verif('C52 ordre de « Connexion mission » : Trigramme, FDM, MAJ, Mot de Passe, Oublier', await p.evaluate(() => {
+    const a = ['m-tri', 'm-fdm', 'm-maj', 'm-mdp', 'm-oublier'].map(id => document.getElementById(id));
+    return a.every((x, i) => i === 0 || (a[i - 1].compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING)) && document.querySelector('#m-maj').parentElement.contains(document.querySelector('#m-etat'));
+  }), true);
+  verif('C54 libellés « Mon Trigramme » et « Mot de Passe »', await p.evaluate(() => [document.querySelector('#m-tri').closest('.m-ligne').firstElementChild.textContent, document.querySelector('label[for="m-mdp"]').textContent]), ['Mon Trigramme', 'Mot de Passe']);
+  const maj = await p.$eval('#m-maj', b => ({ fond: getComputedStyle(b).backgroundColor, texte: b.textContent.trim(), svg: !!b.querySelector('svg path'), trait: b.querySelector('svg g').getAttribute('stroke') }));
+  verif('C53 MAJ : fond vert #1a9e4a, flèche ronde blanche dessinée, sans texte ni emoji', maj, { fond: 'rgb(26, 158, 74)', texte: '', svg: true, trait: '#fff' });
+  vrai('C53 la flèche tourne pendant la MAJ', await p.evaluate(() => { const b = document.querySelector('#m-maj'); b.classList.add('tourne'); const a = getComputedStyle(b.querySelector('svg')).animationName; b.classList.remove('tourne'); return a === 'tourne-maj' && getComputedStyle(b.querySelector('svg')).animationName === 'none'; }));
+  verif('C44/C51 plus de petits textes gris, case du mot de passe sans texte dedans', await p.evaluate(() => [document.querySelector('#menu').textContent.includes('gardé sur cet iPad') || document.querySelector('#menu').textContent.includes('Gardé sur cet iPad'), document.querySelector('#m-mdp').placeholder, !!document.querySelector('#m-mdp-note')]), [false, '', false]);
+  await capture('18-v110-menu');
+  await p.click('#m-fermer');
+  verif('C50 « Masse de Base » (B majuscule)', await p.textContent('#masse-base .l1 b:first-child'), 'Masse de Base');
+  const tMB = await p.evaluate(() => { const q = s => document.querySelector(s); return [parseFloat(getComputedStyle(q('#masse-base .l1 b:first-child')).fontSize), parseFloat(getComputedStyle(q('#masse-base .l1 .v')).fontSize), q('#masse-base').getBoundingClientRect().height]; });
+  vrai('C50 titre ≈ taille de la valeur en kg, bandeau pas plus haut', tMB[0] === tMB[1] && tMB[2] <= 80, tMB.join(' / '));
+  verif('C48 à l\'écran : « PSC Avt. » et « PSC Arr. », plus de « steward »', await p.evaluate(() => [[...document.querySelectorAll('[data-k^="steward:"] text')].map(t => t.textContent).filter(t => t.length > 1), /steward/i.test(document.body.innerText)]), [['PSC Avt.', 'PSC Arr.'], false]);
+  const casesAv = await p.evaluate(() => ['galley', 'cpt2', 'pend'].map(k => { const r = document.querySelector(`[data-k="soute:${k}"] rect`).getBoundingClientRect(); return [r.width, r.height]; }));
+  vrai('C47 cases avant agrandies (Galley et CPT2 ≥ 60 × 44 pt, P ≥ 37 × 46 pt)', casesAv[0][0] >= 60 && casesAv[1][0] >= 60 && casesAv[0][1] >= 44 && casesAv[1][1] >= 44 && casesAv[2][0] >= 37 && casesAv[2][1] >= 46, casesAv.map(a => a.map(v => v.toFixed(1)).join('×')).join(', '));
+  vrai('C47 cases avant : pas sur le siège PSC Avt. ni sur le rang 3', await p.evaluate(() => {
+    const R = s => document.querySelector(s).getBoundingClientRect(), sep = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+    const cases = ['galley', 'cpt2', 'pend'].map(k => R(`[data-k="soute:${k}"] rect`)), autres = [R('[data-k="steward:P78"] rect'), R('[data-k="siege:0:0"] rect'), R('[data-k="siege:0:3"] rect'), R('[data-k="rang:0"] text')];
+    return cases.every(c => autres.every(o => sep(c, o)));
+  }));
+  vrai('C47 textes plus gros (nom ≈ n° de rang)', await p.evaluate(() => { const n = parseFloat(document.querySelector('[data-k="soute:galley"] text').getAttribute('font-size')); return n >= 20 && n <= 24 && document.querySelector('[data-k="rang:0"] text').getAttribute('font-size') === '24'; }));
+  await p.click('[data-k="soute:galley"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case Galley se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
+  await p.click('[data-k="soute:pend"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case P se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); // rangs vides
+  const allee = await p.evaluate(() => {
+    const R = e => e.getBoundingClientRect(), mi = r => (r.top + r.bottom) / 2;
+    const h = R(document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])')).bottom, b = R(document.querySelector('[data-k="siege:5:2"] rect:not([fill="transparent"])')).top;
+    const n = document.querySelector('[data-k="rang:5"] text'), rang = [...document.querySelectorAll('#cabine text')].find(t => t.textContent === 'RANG');
+    const col = R(document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])'));
+    return { milieu: (h + b) / 2, num: mi(R(n)), rang: mi(R(rang)), dx: (R(n).left + R(n).right) / 2 - (col.left + col.right) / 2 };
+  });
+  vrai('C49 « RANG » et n° centrés dans l\'allée (± 1,2 pt), n° centré sur sa colonne', Math.abs(allee.num - allee.milieu) <= 1.2 && Math.abs(allee.rang - allee.milieu) <= 1.2 && Math.abs(allee.dx) <= 1, JSON.stringify(allee));
+  await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await pave('150'); await p.click('#rg-ok');
+  const bloc = await p.evaluate(() => {
+    const R = e => e.getBoundingClientRect();
+    const h = R(document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])')).bottom, b = R(document.querySelector('[data-k="siege:5:2"] rect:not([fill="transparent"])')).top;
+    const t = document.querySelectorAll('[data-k="rang:5"]:not(.plus) text'), n = R(t[0]), k = t[1];
+    return k ? { milieu: (h + b) / 2, bloc: (n.top + R(k).bottom) / 2 } : null;
+  });
+  vrai('C49 avec des kg : l\'ensemble n° + kg est centré dans l\'allée (± 1,5 pt)', bloc && Math.abs(bloc.bloc - bloc.milieu) <= 1.5, JSON.stringify(bloc));
+  await capture('19-v110-cabine');
+  await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
+  vrai('version 1.10 vue plus récente que 1.9 (comparaison des numéros)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, b] = [n(VERSION), n('1.9')]; return VERSION === '1.10' && (a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])); }));
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
 
   // C35 : siège du CO

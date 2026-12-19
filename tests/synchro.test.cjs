@@ -30,6 +30,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const annee = new Date().getFullYear();
   const menu = async p => { if (await p.locator('#menu').isHidden()) { await p.click('#btn-menu'); await p.waitForTimeout(250); } }; // fin du glissement
   const fermerMenu = async p => { if (await p.locator('#menu').isVisible()) await p.click('#m-fermer'); };
+  // v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par « Étape n / N »
+  const liste = async p => { await fermerMenu(p); await p.click('#btn-liste'); await p.locator('#l-liste').waitFor(); };
+  const fermerListe = async p => { if (await p.locator('#fenetre').isVisible()) await p.click('#l-f'); };
   const saisir = async (p, sel, t) => { if (sel.startsWith('#m-')) await menu(p); await p.fill(sel, ''); await p.locator(sel).pressSequentially(t); await p.$eval(sel, el => el.blur()); };
   const pastille = p => p.evaluate(() => { const x = document.querySelector('#pastille-sync'); return x.hidden ? 'aucune' : x.className.replace('pastille-sync ', ''); });
   const toast = p => p.textContent('#toast');
@@ -41,8 +44,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Menu ☰ et réglages');
   verif('aucune pastille sans n° de FDM', await pastille(A), 'aucune');
   await menu(A);
-  verif('menu : feuille, connexion, historique, centrages, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase()).filter(x => x !== 'label')),
-    ['btn-feuille', 'h4', 'div', 'div', 'div', 'h4', 'm-hist', 'h4', 'm-liste', 'm-fermer']);
+  verif('menu : feuille, connexion (MAJ, mot de passe, oublier), historique, Fermer — plus de liste (C45)', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase()).filter(x => x !== 'label')),
+    ['btn-feuille', 'h4', 'div', 'div', 'div', 'h4', 'm-hist', 'm-fermer']);
   vrai('menu par-dessus l\'écran, depuis la droite, page pas plus haute', await A.evaluate(() => { const m = document.querySelector('#menu').getBoundingClientRect(); return getComputedStyle(document.querySelector('#menu')).position === 'fixed' && Math.abs(m.right - innerWidth) < 1 && document.documentElement.scrollHeight <= innerHeight; }));
   await saisir(A, '#m-tri', 'abc');
   verif('trigramme en majuscules, 3 lettres', await A.inputValue('#m-tri'), 'ABC');
@@ -55,13 +58,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('FDM : clavier chiffres', await A.getAttribute('#m-fdm', 'inputmode'), 'numeric');
   verif('pastille orange : étape pas encore envoyée', await pastille(A), 'orange');
   verif('C43 plus de case « Adresse du NAS » dans le menu', [await A.locator('#m-nas').count(), (await A.textContent('#menu')).includes('Adresse du NAS')], [0, false]);
-  verif('C41 case « Mot de passe » masquée, rappel « au moins 10 caractères »', [await A.getAttribute('#m-mdp', 'type'), await A.textContent('#m-mdp-note')], ['password', 'Au moins 10 caractères.']);
+  verif('C41 case « Mot de passe » masquée, sans texte dedans ni petit texte gris (C44, C51)', [await A.getAttribute('#m-mdp', 'type'), await A.getAttribute('#m-mdp', 'placeholder'), await A.locator('#m-mdp-note').count()], ['password', null, 0]);
   await A.evaluate(() => { const r = JSON.parse(localStorage.getItem('centrage-dash8.synchro') || '{}'); r.adresse = 'https://ancienne.exemple.test'; localStorage.setItem('centrage-dash8.synchro', JSON.stringify(r)); });
   await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
   vrai('C41 MAJ sans mot de passe : message clair (au moins 10 caractères)', (await toast(A)).includes('mot de passe de l\'équipe (au moins 10 caractères)'), await toast(A));
   vrai('C43 adresse tapée en 1.8 ignorée : appel à l\'adresse écrite dans l\'appli', s.etat.appelsNas >= 1);
   await saisir(A, '#m-mdp', 'court');
-  verif('C41 mot de passe trop court : rappel en rouge', await A.textContent('#m-mdp-note'), 'Trop court : au moins 10 caractères.');
   await A.click('#m-maj'); await A.waitForFunction(() => !document.querySelector('#m-maj').disabled);
   vrai('C41 MAJ avec un mot de passe trop court : refusée sur l\'iPad', (await toast(A)).startsWith('Mot de passe trop court : au moins 10 caractères'), await toast(A));
   await saisir(B, '#m-fdm', '0232030'); await menu(B); await B.click('#m-maj');
@@ -70,7 +72,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   console.log('— NAS pas installé');
   await saisir(A, '#m-mdp', MDP_TEST);
-  verif('C41 mot de passe gardé sur l\'iPad', [await A.textContent('#m-mdp-note'), await A.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.synchro')).mdp.length)], ['Gardé sur cet iPad.', MDP_TEST.length]);
+  verif('C41 mot de passe gardé sur l\'iPad', await A.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.synchro')).mdp.length), MDP_TEST.length);
   s.etat.nasAbsent = true;
   await A.click('#m-fermer');
   await A.click('[data-k="siege:0:0"]'); await A.click('[data-k="siege:1:2"]'); await A.click('[data-k="siege:1:2"]');
@@ -94,8 +96,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // iPad B (autre trigramme) : reçoit l'étape
   await saisir(B, '#m-tri', 'XYZ'); await saisir(B, '#m-mdp', MDP_TEST);
   await maj(B);
-  vrai('B reçoit l\'étape de A', (await toast(B)).includes('1 reçue') && (await B.locator(`#m-liste [data-id="${idEtape}"]`).count()) === 1, await toast(B));
-  await B.click(`#m-liste [data-ouvrir="${idEtape}"]`);
+  const msgB = await toast(B); await liste(B);
+  vrai('B reçoit l\'étape de A', msgB.includes('1 reçue') && (await B.locator(`#l-liste [data-id="${idEtape}"]`).count()) === 1, msgB);
+  await B.click(`#l-liste [data-ouvrir="${idEtape}"]`);
   const eB = await etat(B);
   verif('B : même identifiant, mêmes cases, même ligne vol', [eB.id, eB.charges, eB.trajet, eB.vol, eB.fdm], [idEtape, avantA.charges, 'LFAA-LFBB', '12', '023/2030']);
   verif('B : même dessin siège par siège', await dessin(B), await dessin(A));
@@ -149,24 +152,27 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('A : 1 envoyée (la nouvelle étape)', (await toast(A)).startsWith('MAJ faite : 1 envoyée'), await toast(A));
   await fermerMenu(A);
   await maj(B);
-  vrai('B reçoit la 2e étape', (await B.locator(`#m-liste [data-id="${id2}"]`).count()) === 1);
-  await B.click(`#m-liste [data-suppr="${id2}"]`);
+  await liste(B);
+  vrai('B reçoit la 2e étape', (await B.locator(`#l-liste [data-id="${id2}"]`).count()) === 1);
+  await B.click(`#l-liste [data-suppr="${id2}"]`); await fermerListe(B);
   verif('B supprime : pastille orange (à envoyer)', await pastille(B), 'orange');
   await maj(B); await fermerMenu(B);
   await maj(A);
   if (!process.env.VRAI_SYNC) verif('écrans vides ouverts au démarrage : jamais envoyés (2 étapes sur le NAS)', Object.keys(s.etat.nas.missions['023/2030'].etapes).sort(), [idEtape, id2].sort());
-  verif('A : étape supprimée par B enlevée', await A.locator(`#m-liste [data-id="${id2}"]`).count(), 0);
   vrai('message : « 1 supprimée »', (await toast(A)).includes('1 supprimée'), await toast(A));
-  await fermerMenu(A);
+  await liste(A);
+  verif('A : étape supprimée par B enlevée', await A.locator(`#l-liste [data-id="${id2}"]`).count(), 0);
+  await fermerListe(A);
 
   console.log('— Feuille de centrage et liste depuis le menu');
   await menu(A); await A.click('#btn-feuille');
   vrai('« Feuille de centrage » du menu : plein écran, menu fermé', await A.locator('#feuille').isVisible() && await A.locator('#menu').isHidden());
   await A.click('#f-fermer');
   await A.click('#btn-liste');
-  vrai('« Étape n/N » ouvre le menu avec la liste', await A.locator('#menu').isVisible() && await A.locator('#m-liste').isVisible());
+  vrai('C46 « Étape n/N » ouvre la liste seule (pas le menu)', await A.locator('#fenetre').isVisible() && await A.locator('#l-liste').isVisible() && await A.locator('#menu').isHidden());
+  await A.click('#l-f'); await menu(A);
   await A.waitForTimeout(400); await A.locator('#menu').evaluate(m => { m.scrollTop = 0; });
-  await A.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v19.png') });
+  await A.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v110.png') });
   await A.click('#m-fermer');
   vrai('Fermer (rouge)', await A.locator('#menu').isHidden() && (await A.getAttribute('#m-fermer', 'class')).includes('annuler'));
 
@@ -218,7 +224,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     await saisir(A, '#m-mdp', MDP_TEST); await maj(A);
     vrai('le blocage ne vise que l\'adresse fautive : l\'iPad A marche', (await toast(A)).startsWith('MAJ faite'), await toast(A));
   }
-  await C.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v19-blocage.png') });
+  await C.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'menu-v110-blocage.png') });
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S)` : ''}.`);
   await b.close(); s.srv.close();
