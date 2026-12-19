@@ -71,6 +71,9 @@ async function brancherNas(ctx, s, ip = 'ipad') {
     if (s.etat.nasAbsent) return route.fulfill({ status: 404, contentType: 'text/html', body: '<html><body>404 Not Found</body></html>' });
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors, body: '' });
     const corps = req.postData() || '';
+    // v1.14 : journal des appels (par iPad) pour vérifier ce qui est demandé au NAS (mot de passe : seulement présent / absent)
+    { let q = {}; try { q = JSON.parse(corps || '{}'); } catch (_) { /* rien */ }
+      (s.etat.journal ??= []).push({ ip, action: u.searchParams.get('action'), mdp: h['x-centrage-mdp'] !== undefined, envois: (q.envois || []).length, revenir: q.revenir || null }); }
     if (process.env.VRAI_SYNC) { // relais vers le vrai script PHP local, avec l'origine de l'appli
       const t = await new Promise(ok => {
         const en = { 'Content-Type': 'text/plain;charset=UTF-8', Origin: 'https://grisonb.github.io', 'Content-Length': Buffer.byteLength(corps) };

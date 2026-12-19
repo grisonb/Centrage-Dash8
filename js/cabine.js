@@ -25,12 +25,19 @@ export const siegeMini = etat => `<svg viewBox="5 5 50 38" width="44" height="33
 // v1.9 (C42) : cabine plus haute (largeur réelle) : le dessin de la v1.8 est étiré en hauteur autour de son axe (y = 140).
 // v1.11 (C59, C60) : la hauteur gagnée sur les cases du bas va à l'avion : fuselage de 306 unités (v1.8 : 220, v1.9 : 248),
 // axe en y = C ; traits et textes gardent leur taille.
-const C = 181, K = 306 / 220;
+// v1.14 (C72) : sièges plus hauts à l'écran (40 → 52 unités ≈ 20 → 26,4 points) ; allée (82 ≈ 42 points), écart entre
+// les 2 sièges d'une paire (18) et contre la paroi (14) gardés : fuselage plus haut de 48 unités (354). Les cases avant,
+// les soutes, JS / PSC et les palettes suivent la hauteur.
+// Quand la place manque (pire cas : alertes rouges affichées, il ne reste que ≈ 1 point), les SIÈGES gardent leur
+// taille : « serre » = unités à reprendre, d'abord sur les écarts d'une paire (18 → 10), puis contre la paroi (14 → 10),
+// puis sur l'allée (82 → 56 ≈ 28 points). Voir regler().
+export const SERRE_MAX = 50;
+let C = 205, K = 354 / 220;
 const r1 = v => Math.round(v * 10) / 10;
 const Y = y => r1(C + (y - 140) * K);              // position étirée
 const H = h => r1(h * K);                           // hauteur étirée
 const P = d => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${x},${Y(Number(y))}`); // tracé étiré
-const FH = Y(30), FB = Y(250);                      // haut et bas du fuselage (28 et 334)
+let FH = Y(30), FB = Y(250);                        // haut et bas du fuselage (28 et 382)
 
 function fuselage() {
   const ligne = (x, l) => `<line x1="${x}" y1="${FH}" x2="${x}" y2="${FB}"${l ? ` stroke-width="${l}"` : ''}/>`;
@@ -57,15 +64,32 @@ function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22)
 // v1.8 : cadré sur le fuselage (bord à bord) ; v1.9 : plus haut (cabine étirée, « zone hélice » et « + » suivent)
 // v1.11 : 414 unités de haut (≈ 210 points), « + » à 20 unités du fuselage
 // v1.12 (C62) : 11 unités de plus en haut : ligne des masses, et « zone hélice » sur une ligne au-dessus si besoin
-export const VUE = '9 -9 2102 425';
-const R_PLUS = 28, Y_PLUS = FB + 20 + R_PLUS;       // cercles « + » (382)
+// v1.14 (C72) : 48 unités de plus (sièges plus hauts), moins ce qui est repris quand la place manque
+export let VUE = '9 -9 2102 473';
+let BAS_VUE = -9 + 473;                             // bas du dessin
+const R_PLUS = 28;
+let Y_PLUS = FB + 20 + R_PLUS;                      // cercles « + » (430)
 // v1.11 (C57, C60) : sièges des rangs 55 × 40 (dans le sens de l'avion × en travers ; v1.10 : 44 × 32), pas de 67 entre
 // deux rangs (12 unités ≈ 6 points entre deux sièges) ; centres : 2 paires, 18 unités entre les 2 sièges d'une paire
 // (v1.10 : 12), allée de 82 unités au milieu (v1.10 : 60)
 // v1.12 (C63) : sièges encore élargis dans la place libre : 61 × 40 (≈ 31,5 × 20 points), pas de 69 (8 unités ≈ 4 points entre deux rangs)
-const SL = 61, SH = 40, PAS = 69;
-const YS4 = [C - 119, C - 61, C + 61, C + 119], YS2 = [YS4[2], YS4[3]], YS1 = [YS4[3]];
-const ALLEE = C;                                    // milieu de l'allée
+// v1.14 (C72) : 61 × 52 (≈ 31 × 26,4 points)
+const SL = 61, SH = 52, PAS = 69;
+let YS4, YS2, YS1, ALLEE;
+/** Géométrie du dessin (moitié du fuselage = allée / 2 + 2 sièges + écart d'une paire + paroi), « serre » unités reprises. */
+function regler(serre) {
+  let s = serre;
+  const g = Math.min(s, 16); s -= g; const c = Math.min(s, 8); s -= c; const a = Math.min(s, 26);
+  const ecart = 18 - g / 2, paroi = 14 - c / 2, demi = (82 - a) / 2;
+  const moitie = demi + 2 * SH + ecart + paroi;     // 177 sans rien reprendre
+  K = (2 * moitie) / 220; C = 28 + moitie;
+  FH = Y(30); FB = Y(250); Y_PLUS = FB + 20 + R_PLUS;
+  const haut = 473 - serre; VUE = `9 -9 2102 ${haut}`; BAS_VUE = -9 + haut;
+  const i = demi + SH / 2, o = i + SH + ecart;
+  YS4 = [C - o, C - i, C + i, C + o]; YS2 = [YS4[2], YS4[3]]; YS1 = [YS4[3]];
+  ALLEE = C;                                        // milieu de l'allée
+}
+regler(0);
 // v1.11 (C58) : rangs décalés vers l'arrière ; v1.12 : le dernier rang s'arrête à x 1720, ≈ 5 points avant le siège PSC Arr.
 // (désormais de la taille des sièges passagers, x 1729,5 à 1790,5), et le premier reste à ≈ 10 points de CPT 2
 const X_PSC_ARR = 1760;
@@ -77,7 +101,8 @@ const nomPSC = s => (s.pos === 'arr' ? 'PSC Arr.' : 'PSC Avt.');
  * SVG de la cabine. v : version, ch : charges (cases), c : résultat du moteur, rouges : cases rouges.
  * sieges(rang) : état de chaque siège du rang ('', 'A', 'E' ou kg d'un bagage posé sur le siège) et cargo (v1.7).
  */
-export function svgCabine(v, ch, c, rouges, sieges) {
+export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
+  regler(Math.max(0, Math.min(SERRE_MAX, Math.round(serre))));
   const d = DEF[v];
   const g = [`<svg viewBox="${VUE}" class="cabine" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">`, fuselage()];
   const val = k => Number(ch[k]) || 0;
@@ -90,7 +115,7 @@ export function svgCabine(v, ch, c, rouges, sieges) {
   const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
   const yCO = C - 8;
   g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="186" y="${Y(66)}" width="102" height="${H(148)}" fill="transparent"/>${siege(245, yCO, co, false, SL, SH)}` +
-    `<text x="245" y="${yCO + 54}" font-size="21" text-anchor="middle" font-weight="800" fill="#1d3fa8">JS</text>${rougeCadre(rouge(d.co.A.slice(1)), 245 - SL / 2, yCO - SH / 2, SL, SH)}</g>`);
+    `<text x="245" y="${yCO + SH / 2 + 34}" font-size="21" text-anchor="middle" font-weight="800" fill="#1d3fa8">JS</text>${rougeCadre(rouge(d.co.A.slice(1)), 245 - SL / 2, yCO - SH / 2, SL, SH)}</g>`);
 
   // Penderie (P) : 30 kg + saisie
   const pend = so('pend');
@@ -106,14 +131,14 @@ export function svgCabine(v, ch, c, rouges, sieges) {
     const occ = val(s.cle) > 0;
     if (s.pos === 'av') {
       // v1.11 : PSC Avt. à côté de la penderie, libellé moins collé au siège
-      const yS = C + 72;
+      const yS = C + 76;
       g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="394" y="${C + 22}" width="84" height="${FB - C - 22}" fill="transparent"/>${siege(430, yS, occ ? 'S' : 'v', true, SL, SH)}` +
-        `<text x="430" y="${yS + 48}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s)}</text></g>`);
+        `<text x="430" y="${yS + SH / 2 + 28}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s)}</text></g>`);
     } else {
       // v1.11 : la zone de toucher commence après celle du dernier rang ; v1.12 : siège de la taille des sièges passagers, dos à CPT 3
       const xz = 1720 + (PAS - SL) / 2;
       g.push(`<g data-k="steward:${s.cle}" class="touche"><rect x="${xz}" y="${FH + 1}" width="${1794 - xz}" height="${FB - FH - 2}" fill="transparent"/>${siege(X_PSC_ARR, C, occ ? 'S' : 'v', false, SL, SH)}` +
-        `<text x="${X_PSC_ARR}" y="${C - 52}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s).replace(' ', ` <tspan x="${X_PSC_ARR}" dy="17">`)}</tspan></text></g>`);
+        `<text x="${X_PSC_ARR}" y="${C - SH / 2 - 32}" font-size="15" text-anchor="middle" font-weight="700" fill="#0f8a7a">${nomPSC(s).replace(' ', ` <tspan x="${X_PSC_ARR}" dy="17">`)}</tspan></text></g>`);
     }
   }
 
@@ -184,7 +209,7 @@ export function svgCabine(v, ch, c, rouges, sieges) {
         `<text ${cargo ? '' : `data-bagages="${b}" `}pointer-events="none" x="${cx}" y="${Y_MASSE}" font-size="${tailleMasse(t)}" text-anchor="middle" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
     }
     // « + » sous le fuselage, aligné sur le rang
-    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - pas / 2}" y="${BAS}" width="${pas}" height="${416 - BAS}" fill="transparent"/>` +
+    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${cx - pas / 2}" y="${BAS}" width="${pas}" height="${BAS_VUE - BAS}" fill="transparent"/>` +
       `<circle cx="${cx}" cy="${Y_PLUS}" r="${R_PLUS}" fill="#fff" stroke="#1d5fd1" stroke-width="3"/>` +
       `<path d="M${cx - 13},${Y_PLUS} h26 M${cx},${Y_PLUS - 13} v26" stroke="#1d5fd1" stroke-width="4" stroke-linecap="round"/></g>`;
     if (rouge(rg.r)) s += `<rect x="${cx - pas / 2 + 1}" y="${YS4[0] - SH / 2 - 8}" width="${pas - 2}" height="${YS4[3] - YS4[0] + SH + 16}" rx="8" fill="none" stroke="#c4161c" stroke-width="5" pointer-events="none"/>`;

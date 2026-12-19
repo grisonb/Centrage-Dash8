@@ -248,3 +248,36 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   d'échec, l'appli continue avec les anciennes données et réessaie au démarrage suivant. Plus de limite de 200 centrages :
   rien ne s'efface tout seul.
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 19/12/2026 — version 1.14
+
+- Bug de l'avion qui rapetissait après une MAJ (≈ 2/3 jusqu'au redémarrage) : la place était mesurée une seule fois,
+  avec la hauteur VISIBLE de l'écran, réduite quand le clavier de l'iPad est ouvert (iOS ne prévient pas la page quand
+  il se referme) ou pendant le premier dessin d'une relance. Maintenant : hauteur de l'écran sans clavier, et nouvelle
+  mesure dès que la place change. Test qui échouait avant (avion à 140 points au lieu de 216) et passe après : MAJ
+  réussie, refusée, NAS injoignable, clavier ouvert, relance après mise à jour, menu, changement de mission, rotation,
+  à 1080 × 810 et 1366 × 1000.
+- Menu ☰ : texte de la ligne MAJ aligné à droite, collé au bouton vert ; « MOT DE PASSE » descend tout en bas, juste
+  au-dessus de Fermer, en section déroulante (fermée ; sa ligne montre « enregistré ✓ » vert ou « à saisir » orange ;
+  ouverte d'office sans mot de passe ou après un refus du NAS) ; ligne de détail sous le nom de la mission.
+- « Changer de mission » : fenêtre centrée de 620 points (coins arrondis, ombre, fond assombri, liste qui défile
+  dedans), vrais boutons Ouvrir / Renommer / Supprimer (rouge), pastille verte « ouverte » ; Renommer et Nouvelle
+  mission : cases sur toute la largeur, libellé au-dessus.
+- « Étapes de la mission » : copie du chargement d'une autre étape (charge seulement : passagers, bagages, cargo,
+  soutes, Galley, CPT, P, JS, PSC ; ni carburant, ni max du jour, ni trajet / vol / date / avion / version ; entre
+  versions différentes, chaque case va dans le même rang / la même soute, le reste est listé), avec confirmation.
+- Le n° d'étape = le n° de vol : « Étape 4 / 5 » = n° de l'étape / n° de la dernière ; « ⊕ Insérer une étape ici »
+  avant la 1re, entre deux étapes et à la fin (les suivantes +1) ; supprimer : les suivantes −1 ; changer le vol de la
+  1re renumérote les suivantes ; « Étape suivante » ajoute à la fin. Les étapes renumérotées partent à la MAJ comme
+  des modifications normales.
+- Autre iPad : toutes les 30 s (appli ouverte, au premier plan, menu et fenêtres fermés, mission avec FDM déjà passée
+  par une MAJ, mot de passe enregistré), lecture
+  seule auprès du NAS (une demande « maj » sans envoi : centrage-sync.php v2 n'écrit rien). Nouvelle version d'un autre
+  trigramme : pastille orange + bandeau « Modifié par XYZ à 16:05 (étape 3) » avec Récupérer / Refuser. Rien ne change
+  tout seul ; arrêt à l'arrière-plan et après un refus du mot de passe ; NAS injoignable : silence.
+- MAJ : si le NAS a, pour une étape que j'envoie, une version plus récente faite par un autre iPad, question avec
+  « Récupérer la sienne » (la mienne part d'abord et reste dans l'Historique), « Envoyer la mienne », « Annuler ».
+- Sièges plus hauts à l'écran : 31 × 26,4 points (20,3 avant) ; allée 42 points et 9 points entre les sièges d'une
+  paire gardés, fuselage plus haut. Dans le pire cas (alertes rouges affichées, il ne reste qu'environ 1 point) les
+  sièges gardent leur taille : les écarts se resserrent d'abord, puis l'allée (30 points), sans défilement.
+- Aucun calcul, aucune impression, rien côté NAS ne change.

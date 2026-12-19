@@ -44,3 +44,46 @@ export function reprendreChargement(e, de, vers, defDe, defVers) {
   else if (e.maxJour) delete e.maxJour[vers];
   return [...nonRepris];
 }
+
+/**
+ * v1.14 (C73) : rôle de chaque case de chargement d'une version → case. Le rôle désigne la même chose dans toutes les
+ * versions : « JS|A », « PSC Arr. », « Rang 5|A » (adultes) / « |E » (enfants) / « |B » (kg), soute (son id), palette.
+ */
+function roles(d) {
+  const m = new Map();
+  m.set('JS|A', d.co.A); m.set('JS|E', d.co.E);
+  for (const s of d.stewards) m.set(s.pos === 'arr' ? 'PSC Arr.' : 'PSC Avt.', s.cle);
+  d.rangs.forEach((r, i) => { const n = `Rang ${r.nom ?? i + 1}`; m.set(n + '|A', r.A); m.set(n + '|E', r.E); m.set(n + '|B', r.B); });
+  for (const s of d.soutes) m.set('soute:' + s.id, s.cle);
+  for (const p of d.palettes) m.set('Palette ' + p.n, p.cle);
+  if (d.retardant) m.set('retardant', d.retardant.cle);
+  return m;
+}
+/**
+ * v1.14 (C73) : copie la CHARGE de l'étape « src » dans l'étape « dst » (modifiée sur place), dans la version de dst :
+ * sièges (adultes, enfants, bagages par siège), rangs cargo, soutes / Galley / CPT / P, JS et PSC. La charge de dst est
+ * REMPLACÉE ; carburant, max du jour, trajet, vol, date, avion et version de dst ne changent pas. defSrc / defDst :
+ * descriptions des deux versions (DEF, avec le n° affiché de chaque rang dans « nom »). Une case est copiée dans la case
+ * qui a le même rôle (même rang, même soute…) ; renvoie la liste de ce qui n'existe pas dans la version de dst.
+ */
+export function copierChargement(src, dst, defSrc, defDst) {
+  const vs = src.version, vd = dst.version;
+  const rS = roles(defSrc), rD = roles(defDst), noms = casesChargement(defSrc);
+  const ch = (src.charges || {})[vs] || {}, t = { ...((dst.charges || {})[vd] || {}) };
+  for (const k of rD.values()) delete t[k]; // ancienne charge de dst effacée
+  const non = new Set(), vers = new Map(); // case de src → case de dst
+  for (const [role, k] of rS) {
+    const v = Number(ch[k]) || 0;
+    if (rD.has(role)) vers.set(k, rD.get(role));
+    if (!v) continue;
+    if (rD.has(role)) t[rD.get(role)] = ch[k]; else non.add(noms.get(k));
+  }
+  (dst.charges ??= {})[vd] = t;
+  // bagages par siège et place de chaque siège (rangés par la case des kg du rang)
+  for (const cle of ['bagages', 'sieges']) {
+    const sc = (src[cle] || {})[vs] || {}, r = {};
+    for (const [k, v] of Object.entries(sc)) if (vers.has(k)) r[vers.get(k)] = JSON.parse(JSON.stringify(v));
+    (dst[cle] ??= {})[vd] = r;
+  }
+  return [...non];
+}

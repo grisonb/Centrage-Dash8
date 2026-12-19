@@ -87,7 +87,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   console.log('— Menu ☰ : section Mission');
   await menu();
-  verif('ordre des sections : Feuille, Mission, Connexion mission, Mot de passe, Historique, Fermer', await p.$$eval('#menu > *', t => t.map(x => x.id)), ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-mdp', 'sec-hist', 'm-fermer']);
+  verif('ordre des sections : Feuille, Mission, Connexion mission, Historique, Mot de passe, Fermer', await p.$$eval('#menu > *', t => t.map(x => x.id)), ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
   verif('section Mission : titre gris majuscules + trait, nom en gros, bouton « Changer de mission »', await p.evaluate(() => {
     const h = document.querySelector('#sec-mission h4'), cs = getComputedStyle(h);
     return [h.textContent, cs.textTransform, cs.color, cs.borderTopStyle, parseFloat(getComputedStyle(document.querySelector('#m-mission')).fontSize) >= 20, document.querySelector('#m-changer-mission').textContent];

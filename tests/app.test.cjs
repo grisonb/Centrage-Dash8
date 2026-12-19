@@ -40,7 +40,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.13 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.14 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -212,7 +212,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   // ---------------------------------------------------------------- enveloppe
   console.log('— Enveloppe');
-  await p.click('#btn-liste'); await p.click('#l-liste #l-n');
+  await p.click('#btn-liste'); await p.click('#l-n');
   await p.click('[data-k="soute:cpt3"]'); await pave('1000'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('454'); await p.click('#pv-ok');
   await p.click('#v-dl'); await pave('500'); await p.click('#pv-ok');
@@ -247,7 +247,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#btn-etape'); await p.click('#et-oui');
   e = await etat();
   vrai('nouvelle copie (Oui, copier)', e.id !== id1 && e.charges.Pax.O101 === 1000 && JSON.stringify(e.charges) === JSON.stringify(avE.charges));
-  verif('C21 Oui : trajet et vol', [e.trajet, e.vol], ['LFKB-', '13']);
+  // v1.14 (C74) : « Étape suivante » ajoute à la fin : le n° 13 existe déjà (étape créée par « Non ») → 14
+  verif('C21 Oui : trajet et vol (n° qui suit la dernière étape)', [e.trajet, e.vol], ['LFKB-', '14']);
   verif('carburants vidés', e.carbu, { dl: null, etape: null });
   vrai('carburants clignotent', await p.$eval('#v-dl', b => b.classList.contains('clignote')) && await p.$eval('#v-etape', b => b.classList.contains('clignote')));
   await p.click('#v-dl'); await pave('600'); await p.click('#pv-ok');
@@ -306,7 +307,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('Tout effacer : max du jour = max structure (MILAN 78)', [c2.D36, c2.D40, c2.D44], [26308, 29574, 28123]);
   verif('Tout effacer : avion et version gardés', [e2.indicatif, e2.version], [av0.indicatif, av0.version]);
   await p.click('#btn-liste');
-  vrai('centrage enregistré intact dans la liste', (await p.textContent('#l-liste')).includes('vol 7 · LFMQ-LFKB'));
+  vrai('centrage enregistré intact dans la liste', (await p.textContent('#l-liste')).includes('LFMQ-LFKB · vol 7'));
   await p.keyboard.press('Escape');
   vrai('Échap ferme la liste', await p.locator('#fenetre').isHidden());
   await p.click('#btn-liste'); await p.locator('#l-liste [data-id]', { hasText: 'vol 7' }).first().locator('[data-ouvrir]').click();
@@ -440,11 +441,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   });
   await p.reload(); await p.waitForFunction(() => window.__app);
   const ordre = async () => { await p.click('#btn-liste'); const o = await p.$$eval('#l-liste [data-id]', t => t.map(x => x.dataset.id + (x.querySelector('.marque.ouvert') ? '*' : ''))); return o; };
-  verif('C22 ordre : date récente en haut, puis vol croissant ; « ouvert » marqué', await ordre(), ['t-c', 't-e*', 't-b', 't-a', 't-d']);
+  // v1.14 (C74) : les étapes sont dans l'ordre de la mission (1re en haut), comme « Étape n / N »
+  verif('C22 ordre : ordre de la mission (date puis vol), « ouverte » marquée', await ordre(), ['t-d', 't-a', 't-c', 't-e*', 't-b']);
   verif('C23 Fermer de la liste en rouge', await rouge('#l-f'), ROUGE);
   await p.click('#l-liste [data-ouvrir="t-a"]');
   await p.click('#v-dl'); await pave('2100'); await p.click('#pv-ok');
-  verif('C22 ouvrir et modifier ne change pas l\'ordre', await ordre(), ['t-c', 't-e', 't-b', 't-a*', 't-d']);
+  verif('C22 ouvrir et modifier ne change pas l\'ordre', await ordre(), ['t-d', 't-a*', 't-c', 't-e', 't-b']);
   await p.click('#l-liste [data-ouvrir="t-b"]');
   // C26 : sélecteur d'étape
   // v1.13 (C69) : « Étape n / N » = étapes de la MISSION ouverte (ici les 5, devenues une seule mission), par date puis vol
@@ -569,9 +571,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const fus = await p.$eval('#cabine svg path[fill="#fff"]', x => x.getBoundingClientRect().height);
   vrai('C60 fuselage plus haut (v1.9 : 126 points ; v1.11 : ≈ 155 points)', fus >= 153 && fus <= 158, fus.toFixed(1));
   const ecart = await p.evaluate(() => [[0, 1], [2, 3]].map(([a, b]) => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(b).top - r(a).bottom; }));
-  vrai('C60 espace hublot / couloir plus grand (v1.9 : 6 points entre coussins ; v1.11 : ≈ 9 points)', ecart.every(x => x >= 8.5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ' pt entre coussins');
+  // v1.14 (C72) : ≈ 9 points quand la place le permet ; quand elle manque (ici : alertes affichées), les écarts se
+  // resserrent d'abord (au moins 5 points), les sièges gardent leur taille
+  const serre = await p.$eval('#cabine svg', x => 473 - x.viewBox.baseVal.height);
+  vrai('C60/C72 espace hublot / couloir (v1.9 : 6 points entre coussins ; ≈ 9 points, au moins 5 quand la place manque)', serre > 0 ? ecart.every(x => x >= 5 && x <= 9.8) : ecart.every(x => x >= 8.5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ` pt entre coussins (repris : ${serre})`);
   const taille = await p.$eval('[data-k="siege:5:0"] rect:not([fill="transparent"])', x => { const r = x.getBoundingClientRect(), k = x.ownerSVGElement.getBoundingClientRect().width / 2102; return [r.width / k, r.height / k].map(v => Math.round(v)).join('×'); });
-  verif('C57/C60/C63 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40 ; v1.12 : 61 × 40)', taille, '61×40');
+  verif('C57/C60/C63/C72 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40 ; v1.12 : 61 × 40 ; v1.14 : 61 × 52)', taille, '61×52');
   const z9 = [];
   for (const j of [0, 1, 2, 3]) z9.push(await zone(`[data-k="siege:5:${j}"]`));
   vrai('C42 zones de toucher agrandies : hublot ≥ 38 pt, couloir ≥ 26 pt de haut', z9.every(z => z[0] >= 33) && z9[0][1] >= 38 && z9[1][1] >= 26 && z9[2][1] >= 29 && z9[3][1] >= 29, z9.map(z => z.join('×')).join(', '));
@@ -587,8 +592,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C46 « Étape n/N » : vrai bouton (cadre bleu arrondi comme « Étape suivante », sans pointillés)', await styleDe('#btn-liste', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'textDecorationLine']), [...(await styleDe('#btn-etape', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius'])), 'none']);
   vrai('C46 bouton entre les deux flèches', await p.$$eval('#etapes > *', t => t.map(x => x.id).join()) === 'et-prec,btn-liste,et-suiv');
   await p.click('#btn-liste');
-  verif('C46 le toucher ouvre UNIQUEMENT la liste (pas le menu ☰)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.textContent('#fenetre h2')], [true, false, 'Centrages enregistrés']);
-  vrai('C46 liste : Ouvrir / Supprimer / + Nouveau centrage, Fermer rouge', await p.locator('#l-liste #l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
+  verif('C46 le toucher ouvre UNIQUEMENT la liste (pas le menu ☰)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.textContent('#fenetre h2')], [true, false, 'Étapes de la mission']);
+  vrai('C46 liste : Ouvrir / Supprimer / + Nouvelle étape, Fermer rouge', await p.locator('#l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
   await capture('17-v110-liste');
   await p.click('#l-f');
   vrai('C46 Fermer ferme la liste', await p.locator('#fenetre').isHidden());
@@ -641,7 +646,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.13 vue plus récente que 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.13' && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.14 vue plus récente que 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.14' && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
@@ -650,7 +655,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const c50 = await coussin(5, 0), c60 = await coussin(6, 0);
   vrai('C57/C63 sièges plus larges dans le sens de l\'avion (v1.10 : 22,4 pt ; v1.11 : 28 ; v1.12 : ≈ 31)', c50.w >= 30.5 && c50.w <= 33, c50.w.toFixed(1));
   vrai('C57/C63 petit espace visible entre deux rangs (v1.10 : 11,7 pt ; v1.11 : 6 ; v1.12 : ≈ 4)', c60.l - c50.r >= 3.8 && c60.l - c50.r <= 6, (c60.l - c50.r).toFixed(1));
-  vrai('C60 sièges plus hauts (v1.10 : 16,3 pt ; ≈ 20 pt)', c50.h >= 19.5 && c50.h <= 21, c50.h.toFixed(1));
+  vrai('C60/C72 sièges plus hauts (v1.10 : 16,3 pt ; v1.12 : ≈ 20 pt ; v1.14 : 26 à 28 pt)', c50.h >= 26 && c50.h <= 28, c50.h.toFixed(1));
   const aligne = await p.evaluate(() => {
     const ecarts = [];
     document.querySelectorAll('[data-k^="rang:"]:not(.plus)').forEach(g => {

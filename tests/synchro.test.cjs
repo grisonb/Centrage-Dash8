@@ -42,6 +42,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // v1.12 (C61) : le mot de passe s'enregistre seulement par « Valider » (ou Entrée), vérifié par le NAS (faux NAS ici)
   const valider = async (p, mdp, { entree = false } = {}) => {
     await menu(p);
+    if (await p.locator('#m-mdp-corps').isHidden()) await p.click('#m-mdp-tete'); // v1.14 (C71) : section déroulante
     if (await p.locator('#m-mdp-saisie').isHidden()) await p.click('#m-changer');
     await saisir(p, '#m-mdp', mdp);
     const a0 = s.etat.appelsNas;
@@ -59,15 +60,19 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Menu ☰ et réglages');
   verif('aucune pastille sans n° de FDM', await pastille(A), 'aucune');
   await menu(A);
-  verif('C66/C69 menu en sections : feuille, mission, connexion mission, mot de passe, historique, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
-    ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-mdp', 'sec-hist', 'm-fermer']);
+  // v1.14 (C71) : « MOT DE PASSE » en bas, juste au-dessus de Fermer
+  verif('C66/C69/C71 menu en sections : feuille, mission, connexion mission, historique, mot de passe, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
+    ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
   verif('C66 titres des sections (gris, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color])),
-    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Mot de passe de l\'équipe', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
-  const sec = await A.$$eval('#menu .m-sec', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
+    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de cette étape', 'uppercase', 'rgb(86, 101, 122)']]);
+  const tete = await A.evaluate(() => { const t = document.querySelector('#m-mdp-tete'); return [t.querySelector('.titre').textContent, getComputedStyle(t.querySelector('.titre')).textTransform, getComputedStyle(t.querySelector('.titre')).color]; });
+  verif('C71 titre de la section déroulante : MOT DE PASSE, gris, majuscules', tete, ['Mot de passe', 'uppercase', 'rgb(86, 101, 122)']);
+  const sec = await A.$$eval('#menu .m-sec:not(.deroulant)', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
   vrai('C66 un trait et 16 à 20 pt entre les sections', sec.slice(1).every(([e, t]) => e >= 16 && e <= 20 && t === 'solid'), JSON.stringify(sec));
   verif('C66 dans « Connexion mission » : Trigramme, FDM, ligne MAJ', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-maj']);
   const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-maj'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
-  vrai('C67 ligne MAJ : texte à gauche, bouton vert à droite, aligné sur le bord droit des cases', lm.etat.left - lm.sec.left < 1 && lm.etat.right <= lm.maj.left && Math.abs(lm.maj.right - lm.tri.right) < 1 && Math.abs(lm.maj.right - lm.fdm.right) < 1, JSON.stringify([lm.etat.left - lm.sec.left, lm.maj.right, lm.tri.right]));
+  // v1.14 (C70) : le texte est aligné à DROITE, collé au bouton vert (10 à 12 pt)
+  vrai('C70 ligne MAJ : texte aligné à droite, collé au bouton (10 à 12 pt), bouton aligné sur le bord droit des cases', lm.maj.left - lm.etat.right >= 10 && lm.maj.left - lm.etat.right <= 12 && Math.abs(lm.maj.right - lm.tri.right) < 1 && Math.abs(lm.maj.right - lm.fdm.right) < 1 && await A.$eval('#m-etat', x => getComputedStyle(x).textAlign) === 'right', JSON.stringify([lm.maj.left - lm.etat.right, lm.maj.right, lm.tri.right]));
   verif('C67 même bouton MAJ (vert, flèche ronde)', await A.$eval('#m-maj', b => [getComputedStyle(b).backgroundColor, !!b.querySelector('svg'), b.getAttribute('aria-label')]), ['rgb(26, 158, 74)', true, 'MAJ']);
   const lib = await A.evaluate(() => [['#m-tri', '#m-tri'], ['#m-fdm', '#m-fdm'], ['label[for="m-mdp"]', '#m-mdp']].map(([l, c]) => {
     const champ = document.querySelector(c), lab = l.startsWith('#') ? champ.closest('label').querySelector('span') : document.querySelector(l);
@@ -138,7 +143,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await maj(B);
   const msgB = await toast(B); await liste(B);
   vrai('B reçoit l\'étape de A', msgB.includes('1 reçue') && (await B.locator(`#l-liste [data-id="${idEtape}"]`).count()) === 1, msgB);
-  await B.click(`#l-liste [data-ouvrir="${idEtape}"]`);
+  // v1.14 : la page vierge de B est retirée et l'étape reçue s'ouvre d'elle-même
+  if (await B.locator(`#l-liste [data-ouvrir="${idEtape}"]`).count()) await B.click(`#l-liste [data-ouvrir="${idEtape}"]`); else await fermerListe(B);
   const eB = await etat(B);
   verif('B : même identifiant, mêmes cases, même ligne vol', [eB.id, eB.charges, eB.trajet, eB.vol, eB.fdm], [idEtape, avantA.charges, 'LFAA-LFBB', '12', '023/2030']);
   verif('B : même dessin siège par siège', await dessin(B), await dessin(A));
@@ -152,7 +158,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await maj(A); await fermerMenu(A);
   await B.click('[data-k="siege:9:0"]'); await B.click('[data-k="siege:9:1"]'); // B : deux adultes au rang 12, sans avoir reçu la version de A
   const localB = (await etat(B)).charges;
-  await maj(B);
+  // v1.14 (C80) : le NAS a une version plus récente faite par ABC : B choisit « Envoyer la mienne »
+  await menu(B); await B.click('#m-maj'); await B.locator('#cf-mienne').waitFor();
+  vrai('C80 B : question « version plus récente : ABC »', (await B.textContent('#fenetre .conflit-txt')).startsWith('Le NAS a une version plus récente : ABC à'));
+  await B.click('#cf-mienne'); await B.waitForFunction(() => !document.querySelector('#m-maj').disabled);
   vrai('B : ses modifications envoyées d\'abord, message « a remplacé celle de ABC »', (await toast(B)).includes('a remplacé celle de ABC'), await toast(B));
   verif('B : rien de son travail écrasé', (await etat(B)).charges, localB);
   verif('B : historique (XYZ actuelle, puis ABC, ABC)', (await histo(B)).map(x => x.split(' · ').slice(1, 2).join() + (x.endsWith('actuelle') ? ' actuelle' : x.endsWith('Revenir') ? ' Revenir' : '')), ['XYZ actuelle', 'ABC Revenir', 'ABC Revenir']);
@@ -219,6 +228,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Mot de passe (C41, C61, C65)');
   await B.reload(); await B.waitForFunction(() => window.__app);
   await menu(B);
+  // v1.14 (C71) : mot de passe enregistré → section fermée, l'état se lit sur sa ligne de titre
+  verif('C71 section MOT DE PASSE fermée, titre « enregistré ✓ » vert, flèche ▸', [await B.isVisible('#m-mdp-corps'), await B.textContent('#m-mdp-etat'), await B.$eval('#m-mdp-etat', x => getComputedStyle(x).color), await B.textContent('#m-mdp-tete .fleche')], [false, 'enregistré ✓', 'rgb(19, 122, 47)', '▸']);
+  await B.click('#m-mdp-tete');
+  verif('C71 toucher la ligne : ouverte, flèche ▾', [await B.isVisible('#m-mdp-corps'), await B.textContent('#m-mdp-tete .fleche')], [true, '▾']);
   verif('C65 après rechargement : « enregistré ✓ », jamais remis dans une case', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await mdpVisible(B, MDP_TEST), await mdpGarde(B)], [true, false, '', false, MDP_TEST]);
   await B.click('#m-changer');
   verif('C65 « Changer » : case vide + œil + Valider (grisé)', [await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await B.isVisible('#m-oeil'), await B.$eval('#m-valider', v => v.disabled), await B.isVisible('#m-mdp-ok')], [true, '', true, true, false]);
@@ -255,7 +268,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await fermerMenu(B);
   await garderMdp(B, MDP_TEST); // mot de passe gardé par la 1.11
   await menu(B);
-  verif('C65 mot de passe gardé en 1.11 : directement « enregistré ✓ »', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp')], [true, false]);
+  verif('C65/C71 mot de passe gardé en 1.11 : directement « enregistré ✓ » (section fermée)', [await B.textContent('#m-mdp-etat'), await B.isVisible('#m-mdp-corps')], ['enregistré ✓', false]);
+  await B.click('#m-mdp-tete');
+  verif('C65 ouverte : « enregistré ✓ », pas de case', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp')], [true, false]);
   await fermerMenu(B);
   if (!VRAI) {
     console.log('— NAS encore en version 1 (sans mot de passe)');

@@ -5,7 +5,7 @@ import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
-import { svgCabine, siegeMini } from './cabine.js';
+import { svgCabine, siegeMini, SERRE_MAX } from './cabine.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import { alertesTableur } from './alertes.js';
 import {
@@ -18,7 +18,7 @@ import { formater, completerFdm } from './saisie.js';
 import * as Sync from './synchro.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
-import { sontSoeurs, reprendreChargement } from './reprise.js';
+import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
 
 const $ = s => document.querySelector(s);
 const kg = n => (n === null || n === undefined || n === '' || Number.isNaN(Number(n)) ? '' : Math.round(Number(n)).toLocaleString('fr-FR').replace(/ | /g, ' '));
@@ -30,6 +30,7 @@ const NOM_VERSION = { 'Pax': 'Pax', 'Pax +Tank': 'Pax + Tank', 'Fret': 'Fret', '
 
 // v1.13 (C69) : liste des missions (conversion des données 1.12 au premier démarrage), puis l'étape ouverte
 Missions.demarrer();
+let autres = { fdm: null, liste: [] }; // v1.14 (C79) : versions d'un autre iPad signalées par le bandeau
 let E = Stock.courant() || nouvelEtat();
 if (!Missions.lireMission(Missions.missionDe(E))) { // étape ouverte sans mission connue : la mission la plus récente
   const m = plusRecente();
@@ -184,7 +185,7 @@ function rendre() {
     return;
   }
   const { c, rouges, lire, env } = R;
-  $('#cabine').innerHTML = svgCabine(E.version, charges(E), c, rouges, rg => lireSieges(rg));
+  dessinerCabine(0);
   $('#resume').textContent = resume();
   ajusterResume();
 
@@ -229,13 +230,40 @@ function rendre() {
 // v1.11 (C59) : l'avion garde sa hauteur ; seulement si la page dépassait l'écran (iPad plus larges, où les textes des
 // cases du bas sont plus grands), le dessin rapetisse juste ce qu'il faut (proportions gardées) au lieu de faire défiler.
 // À 1080 × 810 la page ne dépasse jamais : rien ne change.
+// v1.14 (C78) : avant, la mesure se faisait une seule fois, avec la hauteur VISIBLE (innerHeight) : si elle était réduite
+// à ce moment (clavier de l'iPad ouvert dans le menu pendant une MAJ, page un instant plus haute…), l'avion restait petit
+// (minimum 140 points ≈ 2/3) jusqu'au prochain dessin. Maintenant : hauteur de l'écran sans le clavier (clientHeight),
+// et nouvelle mesure dès que la place change (taille de la page, clavier, rotation, polices, retour au premier plan).
+// v1.14 (C72) : si la place manque encore (pire cas : alertes rouges), l'allée se resserre d'abord (sièges gardés) ;
+// seulement ensuite, tout le dessin est un peu réduit.
+let serreAvion = 0;
+function dessinerCabine(serre) {
+  serreAvion = serre;
+  $('#cabine').innerHTML = svgCabine(E.version, charges(E), R.c, R.rouges, rg => lireSieges(rg), serre);
+}
+const excesPage = () => document.documentElement.scrollHeight - document.documentElement.clientHeight;
 function ajusterAvion() {
-  const svg = $('#cabine svg');
+  let svg = $('#cabine svg');
   if (!svg) return;
+  if (serreAvion) { dessinerCabine(0); svg = $('#cabine svg'); }
   svg.style.maxHeight = '';
-  const exces = document.documentElement.scrollHeight - innerHeight;
+  let exces = excesPage();
+  if (exces > 0) {
+    const echelle = svg.getBoundingClientRect().height / svg.viewBox.baseVal.height; // points par unité du dessin
+    dessinerCabine(Math.min(SERRE_MAX, Math.ceil(exces / echelle) + 1));
+    svg = $('#cabine svg'); exces = excesPage();
+  }
   if (exces > 0) svg.style.maxHeight = Math.max(140, Math.floor(svg.getBoundingClientRect().height - exces)) + 'px';
 }
+let ajustement = 0;
+function reajusterAvion() { cancelAnimationFrame(ajustement); ajustement = requestAnimationFrame(() => { if (R && R.ok) ajusterAvion(); }); }
+if (typeof ResizeObserver === 'function') new ResizeObserver(reajusterAvion).observe(document.body);
+if (window.visualViewport) visualViewport.addEventListener('resize', reajusterAvion);
+window.addEventListener('orientationchange', reajusterAvion);
+window.addEventListener('pageshow', reajusterAvion);
+document.addEventListener('visibilitychange', reajusterAvion);
+document.addEventListener('focusout', () => setTimeout(reajusterAvion, 300)); // clavier refermé
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(reajusterAvion);
 
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
 function changer(fn) { fn(); rattacher(E); sauver(); rendre(); }
@@ -244,12 +272,16 @@ function rattacher(e) { const f = M().fdm; if (!e.fdm && Sync.fdmValide(f)) e.fd
 // ------------------------------------------------------------ fenêtres
 function ouvrir(html, large = false) {
   const f = $('#fenetre');
-  f.innerHTML = html; f.classList.toggle('large', large);
+  f.innerHTML = html; f.classList.toggle('large', large === true); f.classList.toggle('centree', large === 'centree');
   f.hidden = false; $('#voile').hidden = false;
   f.scrollTop = 0;
   return f;
 }
-function fermer() { $('#fenetre').hidden = true; $('#voile').hidden = true; $('#fenetre').innerHTML = ''; }
+function fermer() {
+  $('#fenetre').hidden = true; $('#voile').hidden = true; $('#fenetre').innerHTML = '';
+  $('#fenetre').classList.remove('devant'); $('#voile').classList.remove('devant');
+  if (fermer.apres) { const f = fermer.apres; fermer.apres = null; f(); }
+}
 $('#voile').addEventListener('click', fermer);
 
 const CLAVIER = ['1', '2', '3', '4', '5', '⌫', '6', '7', '8', '9', '0', 'C'];
@@ -529,15 +561,21 @@ function trier(t) {
   return [...t].sort((x, y) => d(y) - d(x) || parVol(x, y));
 }
 /** v1.13 (C69) : étapes de la MISSION ouverte (avant : centrages du même jour), par date puis n° de vol. */
+function trierEtapes(t) { const d = x => serieDate(x.date) ?? Infinity; return t.sort((x, y) => d(x) - d(y) || parVol(x, y)); }
 function etapesDuJour() {
   const t = Missions.etapesDe(M().id);
   if (!t.some(x => x.id === E.id)) t.push(E);
-  const d = x => serieDate(x.date) ?? Infinity;
-  return t.sort((x, y) => d(x) - d(y) || parVol(x, y));
+  return trierEtapes(t);
 }
+// v1.14 (C74) : le n° d'étape = le n° de vol (case « vol ») ; la 1re étape porte n'importe quel n°, les suivantes = n°
+// précédent + 1. Si la numérotation de la mission suit bien (n° entiers croissants), le haut affiche « Étape n° / n° de la
+// dernière » ; sinon (anciennes données) la position dans la mission.
+const numero = x => (/^\d+$/.test(String(x.vol ?? '')) ? Number(x.vol) : null);
+function numerotee(t) { return t.length && t.every((x, i) => numero(x) !== null && (i === 0 || numero(x) === numero(t[i - 1]) + 1)); }
+function nEtape(x, t, i) { return numerotee(t) ? numero(x) : i + 1; }
 function rendreEtapes() {
   const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id);
-  $('#btn-liste').textContent = `Étape ${i + 1} / ${t.length}`;
+  $('#btn-liste').textContent = `Étape ${nEtape(E, t, i)} / ${nEtape(t[t.length - 1], t, t.length - 1)}`;
   $('#et-prec').disabled = i <= 0; $('#et-suiv').disabled = i >= t.length - 1;
 }
 function allerEtape(sens) {
@@ -546,39 +584,201 @@ function allerEtape(sens) {
   if (!x) return;
   E = Stock.lire(x.id) || x; sauver(); rendre();
 }
-// v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par le bouton « Étape n / N »
-// (même ordre, Ouvrir, Supprimer, + Nouveau centrage, Fermer rouge) ; elle n'est plus dans le menu ☰.
+/** Renumérote la liste t (dans cet ordre) : base, base + 1… ; les n° changés sont enregistrés (et partiront à la MAJ). */
+function renumeroter(t, base) {
+  t.forEach((x, i) => {
+    const v = String(base + i);
+    if (String(x.vol ?? '') === v) return;
+    x.vol = v; rattacher(x);
+    if (x.id === E.id) { E.vol = v; sauver(); } else { x.modifie = Date.now(); Stock.remplacer(x); }
+  });
+}
+/** Nouvelle étape insérée à la position k de la mission (charge vide ou copiée de l'étape modèle). */
+function insererEtape(k, { modele = null, copier = false, depuis = null } = {}) {
+  sauver();
+  const t = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
+  const avant = t[k - 1], apres = t[k], m = modele || avant || apres || E;
+  // l'étape insérée prend le n° de la place (précédente + 1, ou celui de la suivante si elle est 1re) ; les étapes
+  // d'avant ne bougent pas, celles d'après font +1
+  // (anciennes étapes sans n° de vol : l'étape insérée n'a pas de n° non plus et rien n'est renuméroté, comme en 1.13)
+  const n = avant ? (numero(avant) === null ? null : numero(avant) + 1) : numero(apres) ?? 1;
+  const x = etapeSuivante(m);
+  delete x.sync; // nouvelle étape : jamais envoyée (même mission)
+  if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
+  const prec = depuis || avant, arr = ((prec && prec.trajet) || '').split('-')[1] || '';
+  x.trajet = prec && arr.length === 4 ? arr + '-' : '';
+  const dAv = avant ? serieDate(avant.date) : null, dX = serieDate(x.date);
+  if (avant && dAv !== null && (dX === null || dX < dAv)) x.date = avant.date; // jamais avant l'étape précédente
+  if (!avant && apres) x.date = apres.date; // insérée en tête : date de la suivante (l'ordre par date reste juste)
+  x.mission = M().id;
+  t.splice(k, 0, x);
+  x.vol = n === null ? '' : String(n); E = x; sauver();
+  if (n !== null) renumeroter(t.slice(k), n);
+  rendre();
+  return x;
+}
+/** Supprime une étape de la mission ouverte (jamais l'étape ouverte) ; les suivantes font −1. */
+function supprimerEtape(id) {
+  const t = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x)), i = t.findIndex(y => y.id === id), x = t[i];
+  if (!x || id === E.id) return;
+  Sync.noterSuppression(x);
+  Stock.supprimer(id);
+  // les étapes d'après font −1 (seulement si la suivante suivait bien : n° de la supprimée + 1)
+  const reste = t.slice(i + 1);
+  if (numero(x) !== null && reste.length && numero(reste[0]) === numero(x) + 1) renumeroter(reste, numero(x));
+  majPastille(); rendre();
+}
+
+// v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par le bouton « Étape n / N ».
+// v1.14 (C73, C74, maquette « étapes copie v2 ») : « Étapes de la mission » : copie du chargement d'une autre étape,
+// « ⊕ Insérer une étape ici » avant la 1re, entre deux étapes et à la fin, Ouvrir / Supprimer, + Nouvelle étape, Fermer.
+let copieDe = null;
 function fenetreListe() {
-  const f = ouvrir(`<div class="entete-f"><h2>Centrages enregistrés</h2><span class="note-mission">${echap(Missions.nomAffiche(M()))}</span></div><div id="l-liste" class="m-liste"></div>
-<div class="actions"><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`);
+  copieDe = null;
+  const f = ouvrir(`<div class="entete-f"><h2>Étapes de la mission</h2></div><p class="sous-titre" id="l-sous"></p>
+<div id="l-copie"></div><div id="l-liste" class="m-liste etapes-l defile"></div>
+<div class="actions"><button class="act neutre" id="l-n" style="flex:1">+ Nouvelle étape</button><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#l-f').onclick = fermer;
+  f.querySelector('#l-n').onclick = () => { const t = etapesDuJour(); fermer(); insererEtape(t.length); toast('Nouvelle étape.'); };
   rendreListe();
 }
 function rendreListe() {
-  const t = trier(Missions.etapesDe(M().id)); // v1.13 : seulement les étapes de la mission ouverte
   const z = $('#l-liste');
   if (!z) return;
-  z.innerHTML = t.map(x => `<div data-id="${x.id}"${x.id === E.id ? ' class="actuelle"' : ''}><span class="q"><b>${echap(x.date || 'sans date')} · vol ${echap(x.vol || '—')}</b> · ${echap(x.trajet || 'sans trajet')}<br><span class="note">${echap(x.indicatif)} · ${NOM_VERSION[x.version]}${x.fdm ? ` · FDM ${echap(x.fdm)}` : ''}</span></span>
-${x.id === E.id ? '<b class="marque ouvert">ouvert</b>' : `<button class="lien" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="lien" data-suppr="${x.id}" style="color:#c4161c">Supprimer</button></div>`).join('')
-    + '<div><button class="lien" id="l-n">+ Nouveau centrage</button></div>';
-  z.querySelector('#l-n').onclick = () => { fermer(); E = Object.assign(nouvelEtat(E.indicatif), { mission: M().id }); rattacher(E); sauver(); rendre(); toast('Nouveau centrage.'); };
-  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { E = x; sauver(); } fermer(); rendre(); });
-  z.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
-    if (!confirm('Supprimer ce centrage ?')) return;
-    Sync.noterSuppression(Stock.lire(b.dataset.suppr));
-    Stock.supprimer(b.dataset.suppr);
-    if (b.dataset.suppr === E.id) { const m = M(); E = trier(Missions.etapesDe(m.id))[0] || etapeVide(m); sauver(); rendre(); }
-    majPastille(); rendreListe();
+  const t = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x)), i0 = t.findIndex(x => x.id === E.id);
+  const nE = (x, i) => nEtape(x, t, i);
+  $('#l-sous').textContent = `${Missions.nomAffiche(M())} · étape ouverte : ${nE(E, i0)}${numerotee(t) ? ` · 1re étape = n° ${numero(t[0])} (vol ${numero(t[0])})` : ''}`;
+  // copie du chargement (dès 2 étapes)
+  const zc = $('#l-copie');
+  if (t.length >= 2) {
+    zc.innerHTML = `<div class="copie-l"><b class="copie-titre">Copier dans l'étape ${nE(E, i0)} le chargement de l'étape :</b>
+<div class="copie-choix">${t.map((x, i) => (x.id === E.id
+      ? `<button class="copie-bt ici" disabled><b>${nE(x, i)}</b><span>ici</span></button>`
+      : `<button class="copie-bt${copieDe === x.id ? ' choisi' : ''}" data-copie="${x.id}"><b>${nE(x, i)}</b><span>${echap(x.trajet || 'sans trajet')}</span></button>`)).join('')}
+<button class="act copier" id="l-copier"${copieDe ? '' : ' disabled'}>Copier</button></div>
+<p class="note-copie">Copie la charge seulement : passagers, bagages, cargo, soutes, Galley, CPT, P, JS, PSC. Carburant, max du jour, trajet, vol, date et avion ne bougent pas.</p></div>`;
+    zc.querySelectorAll('[data-copie]').forEach(b => b.onclick = () => { copieDe = b.dataset.copie; rendreListe(); });
+    zc.querySelector('#l-copier').onclick = () => { const x = t.find(y => y.id === copieDe); if (x) confirmerCopie(x, nE(x, t.indexOf(x)), nE(E, i0)); };
+  } else zc.innerHTML = '';
+  const ins = k => `<button class="inserer" data-inserer="${k}"><span class="plus-rond">+</span> Insérer une étape ici</button>`;
+  z.innerHTML = ins(0) + t.map((x, i) => {
+    const r = resumeEtape(x), vide = Sync.estVide(x), ici = x.id === E.id;
+    const detail = vide ? 'vide' : `${r.pax} pax${r.dl !== null ? ` · D/L ${kg(r.dl)} kg` : ''}`;
+    return `<div data-id="${x.id}" class="etape-l${ici ? ' actuelle' : ''}"><b class="n-l">${nE(x, i)}</b><span class="q"><span class="t-l">${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')}</span> <span class="d-l">· ${detail}${ici ? ' · <b class="marque ouvert">ouverte</b>' : ''}</span><br><span class="note">${echap(x.date || 'sans date')} · ${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</span></span>`
+      + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + ins(i + 1);
+  }).join('');
+  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = x; sauver(); } fermer(); rendre(); });
+  z.querySelectorAll('[data-inserer]').forEach(b => b.onclick = () => {
+    const k = Number(b.dataset.inserer); fermer();
+    const x = insererEtape(k);
+    toast(`Étape ${x.vol} insérée${k < t.length ? ' : les suivantes sont renumérotées' : ''}.`);
   });
+  z.querySelectorAll('[data-suppr]').forEach(b => b.onclick = () => {
+    if (!confirm('Supprimer cette étape ? Les étapes suivantes seront renumérotées.')) return;
+    supprimerEtape(b.dataset.suppr); rendreListe();
+  });
+}
+/** Résumé de la charge d'une étape (même texte que le haut de l'écran). */
+function resumeCharge(x) { const garde = E; try { E = x; return resume(); } finally { E = garde; } }
+function confirmerCopie(src, nSrc, nDst) {
+  const f = ouvrir(`<div class="entete-f"><h2>Copier le chargement</h2></div>
+<p class="msg-mission">Remplacer le chargement de l'étape ${nDst} par celui de l'étape ${nSrc} ?</p>
+<p class="resume-copie">${echap(resumeCharge(src))}</p>
+<p class="note-copie">Carburant, max du jour, trajet, vol, date, avion et version de l'étape ${nDst} ne changent pas.${src.version !== E.version || src.indicatif !== E.indicatif ? ` Étape ${nSrc} : ${echap(src.indicatif)} · ${NOM_VERSION[src.version]} ; étape ${nDst} : ${echap(E.indicatif)} · ${NOM_VERSION[E.version]}.` : ''}</p>
+<div class="actions"><button class="act ok" id="cp-oui">Oui, copier</button><button class="act annuler" id="cp-non">Annuler</button></div>`, 'centree');
+  f.querySelector('#cp-non').onclick = fenetreListe;
+  f.querySelector('#cp-oui').onclick = () => {
+    let non = [];
+    // n° affiché de chaque rang (calcul de chaque étape) : « Rang 5 » désigne le même rang dans les deux versions
+    let cS = null;
+    try { const r = calculer(src.version, saisiesMoteur(sansCDM(src))); if (r.ok) cS = r.c; } catch (_) { /* version indisponible */ }
+    const avecNoms = (v, c) => ({ ...DEF[v], rangs: DEF[v].rangs.map(r => ({ ...r, nom: c && c['I' + r.r] !== undefined ? c['I' + r.r] : undefined })) });
+    changer(() => { non = copierChargement(src, E, avecNoms(src.version, cS), avecNoms(E.version, R && R.ok ? R.c : null)); });
+    fermer();
+    toast(non.length ? `Chargement de l'étape ${nSrc} copié, sauf (n'existe pas en ${NOM_VERSION[E.version]}) : ${non.join(', ')}.` : `Chargement de l'étape ${nSrc} copié.`, non.length ? 8000 : 3000);
+  };
 }
 
 // ------------------------------------------------------------ menu ☰ et synchro (v1.8)
 const heure = s => { const d = new Date(Number(s) * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const heureMs = ms => heure(ms / 1000);
 function majPastille() {
-  const p = $('#pastille-sync'), et = Sync.etatSynchro(M());
-  p.hidden = !et; p.className = 'pastille-sync' + (et ? ' ' + et : '');
-  p.title = { vert: 'À jour', orange: 'Modifications pas encore envoyées', rouge: 'NAS injoignable ou dernière MAJ en échec' }[et] || '';
+  const p = $('#pastille-sync'), et = Sync.etatSynchro(M()), autre = autresIci().length > 0;
+  p.hidden = !et; p.className = 'pastille-sync' + (et ? ' ' + (autre ? 'orange autre' : et) : '');
+  p.title = autre ? 'Modifié par un autre iPad' : { vert: 'À jour', orange: 'Modifications pas encore envoyées', rouge: 'NAS injoignable ou dernière MAJ en échec' }[et] || '';
+}
+
+// ------------------------------------------------------------ v1.14 (C79) : un autre iPad a modifié la mission
+// Vérification légère toutes les 30 s, seulement quand l'appli est ouverte et au premier plan, que la mission a un n° de
+// FDM et que le mot de passe est enregistré (jamais après un refus : aucune demande tant qu'il n'est pas revalidé).
+// Lecture seule : rien n'est envoyé, rien ne change à l'écran tout seul. NAS injoignable : silence.
+const VERIF_MS = 30000;
+let veille = null, verifEnCours = false;
+const autresIci = () => (autres.fdm && autres.fdm === M().fdm ? autres.liste : []);
+function libelleEtape(v) {
+  const t = etapesDuJour(), i = t.findIndex(x => x.id === v.id);
+  if (i >= 0) return `étape ${nEtape(t[i], t, i)}`;
+  return v.vol ? `étape ${v.vol}` : 'nouvelle étape';
+}
+function texteAutre(v) {
+  return `${v.tri} à ${heure(v.quand)} (${libelleEtape(v)}${v.supprime ? ', supprimée' : ''})`;
+}
+function montrerAutres() {
+  const l = autresIci(), z = $('#bandeau-autre');
+  z.hidden = !l.length;
+  if (l.length) $('#ba-texte').textContent = `Modifié par ${texteAutre(l[0])}${l.length > 1 ? ` · +${l.length - 1} autre${l.length > 2 ? 's' : ''}` : ''}`;
+  majPastille();
+}
+async function verifierAutres() {
+  // pas pendant que le pilote travaille dans le menu ou une fenêtre (mot de passe, MAJ, saisie) : au tour suivant
+  if (verifEnCours || document.visibilityState === 'hidden' || $('#m-maj').disabled || !$('#menu').hidden || !$('#fenetre').hidden) return;
+  const m = M();
+  if (!Sync.verificationPossible(m)) return; // pas de mot de passe enregistré, ou refusé : aucune demande
+  verifEnCours = true;
+  try {
+    const l = await Sync.verifier(m);
+    if (M().id === m.id && !$('#m-maj').disabled) { autres = { fdm: m.fdm, liste: l }; montrerAutres(); }
+  } catch (err) {
+    if (Sync.reglages().refusMdp) { autres = { fdm: null, liste: [] }; montrerAutres(); } // refusé : plus rien jusqu'à revalidation
+    // NAS injoignable : silence
+  } finally { verifEnCours = false; }
+}
+function demarrerVeille() { if (!veille) veille = setInterval(verifierAutres, VERIF_MS); }
+function arreterVeille() { clearInterval(veille); veille = null; }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') arreterVeille();
+  else { demarrerVeille(); verifierAutres(); } // retour au premier plan : une vérification tout de suite
+});
+if (document.visibilityState !== 'hidden') demarrerVeille();
+$('#ba-recup').addEventListener('click', () => {
+  // « Récupérer » : la version du NAS, comme une MAJ (mes changements pas encore envoyés restent dans l'Historique)
+  $('#bandeau-autre').hidden = true;
+  lancerMaj(null, { recuperer: true });
+});
+$('#ba-refus').addEventListener('click', () => {
+  // « Refuser » : je garde mon écran ; ma version partira à la prochaine MAJ et deviendra la dernière
+  const l = autresIci();
+  Sync.refuser(M().fdm, l);
+  autres = { fdm: null, liste: [] }; montrerAutres();
+  toast('Tu gardes ta version : elle partira à ta prochaine MAJ. L\'autre reste dans l\'historique.', 5000);
+});
+/** C80 : le NAS a plus récent, fait par un autre iPad, sur une étape que j'envoie : le pilote choisit. */
+function fenetreConflit(conflits) {
+  return new Promise(res => {
+    const v = conflits[0];
+    const court = x => (x.supprime ? 'supprimée' : `${x.pax ?? '?'} pax · D/L ${x.dl === null || x.dl === undefined ? '—' : kg(x.dl) + ' kg'}`);
+    const f = ouvrir(`<div class="entete-f"><h2>Version plus récente sur le NAS</h2></div>
+<p class="conflit-txt">Le NAS a une version plus récente : ${echap(v.tri)} à ${heure(v.quand)} (${echap(libelleEtape(v))}, ${court(v)})</p>
+${conflits.length > 1 ? `<ul class="conflit-liste">${conflits.slice(1).map(x => `<li>${echap(x.tri)} à ${heure(x.quand)} (${echap(libelleEtape(x))}, ${court(x)})</li>`).join('')}</ul>` : ''}
+<p class="note-copie">« Récupérer la sienne » : tes changements pas encore envoyés restent récupérables dans l'Historique. « Envoyer la mienne » : ta version devient la dernière, la sienne reste dans l'Historique.</p>
+<div class="actions trois"><button class="act ok" id="cf-sienne">Récupérer la sienne</button><button class="act neutre" id="cf-mienne">Envoyer la mienne</button><button class="act annuler" id="cf-annuler">Annuler</button></div>`, 'centree');
+    f.classList.add('devant'); $('#voile').classList.add('devant');
+    let choix = 'annuler';
+    fermer.apres = () => res(choix); // toucher le voile ou Échap = Annuler
+    f.querySelector('#cf-sienne').onclick = () => { choix = 'sienne'; fermer(); };
+    f.querySelector('#cf-mienne').onclick = () => { choix = 'mienne'; fermer(); };
+    f.querySelector('#cf-annuler').onclick = () => { choix = 'annuler'; fermer(); };
+  });
 }
 // Passagers et masse au décollage d'une étape (lignes de l'historique)
 function resumeEtape(e) {
@@ -597,6 +797,8 @@ function rendreMenu() {
   noteMdp(); // v1.12 (C65) : le mot de passe enregistré n'est jamais remis dans la case
   $('#m-mission').textContent = Missions.nomAffiche(mo);
   $('#m-mission-nom').textContent = mo.fdm && mo.nom ? mo.nom : ''; // ancien nom, en petit, sous le nom FDM
+  const rm = resumeMission(mo); // v1.14 (maquette) : « 4 étapes · LFTW → LFTW · 17/12/26 »
+  $('#m-mission-info').textContent = `${rm.et.length} étape${rm.et.length > 1 ? 's' : ''} · ${rm.trajet} · ${rm.date}`;
 
   const z = $('#m-etat'), f = mo.fdm, mod = Sync.modifiee(E) && E.fdm === f && Sync.fdmValide(f);
   let h = '';
@@ -618,6 +820,8 @@ function rendreMenu() {
 }
 function ouvrirMenu() {
   messageMdp('');
+  const r = Sync.reglages();
+  deroulerMdp(!r.mdp || !!r.refusMdp);
   rendreMenu();
   $('#menu').hidden = false; $('#voile-menu').hidden = false;
   $('#menu').scrollTop = 0;
@@ -626,7 +830,7 @@ function fermerMenu() {
   $('#menu').hidden = true; $('#voile-menu').hidden = true;
   viderSaisieMdp(); changementMdp = false; // un mot de passe tapé sans Valider ne reste pas dans la page
 }
-async function lancerMaj(revenirA = null) {
+async function lancerMaj(revenirA = null, { recuperer = false } = {}) {
   const b = $('#m-maj');
   if (b.disabled) return;
   const mission = M();
@@ -634,16 +838,29 @@ async function lancerMaj(revenirA = null) {
   b.disabled = true; b.classList.add('tourne'); $('#m-etat').innerHTML = '<div class="att">MAJ en cours…</div>';
   try {
     sauver();
-    const res = await Sync.maj({ mission, resume: resumeEtape, revenir: revenirA });
+    // v1.14 (C80) : si un autre iPad a fait plus récent sur une étape que j'envoie, le pilote choisit
+    const decider = recuperer ? async () => 'sienne' : fenetreConflit;
+    const res = await Sync.maj({ mission, resume: resumeEtape, revenir: revenirA, decider });
+    if (res.annulee) { toast('MAJ annulée : rien n\'a changé.'); return; }
+    autres = { fdm: null, liste: [] }; montrerAutres(); // à jour : plus rien à signaler
     E = Stock.lire(E.id) || etapesDuJour().filter(x => Stock.lire(x.id))[0] || etapeVide(mission);
+    // v1.14 : page vierge du démarrage (rien de tapé, jamais envoyée) et des étapes reçues : la page vierge est retirée
+    // (elle casserait la numérotation des étapes) et la dernière étape reçue s'ouvre
+    const autresEt = Missions.etapesDe(mission.id).filter(x => x.id !== E.id);
+    if (res.recues && !E.sync && Sync.estVide(E) && autresEt.length) {
+      Stock.supprimer(E.id);
+      E = trierEtapes(autresEt).at(-1);
+    }
     sauver(); rendre();
     let t = revenirA ? 'Version reprise : elle devient la dernière version.' : `MAJ faite : ${res.envoyees} envoyée${res.envoyees > 1 ? 's' : ''}, ${res.recues} reçue${res.recues > 1 ? 's' : ''}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''}` : ''}.`;
+    if (res.recuperees) t += ' Version de l\'autre iPad récupérée ; la tienne reste dans l\'historique.';
     if (res.ecrasees.length) t += ` Ta version a remplacé celle de ${res.ecrasees.map(x => `${x.tri} (${heure(x.quand)})`).join(', ')} : elle reste dans l'historique.`;
-    toast(t, res.ecrasees.length ? 8000 : 3500);
+    toast(t, res.ecrasees.length || res.recuperees ? 8000 : 3500);
   } catch (err) {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
   } finally {
     b.disabled = false; b.classList.remove('tourne'); majPastille(); rendreMenu();
+    if (Sync.reglages().refusMdp) deroulerMdp(true); // le NAS vient de refuser le mot de passe
   }
 }
 function revenir(n, v) {
@@ -708,37 +925,39 @@ function ouvrirMission(id) {
   sauver();
   const t = Missions.etapesDe(id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
   E = t[0] || etapeVide(m);
-  sauver(); rendre(); majPastille();
+  sauver(); rendre(); montrerAutres(); // le bandeau ne concerne que la mission ouverte
+  setTimeout(verifierAutres, 0);
   toast(`Mission ouverte : ${Missions.nomAffiche(m)}.`);
 }
 function fenetreMissions() {
   fermerMenu();
-  const f = ouvrir(`<div class="entete-f"><h2>Changer de mission</h2></div><div id="mi-liste" class="m-liste missions"></div>
-<div class="actions"><button class="act neutre" id="mi-n" style="flex:1">+ Nouvelle mission</button><button class="act annuler" id="mi-f" style="flex:1">Fermer</button></div>`, true);
+  const f = ouvrir(`<div class="entete-f"><h2>Changer de mission</h2></div><div id="mi-liste" class="m-liste missions defile"></div>
+<div class="actions"><button class="act neutre" id="mi-n" style="flex:1">+ Nouvelle mission</button><button class="act annuler" id="mi-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#mi-f').onclick = fermer;
   f.querySelector('#mi-n').onclick = fenetreNouvelleMission;
   rendreMissions();
+}
+/** Étapes d'une mission (dans l'ordre), trajet 1re → dernière, date de la 1re. */
+function resumeMission(m) {
+  const et = Missions.etapesDe(m.id);
+  if (m.id === M().id && !et.some(x => x.id === E.id)) et.push(E);
+  trierEtapes(et);
+  const t1 = (et[0] && et[0].trajet) || '', tn = (et[et.length - 1] && et[et.length - 1].trajet) || '';
+  const trajet = !t1 && !tn ? 'sans trajet' : t1 === tn || et.length < 2 ? t1 || tn : `${t1 || '…'} → ${tn || '…'}`;
+  return { et, trajet, date: (et[0] && et[0].date) || 'sans date' };
 }
 function rendreMissions() {
   const z = $('#mi-liste');
   if (!z) return;
   const ouverte = M().id;
-  const t = Missions.toutes().map(m => {
-    const et = Missions.etapesDe(m.id);
-    if (m.id === ouverte && !et.some(x => x.id === E.id)) et.push(E);
-    const d = x => serieDate(x.date) ?? Infinity;
-    et.sort((x, y) => d(x) - d(y) || parVol(x, y));
-    return { m, et, modif: Missions.derniereModif(m, et) };
-  }).sort((a, b) => b.modif - a.modif);
-  z.innerHTML = t.map(({ m, et, modif }) => {
-    const t1 = (et[0] && et[0].trajet) || '', tn = (et[et.length - 1] && et[et.length - 1].trajet) || '';
-    const trajet = !t1 && !tn ? 'sans trajet' : t1 === tn || et.length < 2 ? t1 || tn : `${t1 || '…'} → ${tn || '…'}`;
+  const t = Missions.toutes().map(m => { const r = resumeMission(m); return { m, ...r, modif: Missions.derniereModif(m, r.et) }; }).sort((a, b) => b.modif - a.modif);
+  z.innerHTML = t.map(({ m, et, trajet, modif }) => {
     const ici = m.id === ouverte;
     return `<div data-mission="${m.id}"${ici ? ' class="actuelle"' : ''}><span class="q"><b class="mi-nom">${echap(Missions.nomAffiche(m))}</b>${m.fdm && m.nom ? ` <span class="note">${echap(m.nom)}</span>` : ''}<br>`
       + `<span class="mi-info">${echap(trajet)} · ${echap((et[0] && et[0].date) || 'sans date')} · ${et.length} étape${et.length > 1 ? 's' : ''} · modifiée le ${dateHeure(modif)}</span></span>`
-      + `${ici ? '<b class="marque ouvert">ouverte</b>' : `<button class="lien" data-mi-ouvrir="${m.id}">Ouvrir</button>`}`
-      + `<button class="lien" data-mi-renommer="${m.id}">Renommer</button>`
-      + `${ici ? '' : `<button class="lien rouge" data-mi-suppr="${m.id}">Supprimer</button>`}</div>`;
+      + `<div class="mi-boutons">${ici ? '<b class="pastille-ouverte marque ouvert">ouverte</b>' : `<button class="bt-mi" data-mi-ouvrir="${m.id}">Ouvrir</button>`}`
+      + `<button class="bt-mi" data-mi-renommer="${m.id}">Renommer</button>`
+      + `${ici ? '' : `<button class="bt-mi rouge" data-mi-suppr="${m.id}">Supprimer</button>`}</div></div>`;
   }).join('');
   z.querySelectorAll('[data-mi-ouvrir]').forEach(b => b.onclick = () => { fermer(); ouvrirMission(b.dataset.miOuvrir); });
   z.querySelectorAll('[data-mi-renommer]').forEach(b => b.onclick = () => fenetreRenommer(b.dataset.miRenommer));
@@ -750,7 +969,7 @@ function fenetreSupprimerMission(id) {
   const n = Missions.etapesDe(id).length;
   const f = ouvrir(`<div class="entete-f"><h2>Supprimer la mission ?</h2></div>
 <p class="msg-mission"><b>${echap(Missions.nomAffiche(m))}</b> et ${n > 1 ? `ses ${n} étapes seront effacées` : n ? 'son étape sera effacée' : 'elle sera effacée'} de cet iPad. Rien n'est effacé sur le NAS.</p>
-<div class="actions"><button class="act annuler" id="ms-oui">Supprimer</button><button class="act neutre" id="ms-non">Annuler</button></div>`);
+<div class="actions"><button class="act annuler" id="ms-oui">Supprimer</button><button class="act neutre" id="ms-non">Annuler</button></div>`, 'centree');
   f.querySelector('#ms-non').onclick = fenetreMissions;
   f.querySelector('#ms-oui').onclick = () => { Sync.oublierMission(m.fdm); Missions.supprimer(id); toast('Mission supprimée de cet iPad.'); fenetreMissions(); };
 }
@@ -758,10 +977,10 @@ function fenetreRenommer(id) {
   const m = Missions.lireMission(id);
   if (!m) return;
   const f = ouvrir(`<div class="entete-f"><h2>Renommer la mission</h2></div>
-<label class="m-ligne"><span>Nom</span><input id="mr-nom" class="m-champ large" maxlength="40" autocomplete="off" value="${echap(m.nom || (m.fdm ? '' : Missions.nomAffiche(m)))}"></label>
+<label class="champ-plein"><span>Nom de la mission</span><input id="mr-nom" maxlength="40" autocomplete="off" value="${echap(m.nom || (m.fdm ? '' : Missions.nomAffiche(m)))}"></label>
 ${m.fdm ? `<p class="note-mission">Elle reste affichée « FDM ${echap(m.fdm)} » ; ce nom apparaît en petit dessous.</p>` : ''}
 <div id="mr-msg" class="m-mdp-msg ko"></div>
-<div class="actions"><button class="act ok" id="mr-ok">Enregistrer</button><button class="act annuler" id="mr-non">Annuler</button></div>`);
+<div class="actions"><button class="act ok" id="mr-ok">Enregistrer</button><button class="act annuler" id="mr-non">Annuler</button></div>`, 'centree');
   f.querySelector('#mr-non').onclick = fenetreMissions;
   const ok = () => {
     const nom = f.querySelector('#mr-nom').value.trim();
@@ -774,11 +993,11 @@ ${m.fdm ? `<p class="note-mission">Elle reste affichée « FDM ${echap(m.fdm)} �
 }
 function fenetreNouvelleMission() {
   const f = ouvrir(`<div class="entete-f"><h2>Nouvelle mission</h2></div>
-<label class="m-ligne"><span>N° de FDM</span><input id="nm-fdm" class="m-champ" maxlength="8" placeholder="000/2026" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+<label class="champ-plein"><span>N° de FDM</span><input id="nm-fdm" maxlength="8" placeholder="000/2026" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
 <p class="ou-mission">ou</p>
-<label class="m-ligne"><span>Nom</span><input id="nm-nom" class="m-champ large" maxlength="40" autocomplete="off"></label>
+<label class="champ-plein"><span>Nom</span><input id="nm-nom" maxlength="40" autocomplete="off"></label>
 <div id="nm-msg" class="m-mdp-msg ko"></div>
-<div class="actions"><button class="act ok" id="nm-ok">Créer</button><button class="act annuler" id="nm-non">Annuler</button></div>`);
+<div class="actions"><button class="act ok" id="nm-ok">Créer</button><button class="act annuler" id="nm-non">Annuler</button></div>`, 'centree');
   const fdm = f.querySelector('#nm-fdm'), msg = f.querySelector('#nm-msg');
   fdm.addEventListener('input', ev => {
     const el = ev.target, r = formater('fdm', el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
@@ -815,8 +1034,19 @@ $('#m-fdm').addEventListener('blur', validerFdm);
 // la section affiche seulement « Mot de passe enregistré ✓ » (ni case remplie, ni points, ni œil) ; « Changer » rouvre
 // une case vide. Le mot de passe reste enregistré sur l'iPad pour la synchro.
 // (changementMdp, verifMdp : déclarés en haut du fichier)
+// v1.14 (C71) : section déroulante ; fermée par défaut, ouverte d'office sans mot de passe ou après un refus du NAS
+let mdpOuvert = false;
+function deroulerMdp(ouvert) {
+  mdpOuvert = ouvert;
+  $('#m-mdp-corps').hidden = !ouvert; $('#sec-mdp').classList.toggle('ouvert', ouvert);
+  $('#m-mdp-tete').setAttribute('aria-expanded', String(ouvert));
+  $('#m-mdp-tete .fleche').textContent = ouvert ? '▾' : '▸';
+}
+$('#m-mdp-tete').addEventListener('click', () => deroulerMdp(!mdpOuvert));
 function noteMdp() {
-  const enregistre = !!Sync.reglages().mdp, saisie = !enregistre || changementMdp;
+  const r = Sync.reglages(), enregistre = !!r.mdp && !r.refusMdp, saisie = !r.mdp || !!r.refusMdp || changementMdp;
+  const et = $('#m-mdp-etat');
+  et.textContent = enregistre ? 'enregistré ✓' : r.mdp ? 'refusé : à revalider' : 'à saisir'; et.className = 'etat ' + (enregistre ? 'e-ok' : 'e-att');
   $('#m-mdp-saisie').hidden = !saisie; $('#m-mdp-ok').hidden = saisie;
   $('#m-oublier').disabled = !enregistre;
   $('#m-valider').disabled = verifMdp || !$('#m-mdp').value.trim();
@@ -892,14 +1122,10 @@ function fenetreEtape() {
   f.querySelector('#et-oui').onclick = () => { fermer(); etape(true); };
   f.querySelector('#et-non').onclick = () => { fermer(); etape(false); };
 }
+// v1.14 (C74) : « Étape suivante » ajoute l'étape à la FIN de la mission, avec le n° qui suit la dernière (les insertions
+// au milieu se font dans la fenêtre « Étapes de la mission ») ; trajet : arrivée de l'étape ouverte, comme avant
 function etape(copier) {
-  const x = etapeSuivante(E);
-  delete x.sync; // nouvelle étape : jamais envoyée (même mission)
-  if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
-  const arr = (E.trajet || '').split('-')[1] || '';
-  x.trajet = arr.length === 4 ? arr + '-' : '';
-  x.vol = /^\d+$/.test(E.vol || '') ? String(Number(E.vol) + 1) : E.vol || '';
-  E = x; sauver(); rendre();
+  insererEtape(etapesDuJour().length, { modele: E, copier, depuis: E });
   toast(copier ? 'Étape suivante : chargement copié. Tape l\'arrivée et les carburants (en jaune).' : 'Étape suivante : cabine vide. Tape l\'arrivée et les carburants (en jaune).');
 }
 
@@ -924,6 +1150,7 @@ $('#versions').addEventListener('click', ev => {
 });
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
+let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence à taper le n° de vol
 // Résumé toujours sur une ligne : la taille du texte baisse un peu si la place manque (15 px au plus, 10 au moins).
 function ajusterResume() {
   const r = $('#resume');
@@ -955,7 +1182,17 @@ for (const id of CHAMPS_VOL) {
     ajusterLargeur(el); ajusterResume();
     sauver(); // rien d'autre à redessiner
   });
-  el.addEventListener('blur', () => { if (id === 'date') marquerDate(true); });
+  el.addEventListener('blur', () => {
+    if (id === 'date') marquerDate(true);
+    if (id === 'vol' && numero(E) !== null && ordreAvantVol) { // v1.14 (C74) : les étapes suivantes suivent (n° + 1)
+      // ordre d'AVANT la saisie (le nouveau n° changerait le tri) ; seulement si l'étape suivante avait un n°
+      const t = ordreAvantVol.map(k => (k === E.id ? E : Stock.lire(k))).filter(Boolean), i = t.findIndex(x => x.id === E.id);
+      ordreAvantVol = null;
+      if (i >= 0 && (i === t.length - 1 || numero(t[i + 1]) !== null)) renumeroter(t.slice(i), numero(E));
+      rendreEtapes();
+    }
+  });
+  if (id === 'vol') el.addEventListener('focus', () => { ordreAvantVol = etapesDuJour().map(x => x.id); });
 }
 $('#cabine').addEventListener('click', ev => { const g = ev.target.closest('[data-k]'); if (g) touchCabine(g.dataset.k); });
 // Appui long (0,5 s) sur un siège : fenêtre du siège. Seul le toucher qui le termine est ignoré : pas de rotation,
