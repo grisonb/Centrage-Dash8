@@ -5,11 +5,12 @@
 // 3. ATTENDUS=donnees-privees/attendus-sieges.json node tests/moteur.test.mjs
 const fs = require('node:fs');
 const path = require('node:path');
-const { webkit, demarrerServeur, IPAD, RACINE } = require('./commun.cjs');
+const { webkit, demarrerServeur, IPAD, RACINE, protegerNas } = require('./commun.cjs');
 
 (async () => {
   const s = await demarrerServeur(); const b = await webkit.launch();
   const p = await b.newPage({ ...IPAD, viewport: { width: 1080, height: 786 } });
+  await protegerNas(p);
   await p.goto(s.url); await p.waitForFunction(() => window.__app);
   const pave = async t => { for (const c of String(t)) await p.click(`#fenetre .kp button[data-t="${c}"]`); };
   const toucher = (i, j, fois = 1) => (async () => { for (let k = 0; k < fois; k++) await p.click(`[data-k="siege:${i}:${j}"]`); })();

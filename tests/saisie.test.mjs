@@ -1,6 +1,6 @@
 // Tests de la mise en forme des saisies (trajet, date, équipage, n° de vol). Exemples inventés.
 import { formater, longueurMax, completerFdm } from '../js/saisie.js';
-import { trigrammeValide, fdmValide, normaliserAdresse } from '../js/synchro.js';
+import { trigrammeValide, fdmValide, ADRESSE_NAS, MDP_MIN, EN_TETE_MDP } from '../js/synchro.js';
 let ko = 0, n = 0;
 const v = (nom, obtenu, attendu) => { n++; const ok = obtenu === attendu; if (!ok) ko++; console.log(`${ok ? 'OK' : 'KO'}  ${nom} : ${JSON.stringify(obtenu)}${ok ? '' : ' (attendu ' + JSON.stringify(attendu) + ')'}`); };
 // frappe caractère par caractère, comme sur l'iPad
@@ -38,6 +38,7 @@ v('FDM vide reste vide', completerFdm('', 2026), '');
 v('FDM valide / invalide', [fdmValide('023/2026'), fdmValide('23/2026'), fdmValide('023-2026'), fdmValide('../2026')].join(), 'true,false,false,false');
 v('trigramme : 3 lettres en majuscules', taper('tri', 'ab1cd'), 'ABC');
 v('trigramme valide / invalide', [trigrammeValide('ABC'), trigrammeValide('AB'), trigrammeValide('AB1')].join(), 'true,false,false');
-v('adresse du NAS : https ajouté, / final ôté', normaliserAdresse('nas.exemple.test/carnet-api/'), 'https://nas.exemple.test/carnet-api');
+v('C43 adresse du NAS écrite dans l\'appli', ADRESSE_NAS, 'https://grisonb.synology.me/carnet-api');
+v('C41 mot de passe : 10 caractères au moins, envoyé dans un en-tête', `${MDP_MIN} ${EN_TETE_MDP}`, '10 X-Centrage-Mdp');
 console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S)` : ''}.`);
 process.exit(ko ? 1 : 0);

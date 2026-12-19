@@ -552,7 +552,8 @@ function rendreMenu() {
   const r = Sync.reglages();
   if (document.activeElement !== $('#m-tri')) $('#m-tri').value = r.tri;
   if (document.activeElement !== $('#m-fdm')) $('#m-fdm').value = r.fdm;
-  if (document.activeElement !== $('#m-nas')) $('#m-nas').value = r.adresse;
+  if (document.activeElement !== $('#m-mdp')) $('#m-mdp').value = r.mdp || '';
+  noteMdp();
   const z = $('#m-etat'), f = r.fdm, mod = Sync.modifiee(E) && E.fdm === f && Sync.fdmValide(f);
   let h = '';
   if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
@@ -577,7 +578,7 @@ function ouvrirMenu(partie) {
   if (partie === 'liste') $('#m-liste').scrollIntoView({ block: 'nearest' });
   else $('#menu').scrollTop = 0;
 }
-function fermerMenu() { $('#menu').hidden = true; $('#voile-menu').hidden = true; }
+function fermerMenu() { $('#menu').hidden = true; $('#voile-menu').hidden = true; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu'); }
 async function lancerMaj(revenirA = null) {
   const b = $('#m-maj');
   if (b.disabled) return;
@@ -632,7 +633,26 @@ function validerFdm() {
 }
 $('#m-fdm').addEventListener('change', validerFdm);
 $('#m-fdm').addEventListener('blur', validerFdm);
-$('#m-nas').addEventListener('change', ev => { Sync.changerReglage('adresse', Sync.normaliserAdresse(ev.target.value)); rendreMenu(); });
+// v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
+// dans une adresse) ; œil pour vérifier ce qui est tapé ; « Oublier sur cet iPad » l'efface.
+function noteMdp() {
+  const v = $('#m-mdp').value, n = $('#m-mdp-note');
+  n.textContent = !v ? `Au moins ${Sync.MDP_MIN} caractères.` : v.length < Sync.MDP_MIN ? `Trop court : au moins ${Sync.MDP_MIN} caractères.` : 'Gardé sur cet iPad.';
+  n.style.color = v && v.length < Sync.MDP_MIN ? '#c4161c' : '';
+  $('#m-oublier').disabled = !Sync.reglages().mdp;
+}
+$('#m-mdp').addEventListener('input', ev => { Sync.changerReglage('mdp', ev.target.value); noteMdp(); });
+$('#m-oeil').addEventListener('click', () => {
+  const el = $('#m-mdp'), vu = el.type === 'password';
+  el.type = vu ? 'text' : 'password';
+  $('#m-oeil').classList.toggle('vu', vu);
+  $('#m-oeil').setAttribute('aria-label', vu ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+});
+$('#m-oublier').addEventListener('click', () => {
+  Sync.oublierMdp();
+  $('#m-mdp').value = ''; $('#m-mdp').type = 'password'; $('#m-oeil').classList.remove('vu');
+  noteMdp(); toast('Mot de passe oublié sur cet iPad.');
+});
 
 // ------------------------------------------------------------ corbeille
 // Les centrages enregistrés ne sont jamais modifiés : l'effacement crée un nouveau centrage (nouvel id),

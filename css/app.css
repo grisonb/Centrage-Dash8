@@ -122,6 +122,14 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .m-champ { width: 136px; text-align: center; font-size: 18px; font-weight: 800; background: #e8f0fb; border: 1px solid #9fb6d6; border-radius: 8px; padding: 6px 8px; color: #1b2533; }
 .m-champ.large { width: 190px; font-size: 15px; font-weight: 600; text-align: left; }
 .m-champ.faux { background: #ff99cc; border-color: #c4161c; }
+/* v1.9 (C41) : mot de passe de l'équipe, bouton œil, « Oublier sur cet iPad » */
+.m-mdp { display: flex; align-items: center; gap: 6px; }
+.m-mdp .m-champ { width: 176px; }
+.oeil { width: 40px; height: 36px; border: 1px solid #9fb6d6; border-radius: 8px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 0; }
+.oeil .barre { display: none; } .oeil.vu .barre { display: inline; } .oeil.vu { background: #e8f0fb; }
+.m-oublier { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: -2px 0 2px; font-size: 14px; }
+.m-oublier .lien { font-size: 14px; background: none; border: 0; color: #0b4f8a; font-weight: 800; padding: 4px 2px; }
+.m-oublier .lien:disabled { color: #9aa5b2; }
 .m-maj { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
 .m-maj .btn { font-size: 18px; padding: 10px 22px; }
 .m-maj .btn:disabled { opacity: .6; }

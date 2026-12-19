@@ -4,9 +4,16 @@
 // - La dernière version envoyée gagne ; le NAS garde l'historique de chaque étape (« Revenir » crée une nouvelle version).
 // - Une modification locale pas encore envoyée n'est JAMAIS écrasée en silence : MAJ l'envoie d'abord (elle devient la
 //   dernière version), la version de l'autre reste dans l'historique et un message le dit.
-// - Réglages gardés sur l'iPad seulement (trigramme, n° de FDM, adresse du NAS) : jamais dans le code public.
+// - Réglages gardés sur l'iPad seulement (trigramme, n° de FDM, mot de passe de l'équipe).
+// - v1.9 (C43) : adresse du NAS écrite dans l'appli (une adresse tapée en 1.8 est ignorée).
+// - v1.9 (C41) : mot de passe commun à l'équipe, gardé sur l'iPad, envoyé dans un en-tête HTTPS (jamais dans l'adresse).
+//   MAJ demande d'abord au NAS sa version (« etat », sans données) : NAS en version 1 (sans mot de passe) → envoi sans
+//   mot de passe (l'appli 1.9 marche avant la mise à jour du NAS) ; version 2 → mot de passe obligatoire.
 import * as Stock from './stockage.js';
 
+export const ADRESSE_NAS = 'https://grisonb.synology.me/carnet-api';
+export const MDP_MIN = 10;
+export const EN_TETE_MDP = 'X-Centrage-Mdp';
 const CLE = 'centrage-dash8.synchro';
 export const DELAI_MS = 15000;
 export const MESSAGE_NAS = 'Le NAS ne répond pas, réessaie plus tard.';
@@ -17,17 +24,15 @@ const lireJson = (k, def) => { try { return JSON.parse(localStorage.getItem(k) |
 const ecrireJson = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* plein */ } };
 
 // ---------- réglages et état (sur l'iPad) ----------
-// { tri, fdm, adresse, derniere: {fdm: ms}, echec: {fdm: message}, histo: {fdm: {id: [versions]}}, suppr: [{fdm, id, n}] }
-export const reglages = () => ({ tri: '', fdm: '', adresse: '', derniere: {}, echec: {}, histo: {}, suppr: [], ...lireJson(CLE, {}) });
+// { tri, fdm, mdp, derniere: {fdm: ms}, echec: {fdm: message}, histo: {fdm: {id: [versions]}}, suppr: [{fdm, id, n}] }
+// (« adresse », tapée en 1.8, peut rester dans les réglages : elle n'est plus lue)
+export const reglages = () => ({ tri: '', fdm: '', mdp: '', derniere: {}, echec: {}, histo: {}, suppr: [], ...lireJson(CLE, {}) });
 function modifierReglages(f) { const r = reglages(); f(r); ecrireJson(CLE, r); return r; }
 export const changerReglage = (k, v) => modifierReglages(r => { r[k] = v; });
 export const trigrammeValide = t => /^[A-Z]{3}$/.test(t || '');
 export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
-export function normaliserAdresse(a) {
-  let v = String(a || '').trim().replace(/\/+$/, '').replace(/\/(carnet|centrage-sync|fiche-sync)\.php$/i, '');
-  if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v;
-  return v;
-}
+/** « Oublier sur cet iPad » : efface le mot de passe gardé. */
+export const oublierMdp = () => modifierReglages(r => { delete r.mdp; });
 
 // ---------- contenu d'une étape et modifications locales ----------
 const HORS = new Set(['modifie', 'sync']); // métadonnées : pas du contenu
@@ -64,21 +69,26 @@ export function noterSuppression(e) {
 }
 
 // ---------- appel au NAS ----------
+export const MESSAGE_MDP = 'Mot de passe incorrect.';
 function messageCode(rep) {
   const c = rep && rep.code;
+  if (c === 401) return MESSAGE_MDP;
+  if (c === 423) return `Trop d'essais, réessaie dans ${Math.max(1, Math.ceil((Number(rep.attente) || 900) / 60))} min.`;
   if (c === 429) return 'Trop de MAJ en une minute : réessaie dans un instant.';
   if (c === 413) return `Le NAS refuse : ${rep.erreur || 'envoi trop gros'}.`;
   if (c === 400) return `Le NAS refuse la demande : ${rep.erreur || 'demande invalide'}.`;
   return rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_NAS;
 }
-async function appeler(adresse, action, corps) {
+async function appeler(action, corps, mdp = null) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
   const t = setTimeout(() => ctl && ctl.abort(), DELAI_MS);
   let rep;
   try {
-    // text/plain : requête « simple » (pas de pré-vol CORS) ; le corps est du JSON
-    const r = await fetch(`${adresse}/centrage-sync.php?action=${action}`, {
-      method: 'POST', body: JSON.stringify(corps), headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    // text/plain : le corps est du JSON ; sans mot de passe, requête « simple » (pas de pré-vol CORS)
+    const headers = { 'Content-Type': 'text/plain;charset=UTF-8' };
+    if (mdp !== null) headers[EN_TETE_MDP] = mdp;
+    const r = await fetch(`${ADRESSE_NAS}/centrage-sync.php?action=${action}`, {
+      method: 'POST', body: JSON.stringify(corps), headers,
       signal: ctl ? ctl.signal : undefined, cache: 'no-store', credentials: 'omit',
     });
     rep = await r.json();
@@ -98,8 +108,21 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
   const r = reglages();
   if (!trigrammeValide(r.tri)) throw new ErreurSynchro('Tape ton trigramme (3 lettres) avant MAJ.');
   if (!fdmValide(r.fdm)) throw new ErreurSynchro('Tape le n° de FDM (par exemple 023/2026) avant MAJ.');
-  if (!r.adresse) throw new ErreurSynchro('Tape l\'adresse du NAS (la même que dans la Fiche Suivi Vol) avant MAJ.');
   const fdm = r.fdm;
+  // version du NAS (sans données) : v1 sans mot de passe, v2 avec
+  let mdp = null;
+  try {
+    const et = await appeler('etat', {});
+    if ((Number(et.version) || 1) >= 2) {
+      mdp = String(r.mdp || '').trim(); // un en-tête HTTP perd les espaces du début et de la fin
+      if (mdp && /[^\x20-\x7E]/.test(mdp)) throw new ErreurSynchro('Mot de passe : lettres sans accents, chiffres et signes du clavier seulement.');
+      if (!mdp) throw new ErreurSynchro(`Tape le mot de passe de l'équipe (au moins ${MDP_MIN} caractères) avant MAJ.`);
+      if (mdp.length < MDP_MIN) throw new ErreurSynchro(`Mot de passe trop court : au moins ${MDP_MIN} caractères (celui choisi pour l'équipe).`);
+    }
+  } catch (err) {
+    modifierReglages(x => { x.echec[fdm] = err.message; });
+    throw err;
+  }
   const locales = etapesMission(fdm);
   const envoyees = locales.filter(aEnvoyer);
   const signeEnvoi = {}; // signature au moment de l'envoi : ce qui change PENDANT la MAJ reste « à envoyer »
@@ -116,7 +139,7 @@ export async function maj({ resume = () => ({}), revenir = null } = {}) {
   for (const e of locales) connus[e.id] = (e.sync && e.sync.n) || 0;
   let rep;
   try {
-    rep = await appeler(r.adresse, 'maj', { fdm, tri: r.tri, envois, connus, revenir });
+    rep = await appeler('maj', { fdm, tri: r.tri, envois, connus, revenir }, mdp);
   } catch (err) {
     modifierReglages(x => { x.echec[fdm] = err.message; });
     throw err;

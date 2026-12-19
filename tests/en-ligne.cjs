@@ -1,11 +1,12 @@
 // Vérifie le site publié (GitHub Pages) dans WebKit : affichage, calcul, cache hors ligne.
 // Lancer : outils/nodew.sh tests/en-ligne.cjs
 const path = require('node:path');
-const { webkit, IPAD, RACINE } = require('./commun.cjs');
+const { webkit, IPAD, RACINE, protegerNas } = require('./commun.cjs');
 const URL_SITE = 'https://grisonb.github.io/Centrage-Dash8/';
 (async () => {
   const b = await webkit.launch();
   const ctx = await b.newContext(IPAD);
+  await protegerNas(ctx); // v1.9 : jamais d'appel au NAS
   const p = await ctx.newPage();
   const err = [];
   p.on('pageerror', e => err.push(e.message));

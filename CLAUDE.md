@@ -39,10 +39,13 @@ PWA iPad (Safari, paysage, hors ligne) qui refait le centrage des DASH 8 Q400 MR
 - `npm run comparer-impression -- --sans-lo` : PDF appli contre PDF LibreOffice, images côte à côte dans
   `donnees-privees/impression/`.
 - `outils/nodew.sh tests/hauteur.cjs` : bas de l'écran à 1080 × 810 (la page ne doit jamais défiler).
-- `outils/nodew.sh tests/synchro.test.cjs` : synchro (v1.8) entre deux iPads simulés sur un faux NAS (`tests/faux-nas.cjs`,
-  même protocole que le script PHP privé). Trigrammes inventés seulement (ABC, XYZ). Jamais le vrai NAS.
-  Avec le vrai script PHP en local : `sh donnees-privees/nas-centrage-sync/tests/avec-vrai-php.sh`.
-- Aucune adresse ni chemin du NAS dans le dépôt : l'adresse est tapée dans l'app (menu ☰) et gardée sur l'iPad.
+- `outils/nodew.sh tests/synchro.test.cjs` : synchro entre deux iPads simulés (`nouvelIpad()` : service worker bloqué,
+  appels au NAS interceptés et servis par `tests/faux-nas.cjs`, même protocole que le script PHP privé, version 2 avec
+  mot de passe). Trigrammes et mots de passe inventés seulement. Jamais le vrai NAS : tous les autres tests appellent
+  `protegerNas()` (tout appel au NAS échoue dans la page).
+  Avec le vrai script PHP v2 en local : `sh donnees-privees/nas-centrage-sync-v2/tests/avec-vrai-php.sh`.
+- v1.9 (décision) : l'adresse du NAS est écrite dans l'appli (`js/synchro.js`). Aucun CHEMIN du NAS, aucun mot de passe
+  dans le dépôt ; le mot de passe de l'équipe est tapé dans l'appli (menu ☰) et gardé sur l'iPad.
 - `outils/nodew.sh tests/cas-sieges.cjs` : 3 cas saisis siège par siège → `donnees-privees/cas-sieges.json`, à passer
   dans LibreOffice (CAS_JSON / SORTIE_JSON) puis `ATTENDUS=… node tests/moteur.test.mjs`.
 - LibreOffice n'est pas installé dans WSL : on utilise celui de Windows (python.exe de LibreOffice + UNO).

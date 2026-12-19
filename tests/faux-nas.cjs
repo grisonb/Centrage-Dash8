@@ -1,12 +1,30 @@
-// Faux NAS des tests (v1.8) : même protocole que centrage-sync.php (donnees-privees/nas-centrage-sync), en mémoire.
+// Faux NAS des tests : même protocole que centrage-sync.php (donnees-privees/nas-centrage-sync), en mémoire.
 // Chaque envoi = nouvelle version ; la dernière envoyée gagne ; historique ; « revenir » ; suppression.
-function fauxNas() {
-  const missions = {};
+// v1.9 : version 2 = mot de passe de l'équipe (en-tête X-Centrage-Mdp) ; 5 essais faux en 15 min depuis une même
+// adresse → blocage 15 min (code 423). version 1 = sans mot de passe (NAS pas encore mis à jour).
+// Mot de passe INVENTÉ, propre aux tests.
+const MDP_TEST = 'essai-equipe-2030';
+function fauxNas({ mdp = MDP_TEST, version = 2 } = {}) {
+  const missions = {}, essais = {};
+  const reglage = { mdp, version };
   let horloge = Math.floor(Date.now() / 1000);
   const meta = v => ({ n: v.n, quand: v.quand, tri: v.tri, pax: v.pax ?? null, dl: v.dl ?? null, ...(v.supprime ? { supprime: true } : {}), ...(v.revenuDe ? { revenuDe: v.revenuDe } : {}) });
-  function repondre(action, methode, corps) {
-    if (action === 'etat') return { code: 200, pret: true, version: 1 };
+  function controleMdp(donne, ip) {
+    const t = Date.now() / 1000, e = essais[ip] ??= { faux: [], jusqua: 0 };
+    if (e.jusqua > t) return { code: 423, erreur: 'trop d essais', attente: Math.ceil(e.jusqua - t) };
+    if (donne === null || donne === undefined || donne === '') return { code: 401, erreur: 'mot de passe manquant : mets l appli à jour (version 1.9)' };
+    if (donne !== reglage.mdp) {
+      e.faux = e.faux.filter(x => x > t - 900).concat([t]);
+      if (e.faux.length >= 5) { e.jusqua = t + 900; e.faux = []; }
+      return { code: 401, erreur: 'mot de passe incorrect' };
+    }
+    e.faux = [];
+    return null;
+  }
+  function repondre(action, methode, corps, entetes = {}, ip = 'ici') {
+    if (action === 'etat') return { code: 200, pret: true, version: reglage.version };
     if (methode !== 'POST') return { code: 405, erreur: 'methode' };
+    if (reglage.version >= 2) { const refus = controleMdp(entetes['x-centrage-mdp'], ip); if (refus) return refus; }
     let q; try { q = JSON.parse(corps); } catch (_) { return { code: 400, erreur: 'JSON invalide' }; }
     if (!/^\d{3}\/\d{4}$/.test(q.fdm || '')) return { code: 400, erreur: 'n° de FDM invalide (format 023/2026)' };
     if (!/^[A-Z]{3}$/.test(q.tri || '')) return { code: 400, erreur: 'trigramme invalide (3 lettres)' };
@@ -35,6 +53,6 @@ function fauxNas() {
     }
     return { code: 200, maintenant, etapes };
   }
-  return { repondre, missions };
+  return { repondre, missions, reglage };
 }
-module.exports = { fauxNas };
+module.exports = { fauxNas, MDP_TEST };

@@ -2,7 +2,7 @@
 // Lancer : outils/nodew.sh tests/app.test.cjs
 const fs = require('node:fs');
 const path = require('node:path');
-const { webkit, demarrerServeur, IPAD, RACINE } = require('./commun.cjs');
+const { webkit, demarrerServeur, IPAD, RACINE, protegerNas } = require('./commun.cjs');
 
 const SORTIES = path.join(RACINE, 'tests', 'sorties');
 fs.mkdirSync(SORTIES, { recursive: true });
@@ -19,6 +19,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const s = await demarrerServeur();
   const b = await webkit.launch();
   const ctx = await b.newContext(IPAD);
+  await protegerNas(ctx); // v1.9 : jamais d'appel au NAS
   const p = await ctx.newPage();
   const erreurs = [];
   p.on('pageerror', e => erreurs.push(e.message));
@@ -39,7 +40,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.8 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.9 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -557,6 +558,25 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await capture('15-v18-menu');
   await p.click('#voile-menu');
   vrai('toucher à côté ferme le menu', await p.locator('#menu').isHidden());
+  // ---------------------------------------------------------------- v1.9 : C42, C43, garde-fou
+  console.log('— Version 1.9');
+  const cab = await p.$eval('#cabine svg', s => { const r = s.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, vue: innerWidth }; });
+  vrai('C42 avion plus haut (156 → ≈ 170 points, +8,8 % ; fuselage +12,7 %), toujours bord à bord', cab.h >= 168 && cab.h <= 172 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
+  const fus = await p.$eval('#cabine svg path[fill="#fff"]', x => x.getBoundingClientRect().height);
+  vrai('C42 fuselage ≈ +12,7 % plus haut qu\'en 1.8 (111,8 → 126 points)', fus >= 124 && fus <= 128.5, fus.toFixed(1));
+  const ecart = await p.evaluate(() => [[0, 1], [2, 3]].map(([a, b]) => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(b).top - r(a).bottom; }));
+  vrai('C42 espace entre les 2 sièges collés, en haut et en bas (≈ 3,8 points visibles)', ecart.every(x => x >= 5.5 && x <= 6.5), ecart.map(x => x.toFixed(1)).join(' / ') + ' pt entre coussins');
+  const taille = await p.$eval('[data-k="siege:5:0"] rect:not([fill="transparent"])', x => { const r = x.getBoundingClientRect(), k = x.ownerSVGElement.getBoundingClientRect().width / 2102; return [r.width / k, r.height / k].map(v => Math.round(v)).join('×'); });
+  verif('C42 taille des sièges inchangée (44 × 32 unités du dessin, comme en 1.8)', taille, '44×32');
+  const z9 = [];
+  for (const j of [0, 1, 2, 3]) z9.push(await zone(`[data-k="siege:5:${j}"]`));
+  vrai('C42 zones de toucher agrandies : hublot ≥ 38 pt, couloir ≥ 26 pt de haut', z9.every(z => z[0] >= 33) && z9[0][1] >= 38 && z9[1][1] >= 26 && z9[2][1] >= 29 && z9[3][1] >= 29, z9.map(z => z.join('×')).join(', '));
+  await p.click('#btn-menu'); await p.waitForTimeout(300);
+  verif('C43 plus de case « Adresse du NAS » ; case « Mot de passe » masquée + œil + « Oublier sur cet iPad »', [await p.locator('#m-nas').count(), await p.getAttribute('#m-mdp', 'type'), await p.locator('#m-oeil').count(), await p.textContent('#m-oublier')], [0, 'password', 1, 'Oublier sur cet iPad']);
+  await capture('16-v19-menu');
+  await p.click('#m-fermer');
+  vrai('garde-fou des tests : aucun appel au NAS ne peut partir', await p.evaluate(async () => { try { await fetch('https://grisonb.synology.me/carnet-api/centrage-sync.php?action=etat'); return false; } catch (e) { return e.message === 'NAS bloqué dans les tests'; } }));
+  verif('C43 adresse du NAS écrite dans l\'appli', await p.evaluate(async () => (await import('./js/synchro.js')).ADRESSE_NAS), 'https://grisonb.synology.me/carnet-api');
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
 
   // C35 : siège du CO

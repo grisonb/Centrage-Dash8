@@ -161,3 +161,24 @@ Menu ☰, synchro par n° de FDM, avion plus grand. Aucun calcul changé, impres
   l'installation et du retour arrière (9 vérifications).
 - Tests : WebKit 285 vérifications ; synchro entre deux iPads simulés 47 vérifications (faux NAS) et 46 avec le vrai
   script PHP local ; saisie 31 ; calculs : aucun écart. Fichiers de calcul inchangés (vérifié avec git).
+
+## 19/12/2026 — version 1.9
+
+Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun calcul changé, impression inchangée.
+- Hauteur (iPad 9, 1080 × 810, barre d'état ôtée) : 786 / 786 points avant et après, vide et très chargé, sans défilement.
+  Avion 1 068 × 156,0 → 1 068 × 169,7 points ; place libre dans les cases du bas (très chargé) 13 / 147 / 75 / 83 →
+  13 / 133 / 62 / 69. iPad mini en paysage (hors règle) : défilement 38 → 52 points.
+- C42 : dessin étiré en hauteur autour de l'axe (fuselage +12,7 %), sièges de même taille, espace visible d'environ 3,8
+  points entre les 2 sièges collés de chaque côté. Zones de toucher : hublot 34 × 39, couloir 34 × 27 (haut) et
+  34 × 29,5 (bas), autre siège du bas 34 × 29,5 (avant : 34 × 36, 34 × 23, 34 × 26) ; « + » 34 × 32,5 ; CO 52 × 85.
+- C43 : adresse du NAS écrite dans l'appli ; case « Adresse du NAS » supprimée (adresse tapée en 1.8 ignorée).
+- C41 : case « Mot de passe » (masquée, bouton œil, « Oublier sur cet iPad »), gardée sur l'iPad, envoyée dans un
+  en-tête HTTPS. Messages : « Mot de passe incorrect », « Trop d'essais, réessaie dans 15 min », rappel « au moins
+  10 caractères ». L'appli demande d'abord sa version au NAS : NAS en version 1 → envoi sans mot de passe (l'appli 1.9
+  marche avant la mise à jour du NAS).
+- Script du NAS version 2 et paquet de mise à jour : privés (donnees-privees/, hors dépôt), testés en local seulement
+  (PHP 8.5 ; PHP 8.0 indisponible ici) : 52 vérifications PHP, simulation v1 → v2, changement du mot de passe et retour
+  arrière (24 vérifications).
+- Tests : garde-fou dans tous les tests WebKit (aucun appel au NAS ne peut partir de la page) ; les iPads simulés de la
+  synchro bloquent le service worker et passent par un faux NAS intercepté dans le navigateur.
+  WebKit 293 vérifications ; synchro 67 (faux NAS) et 62 avec le vrai script PHP local ; saisie 32 ; calculs : aucun écart.

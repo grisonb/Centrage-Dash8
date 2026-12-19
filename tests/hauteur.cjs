@@ -3,10 +3,11 @@
 // v1.7 : bas du bouton « Feuille de centrage » 738,8 (vide) et 772,8 (très chargé) sur 786.
 // v1.8 : plus de bouton en bas (il est dans le menu ☰) : bas des 3 cases du bas, hauteur de page, contenu des cases.
 const path = require('path');
-const { webkit, demarrerServeur, IPAD } = require('./commun.cjs');
+const { webkit, demarrerServeur, IPAD, protegerNas } = require('./commun.cjs');
 (async () => {
   const s = await demarrerServeur(); const b = await webkit.launch();
   const p = await b.newPage({ ...IPAD, viewport: { width: 1080, height: 786 } });
+  await protegerNas(p);
   await p.goto(s.url); await p.waitForFunction(() => window.__app);
   const mesure = async nom => {
     const m = await p.evaluate(() => {
