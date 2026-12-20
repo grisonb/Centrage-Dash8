@@ -445,3 +445,10 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   hachures au-delà ; au-delà de la max structurale, barre pleine rouge. Sous chaque barre : « marge X kg · max
   structurale Y kg ».
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 20/12/2026 — version 1.24
+
+- Barres de masse : la ligne des masses (pastille et « / … kg max ») finit au bout de SA barre, comme les barres sur
+  l'échelle commune. Sur iPad, espaces de cette ligne un peu resserrés pour que « Sans carburant » (barre la plus
+  courte) tienne.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

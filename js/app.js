@@ -248,7 +248,8 @@ function jauge(nom, masse, max, rouge, echelle, struct = max) {
   const l = pc(masse), lt = pc(max);
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge
   const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
-  return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
+  // v1.24 : la ligne des masses finit au bout de SA barre (le « x » de « max » au niveau du bout de la barre)
+  return `<div class="gauge" data-jauge="${nom}"><div class="gl" style="padding-right:calc((100% - 6px) * ${(1 - long).toFixed(5)} + 6px)"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
 <div class="gb" style="width:calc((100% - 6px) * ${long.toFixed(5)})">${lt < 100 ? `<span class="hors-jour" style="left:${lt}%"></span>` : ''}<div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max" style="left:calc(${lt}% - 2px)"></span></div>
 <div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b> · max structurale ${kg(struct)} kg</div></div>`;
 }

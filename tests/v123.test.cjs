@@ -47,6 +47,13 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans carburant'];
   verif('hachures seulement au-delà de la max du jour (Décollage)', await p.$$eval('#jauges .gauge', t => t.map(g => !!g.querySelector('.hors-jour'))), [true, false, false]);
   verif('sous chaque barre : « marge … · max structurale … »', r.map(x => x.texte), ['marge 0 kg · max structurale 29 574 kg', 'marge 123 kg · max structurale 28 123 kg', 'marge 2 308 kg · max structurale 26 308 kg']);
   vrai('textes entiers, sur une ligne, rien de coupé', r.every(x => x.entier));
+  // v1.24 : la ligne des masses finit au bout de SA barre (le « x » de « max » au niveau du bout), à 1080 et sur grand écran
+  for (const w of [1080, 1366]) {
+    await p.setViewportSize({ width: w, height: w === 1080 ? 810 : 1024 }); await p.waitForTimeout(150);
+    const al = await p.$$eval('#jauges .gauge', t => t.map(g => { const gb = g.querySelector('.gb').getBoundingClientRect(), m = g.querySelector('.gl .m').getBoundingClientRect(), n = g.querySelector('.gl .nom').getBoundingClientRect(), gl = g.querySelector('.gl'); return [Math.abs(m.right - gb.right) <= 1, n.right <= m.left, gl.scrollWidth <= gl.clientWidth + 0.5]; }));
+    verif(`${w} px : « / … kg max » finit au bout de chaque barre, titre non recouvert, rien de coupé`, al, [[true, true, true], [true, true, true], [true, true, true]]);
+  }
+  await p.setViewportSize({ width: 1080, height: 810 }); await p.waitForTimeout(150);
   verif('titre, pastille et « / … kg max » inchangés', await p.$$eval('#jauges .gauge .gl', t => t.map(g => g.textContent.replace(/\s/g, ' '))), ['Décollage29 000 kg/ 29 000 kg max', 'Atterrissage28 000 kg/ 28 123 kg max', 'Sans carburant24 000 kg/ 26 308 kg max']);
 
   console.log('— Max du jour plus basse, puis au-delà de la max structurale');
@@ -68,8 +75,8 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans carburant'];
     vrai(`${v} ${av.replace('MILAN ', 'M')} : longueurs ∝ max structurales ${s3.join(' / ')}, textes entiers`, rr.every((x, i) => proche(x.long / pp, s3[i] / e3, 0.004)) && rr.every(x => x.entier), JSON.stringify(rr.map(x => Math.round(x.long))));
   }
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.23 · Rév. 34');
-  vrai('1.23 plus récente que 1.22', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.22')]; return VERSION === '1.23' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
+  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  vrai('1.24 plus récente que 1.23', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.23')]; return VERSION === '1.24' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();
