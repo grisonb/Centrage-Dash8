@@ -41,6 +41,18 @@ if (!Missions.lireMission(Missions.missionDe(E))) { // étape ouverte sans missi
   if (m) { const t = Missions.etapesDe(m.id); E = t.sort((a, b) => (b.modifie || 0) - (a.modifie || 0))[0] || etapeVide(m, E); }
   else E.mission = Missions.creer({ nom: Missions.nomParDefaut(E.date) }).id;
 }
+/** v1.17 (C95) : une étape s'ouvre sur SA version (et son avion, enregistrés dans l'étape). Si la version enregistrée
+ *  n'a aucune donnée alors qu'une autre en a (onglet touché ensuite sans rien taper), elle s'ouvre sur la version qui a
+ *  des données, la dernière modifiée (date notée par version dans modifVersion). */
+const aDesDonnees = (e, v) => Object.values((e.charges || {})[v] || {}).some(x => Number(x));
+function surSaVersion(x) {
+  if (!x || aDesDonnees(x, x.version)) return x;
+  const q = x.modifVersion || {};
+  const t = VERSIONS.filter(v => v !== x.version && aDesDonnees(x, v) && versionDisponible(v, x.indicatif)).sort((a, b) => (q[b] || 0) - (q[a] || 0));
+  if (t.length) x.version = t[0];
+  return x;
+}
+E = surSaVersion(E);
 /** Mission ouverte = mission de l'étape ouverte. */
 function M() { return Missions.lireMission(Missions.missionDe(E)) || { id: Missions.missionDe(E), nom: '', fdm: '' }; }
 function plusRecente(sauf = null) { return Missions.toutes().filter(m => m.id !== sauf).sort((a, b) => Missions.derniereModif(b) - Missions.derniereModif(a))[0] || null; }
@@ -55,7 +67,15 @@ let R = null; // dernier calcul : { ok, c, lire, rouges, env }
 let mesure = null; // mesure des textes (polices du PDF), chargée au démarrage
 let changementMdp = false, verifMdp = false; // v1.12 : « Changer » le mot de passe en cours ; vérification en cours
 
+// v1.17 (C95) : date de la dernière modification de chaque version de l'étape (contenu changé, ou version choisie)
+let vu = { id: null, v: null, k: null };
+function noterVersion() {
+  const k = JSON.stringify((E.charges || {})[E.version] || {});
+  if (vu.id === E.id && (vu.v !== E.version || vu.k !== k) && aDesDonnees(E, E.version)) (E.modifVersion ??= {})[E.version] = Date.now();
+  vu = { id: E.id, v: E.version, k };
+}
 function sauver() {
+  noterVersion();
   try { Stock.enregistrer(E); } catch (_) { toast('Mémoire de l\'iPad pleine : supprime une ancienne mission (menu ☰, Changer de mission).', 8000); }
 }
 function toast(t, ms = 3500) {
@@ -82,7 +102,7 @@ function calculerTout() {
 function rendreVersions() {
   $('#versions').innerHTML = VERSIONS.map(v => {
     const dispo = versionDisponible(v, E.indicatif);
-    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}">${NOM_VERSION[v]}</button>`;
+    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}">${NOM_VERSION[v].replace(' + ', '+')}</button>`;
   }).join('');
 }
 
@@ -149,19 +169,65 @@ const CLE_POIDS = 'centrage-dash8.poidsBagage';
 const dernierPoids = () => { try { return localStorage.getItem(CLE_POIDS) || ''; } catch (e) { return ''; } };
 const noterPoids = p => { try { if (Number(p) > 0) localStorage.setItem(CLE_POIDS, String(Number(p))); } catch (e) { /* rien */ } };
 
-/** Résumé à droite de la ligne vol, sur une seule ligne (v1.6). */
-function resume() {
-  const d = DEF[E.version], ch = charges(E);
+// v1.17 (C96, C98) : totaux AFFICHÉS (pastilles de l'écran, en-tête de la fenêtre du rang). Simple affichage : aucun
+// calcul du tableur ne change. Cargo = cargo des rangs de la cabine + palettes + soutes (penderie au-delà des 30 kg de
+// base, CPT 4 sans le lest). Le LEST n'est pas du cargo (rappelé seulement). Charge totale = passagers + bagages + cargo
+// (+ retardant / eau en ABE). Elle diffère de la « charge marchande » du tableur, qui compte aussi penderie 30 et lest.
+const nomRangDe = r => (R && R.ok && R.c['I' + r.r] !== undefined ? R.c['I' + r.r] : DEF[E.version].rangs.indexOf(r) + 1);
+function totaux(d, ch, nomR = nomRangDe) {
   const n = k => Number(ch[k]) || 0;
   const { a, e } = comptePax(d, ch);
-  let bag = 0, fret = 0;
-  for (const r of d.rangs) { if (rangCargo(ch, r)) fret += n(r.B); else bag += n(r.B); }
-  fret += d.palettes.reduce((t, p) => t + n(p.cle), 0);
-  for (const s of d.soutes) if (s.id === 'cpt3' || s.id === 'cpt4') fret += n(s.cle); // CPT 4 sans le lest
+  let bag = 0, cabine = 0;
+  const rangs = [];
+  for (const r of d.rangs) {
+    if (!rangCargo(ch, r)) bag += n(r.B);
+    else if (n(r.B)) { cabine += n(r.B); rangs.push(nomR(r)); }
+  }
+  const so = {};
+  for (const x of d.soutes) so[x.id] = n(x.cle);
+  const palettes = d.palettes.reduce((t, p) => t + n(p.cle), 0);
+  const eau = d.retardant ? n(d.retardant.cle) : 0;
+  const cargo = cabine + palettes + Object.values(so).reduce((t, x) => t + x, 0);
+  const paxKg = a * 85 + e * 35;
+  return { a, e, paxKg, bag, cabine, rangs, so, palettes, eau, cargo, total: paxKg + bag + cargo + eau, lest: R && R.ok ? Number(R.c.H9) || 0 : 0 };
+}
+// détail du cargo : [nom, kg] ; cabine (s'il y a des rangs), CPT 3 et CPT 4 toujours ; le reste seulement s'il n'est pas à 0
+function detailCargo(d, t) {
+  const l = [];
+  if (d.rangs.length) l.push(['Cabine', t.cabine]);
+  const autres = [['galley', 'Galley'], ['cpt1', 'CPT 1'], ['cpt2', 'CPT 2'], ['pend', 'Penderie']];
+  for (const [id, nom] of autres) if (t.so[id]) l.push([nom, t.so[id]]);
+  if (t.palettes) l.push(['Palettes', t.palettes]);
+  l.push(['CPT 3', t.so.cpt3 || 0], ['CPT 4', t.so.cpt4 || 0]);
+  return l;
+}
+// « 16-19 » pour des rangs qui se suivent, sinon « 3, 7, 9 »
+function plagesRangs(noms) {
+  const t = [];
+  for (const x of noms) {
+    const v = Number(x), der = t[t.length - 1];
+    if (der && Number.isFinite(v) && v === der.fin + 1) der.fin = v; else t.push({ deb: v, fin: v, txt: String(x) });
+  }
+  return t.map(p => (p.fin > p.deb ? `${p.deb}-${p.fin}` : p.txt)).join(', ');
+}
+/** Résumé texte (fenêtre « copier le chargement ») : v1.17, le total est la charge totale (passagers compris). */
+function resume() {
+  const d = DEF[E.version], t = totaux(d, charges(E));
   const kg = n => Math.round(n).toLocaleString('fr-FR').replace(/\s/g, '\u202f'); // espace fine : résumé plus court
-  let t = `${pluriel(a, 'adulte')} ${kg(a * 85)} kg + ${pluriel(e, 'enfant')} ${kg(e * 35)} kg + Bagages ${kg(bag)} kg + Fret ${kg(fret)} kg = ${kg(bag + fret)} kg`;
-  if (d.retardant) t += ` · Retardant/eau ${kg(n(d.retardant.cle))} kg`;
-  return t;
+  let x = `${pluriel(t.a, 'adulte')} ${kg(t.a * 85)} kg + ${pluriel(t.e, 'enfant')} ${kg(t.e * 35)} kg + Bagages ${kg(t.bag)} kg + Cargo ${kg(t.cargo)} kg`;
+  if (d.retardant) x += ` + Retardant/eau ${kg(t.eau)} kg`;
+  return `${x} = ${kg(t.total)} kg`;
+}
+/** v1.17 (C98) : 3 pastilles sur la ligne de l'avion (passagers, cargo, charge totale). Toucher = rien. */
+function pastilles() {
+  const d = DEF[E.version], t = totaux(d, charges(E));
+  const k = n => kg(n);
+  // détail serré comme la maquette : « cab. 480 · CPT3 1000 · CPT4 0 » (sans séparateur de milliers)
+  const court = { Cabine: 'cab.', Galley: 'galley', Palettes: 'pal.', Penderie: 'pend.' };
+  const det = detailCargo(d, t).map(([nom, v]) => `${court[nom] || nom.replace('CPT ', 'CPT')} ${Math.round(v)}`).join(' · ');
+  return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${k(t.paxKg)} kg</b><span>${t.a} ad. · ${t.e} enf. · bag. ${k(t.bag)} kg</span></span>`
+    + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${k(t.cargo)} kg</b><span>${det}</span></span>`
+    + `<span class="pst tot" id="pst-tot"><b>${k(t.total)} kg</b><span>charge totale${d.retardant ? ' (eau comprise)' : ''}</span></span>`;
 }
 
 function jauge(nom, masse, max, rouge, base = 0) {
@@ -184,7 +250,7 @@ function rendre() {
   // v1.8 (C39) : « M78 » à l'écran ; la valeur reste « MILAN 78 » (tableur, impression)
   if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option value="${a}">${a.replace(/^MILAN\s*/, 'M')}</option>`).join('');
   sel.value = E.indicatif;
-  $('#immat').textContent = `${immat(E.indicatif)} · ${mrMre(E.indicatif)}`;
+  $('#immat').textContent = `${immat(E.indicatif)}·${mrMre(E.indicatif)}`; // v1.17 (C98) : plus court
   for (const id of CHAMPS_VOL) { if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || ''; ajusterLargeur($('#' + id)); }
   marquerDate();
 
@@ -194,12 +260,12 @@ function rendre() {
   $('#principal').hidden = !R.ok;
   if (!R.ok) {
     $('#indispo').textContent = `${R.message} Choisis une autre version ou un autre avion.`;
-    $('#cabine').innerHTML = ''; $('#alertes-tableur').hidden = true; $('#resume').textContent = '';
+    $('#cabine').innerHTML = ''; $('#alertes-tableur').hidden = true; $('#resume').innerHTML = '';
     return;
   }
   const { c, rouges, lire, env } = R;
   dessinerCabine(serreAvion); // v1.16 : même resserrement qu'avant ; ajusterAvion le corrige seulement s'il le faut
-  $('#resume').textContent = resume();
+  $('#resume').innerHTML = pastilles();
   ajusterResume();
 
   // carburant et max du jour
@@ -417,8 +483,20 @@ function fenetreRang(i) {
     }
     return refus;
   };
+  // v1.17 (C96) : en-tête : case passagers (bleu) + case cargo (marron) de TOUT l'avion, comme si on validait maintenant
+  // (rang en cours + « Reproduire aux rangs ») ; mise à jour pendant la frappe
+  function entete() {
+    const apres = { ...ch }; appliquer(apres);
+    const t = totaux(d, apres, r => nom(d.rangs.indexOf(r)));
+    const det = detailCargo(d, t).map(([x, v]) => `${x} <b>${kg(v)} kg</b>`).join(' · ');
+    const l2 = [t.rangs.length ? `${t.rangs.length > 1 ? 'rangs' : 'rang'} ${plagesRangs(t.rangs)}` : '', t.lest ? `lest ${kg(t.lest)} kg non compté` : ''].filter(Boolean).join(' · ');
+    return `<div class="total-avion" id="rg-total"><b>${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div>`
+      + `<div class="total-cargo" id="rg-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span id="rg-cargo-det">${det}</span>${l2 ? `<span id="rg-cargo-l2">${l2}</span>` : ''}</div>`;
+  }
+  const majEntete = () => { zone.querySelector('.totaux-f').innerHTML = entete(); };
   // pendant la frappe du poids : mise à jour sur place (le pavé reste branché)
   function majPoids() {
+    majEntete();
     const bagT = st.n * (Number(st.p) || 0);
     const bp = zone.querySelector('#rg-p');
     bp.innerHTML = caseKg(st.p);
@@ -440,9 +518,7 @@ function fenetreRang(i) {
     // C81 : boutons 1 à N (petits sièges dessinés de haut en bas du rang, marron = occupés par le cargo, dans l'ordre
     // du cargo comme sur le dessin, v1.16 C92 : 2 = hublot + couloir côté haut, 3 = + hublot côté bas)
     const btnCargo = k => `<button class="nc-bt${st.nc === k ? ' on' : ''}" data-nc="${k}"><b>${k}</b><span class="nc-mini">${placerCargo(rg.sieges, k).map(x => `<i${x === 'C' ? ' class="p"' : ''}></i>`).join('')}</span></button>`;
-    const apres = { ...ch }; appliquer(apres);
-    const t = comptePax(d, apres);
-    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="total-avion" id="rg-total"><b>Total avion : ${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div></div>
+    zone.innerHTML = `<div class="entete-f"><h2>Rang ${nom(i)}</h2><div class="totaux-f">${entete()}</div></div>
 <div class="bascule"><button data-mode="pax" class="${st.mode === 'pax' ? 'pax' : ''}">PAX</button><button data-mode="cargo" class="${st.mode === 'cargo' ? 'cargo' : ''}">CARGO</button></div>
 ${st.mode === 'pax' ? `<div class="lab">Adultes <span class="note">(85 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('a', k)).join('')}</div>
 <div class="lab">Enfants <span class="note">(35 kg)</span></div><div>${[0, 1, 2, 3, 4].map(k => btn('e', k)).join('')}</div>
@@ -451,8 +527,7 @@ ${st.n ? cadreClavier(`<div class="poids-ligne"><span>Poids par bagage</span><bu
 ${sacs.length ? `<div class="note brun" id="rg-sacs" style="margin-top:4px">Bagages posés sur les sièges : ${sacs.length} (${kg(kgSacs)} kg) · appui long sur le siège pour les changer</div>` : ''}
 <div class="note" id="rg-tot" style="margin-top:6px">Total du rang : ${st.a} × 85 + ${st.e} × 35${st.n ? ` + <b class="brun">${st.n} × ${kg(Number(st.p) || 0)} bagages</b>` : ''}${kgSacs ? ` + <b class="brun">${kg(kgSacs)} sur sièges</b>` : ''} = <b>${kg(st.a * 85 + st.e * 35 + bagT + kgSacs)} kg</b></div>`
     : `${rg.sieges > 1 ? `<div class="lab">Sièges occupés par le cargo <span class="note">(sur les ${rg.sieges} du rang)</span></div><div class="nc-ligne">${Array.from({ length: rg.sieges }, (_, k) => btnCargo(k + 1)).join('')}</div>` : ''}
-<div class="lab">Cargo sur ${rg.sieges > 1 ? 'ces sièges' : 'le siège'} (kg)</div>${cadreClavier(`<div class="affiche" id="rg-b">${caseKg(st.b)}</div>`)}
-<div class="note" style="margin-top:5px">Les sièges choisis s'affichent en marron avec une valise, les autres restent vides.</div>`}
+<div class="lab">Cargo sur ${rg.sieges > 1 ? 'ces sièges' : 'le siège'} (kg)</div>${cadreClavier(`<div class="affiche" id="rg-b">${caseKg(st.b)}</div>`)}`}
 <div class="lab">Reproduire ce chargement aux rangs <span class="note" style="font-weight:400">· touche les rangs voulus</span></div><div>${chips}</div>
 ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis.join(', ')} reçoivent aussi ${quoi}. Retoucher un rang le désélectionne.</div>` : ''}
 <div class="actions"><button class="act vider" id="rg-v">Vider le rang</button><button class="act annuler" id="rg-a">Annuler</button><button class="act ok" id="rg-ok">OK</button></div>`;
@@ -464,7 +539,7 @@ ${choisis.length ? `<div class="note" style="margin-top:4px">Les rangs ${choisis
     zone.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { const j = Number(b.dataset.j); st.repro.has(j) ? st.repro.delete(j) : st.repro.add(j); dessin(); });
     const bp = zone.querySelector('#rg-p');
     if (bp) bp.onclick = () => { st.clavier = !st.clavier; dessin(); };
-    if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = caseKg(x); });
+    if (st.mode === 'cargo') brancherClavier(zone, () => st.b, x => { st.b = x; zone.querySelector('#rg-b').innerHTML = caseKg(x); majEntete(); });
     else if (st.clavier) brancherClavier(zone, () => st.p, x => { st.p = x; majPoids(); });
     zone.querySelector('#rg-v').onclick = () => { fermer(); changer(() => { const r = d.rangs[i]; delete ch[r.A]; delete ch[r.E]; delete ch[r.B]; delete bg[r.B]; delete sieges()[r.B]; }); };
     zone.querySelector('#rg-a').onclick = fermer; // rien ne change, rangs cochés compris
@@ -619,7 +694,7 @@ function allerEtape(sens) {
   sauver(); // l'étape en cours est enregistrée d'abord
   const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id), x = t[i + sens];
   if (!x) return;
-  E = Stock.lire(x.id) || x; sauver(); rendre();
+  E = surSaVersion(Stock.lire(x.id) || x); sauver(); rendre();
 }
 /** Renumérote la liste t (dans cet ordre) : base, base + 1… ; les n° changés sont enregistrés (et partiront à la MAJ). */
 function renumeroter(t, base) {
@@ -703,7 +778,7 @@ function rendreListe() {
     return `<div data-id="${x.id}" class="etape-l${ici ? ' actuelle' : ''}"><b class="n-l">${nE(x, i)}</b><span class="q"><span class="t-l">${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')}</span> <span class="d-l">· ${detail}${ici ? ' · <b class="marque ouvert">ouverte</b>' : ''}</span><br><span class="note">${echap(x.date || 'sans date')} · ${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</span></span>`
       + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + ins(i + 1);
   }).join('');
-  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = x; sauver(); } fermer(); rendre(); });
+  z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = surSaVersion(x); sauver(); } fermer(); rendre(); });
   z.querySelectorAll('[data-inserer]').forEach(b => b.onclick = () => {
     const k = Number(b.dataset.inserer); fermer();
     const x = insererEtape(k);
@@ -861,7 +936,7 @@ async function lancerReprise(v) {
       titre: 'Reprendre cette version ?', texte: 'Tes modifications depuis ton dernier export seront perdues. Reprendre quand même ?', oui: 'Reprendre quand même' }) });
     if (res.annule) { toast('Rien n\'a changé.'); return; }
     const t = trierEtapes(Missions.etapesDe(mission.id));
-    E = (nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission);
+    E = surSaVersion((nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission));
     sauver(); rendre();
     toast(`Version de ${heure(v.quand)} reprise sur cet iPad : non exportée (rien n'a changé sur le NAS).`, 5000);
   } catch (err) {
@@ -929,7 +1004,7 @@ async function lancerImport() {
     oublierNouvelle();
     // on reste sur l'étape de même n° si elle existe, sinon la 1re
     const t = trierEtapes(Missions.etapesDe(mission.id));
-    E = (nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission);
+    E = surSaVersion((nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission));
     sauver(); rendre();
     toast(`Mission importée : ${pluriel(t.length, 'étape')}.`);
   } catch (err) {
@@ -994,7 +1069,7 @@ function ouvrirMission(id) {
   if (!m) return;
   sauver();
   const t = Missions.etapesDe(id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
-  E = t[0] || etapeVide(m);
+  E = surSaVersion(t[0] || etapeVide(m));
   sauver(); rendre(); montrerNouvelle(); // le bandeau ne concerne que la mission ouverte
   setTimeout(verifierAutres, 0);
   toast(`Mission ouverte : ${Missions.nomAffiche(m)}.`);
@@ -1187,7 +1262,7 @@ function supprimerCetteEtape() {
   Stock.supprimer(E.id);
   const reste = t.slice(i + 1);
   if (numero(x) !== null && reste.length && numero(reste[0]) === numero(x) + 1) renumeroter(reste, numero(x));
-  E = Stock.lire(cible.id) || cible; sauver(); majPastille(); rendre();
+  E = surSaVersion(Stock.lire(cible.id) || cible); sauver(); majPastille(); rendre();
   toast('Étape supprimée.');
 }
 /** 2e confirmation (rouge) puis suppression de toute la mission ouverte, sur cet iPad seulement. */
@@ -1208,7 +1283,7 @@ function confirmerSupprimerMission(nb) {
     const autre = plusRecente(m.id);
     if (autre) {
       const t = Missions.etapesDe(autre.id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
-      E = t[0] || etapeVide(autre, garde);
+      E = surSaVersion(t[0] || etapeVide(autre, garde));
     } else {
       const nv = Missions.creer({ nom: '' });
       E = etapeVide(nv, garde);
@@ -1261,10 +1336,10 @@ $('#versions').addEventListener('click', ev => {
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
 let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence à taper le n° de vol
-// Résumé toujours sur une ligne : la taille du texte baisse un peu si la place manque (15 px au plus, 10 au moins).
+// Pastilles toujours sur une ligne : leur taille baisse un peu si la place manque (17 px au plus, 11 au moins).
 function ajusterResume() {
   const r = $('#resume');
-  for (let t = 15; t >= 9.5; t -= 0.5) { r.style.fontSize = t + 'px'; if (r.scrollWidth <= r.clientWidth + 0.5) break; }
+  for (let t = 17; t >= 11; t -= 0.5) { r.style.fontSize = t + 'px'; if (r.scrollWidth <= r.clientWidth + 0.5) break; }
 }
 window.addEventListener('resize', () => { if (R && R.ok) { ajusterResume(); ajusterAvion(); } });
 // Largeur de chaque case = son contenu complet (exemple type), avec la même petite marge ; s'élargit si besoin.

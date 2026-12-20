@@ -335,3 +335,20 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   Une version jamais vue par cet iPad ne peut pas être reprise (message clair). Reprendre ne fait aucun appel au NAS ;
   la mission est ensuite « non exportée ».
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 20/12/2026 — version 1.17
+
+- Résumé du chargement en 3 pastilles sur la ligne de l'avion : passagers (bleu), cargo (marron), charge totale (bleu
+  marine). L'ancienne ligne finissait par « = Bagages + Fret » : elle oubliait les passagers (défaut d'affichage).
+  Cargo = rangs cargo + palettes + soutes (penderie au-delà de 30 kg, CPT 4 sans le lest). Charge totale = passagers +
+  bagages + cargo. Elle est plus petite que la « charge marchande » du tableur, qui compte aussi penderie 30 + lest
+  (formule du tableur, non modifiée). Onglets « Pax+Tank », « Combi+Tank », immatriculation sans espaces.
+- Fenêtre du rang : case passagers + case cargo (total de l'avion, détail en kg, rangs cargo, lest rappelé non compté),
+  en direct pendant la frappe et avec « Reproduire aux rangs ». Fenêtre pas plus haute qu'avant.
+- Claviers : case kg à la largeur du clavier, cadre jaune resserré et centré (tous les claviers).
+- Ouverture d'une étape : la version et l'avion étaient déjà enregistrés dans l'étape et voyagent avec Exporter /
+  Importer. Mais toucher un onglet de version change la version de l'étape même sans rien taper : l'étape se rouvrait
+  alors sur cette version vide. Maintenant, si la version enregistrée est vide et qu'une autre a des données, l'étape
+  s'ouvre sur celle-ci (la dernière modifiée), partout : démarrage, Changer de mission, Importer, Reprendre, < >,
+  glissement.
+- Aucun calcul, aucune impression, rien côté NAS ne change.

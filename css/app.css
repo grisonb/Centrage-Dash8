@@ -413,3 +413,41 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #ap-version .ap-l:nth-child(even) { background: #f3f6fa; }
 #ap-version .note.ko { color: #c4161c; font-weight: 700; }
 #ap-oui:disabled { opacity: .45; }
+
+/* v1.17 (C98) : résumé du chargement en 3 pastilles sur la ligne de l'avion (simple affichage) ; la taille (em) baisse
+   un peu si la place manque (ajusterResume) ; onglets et immatriculation un peu plus serrés pour la place */
+.ligne-vol .chips { gap: 4px; }
+.ligne-vol .chip { padding: 5px 7px; }
+.resume { display: flex; justify-content: flex-end; align-items: stretch; gap: 5px; font-size: 17px; font-weight: 400; margin-left: 6px; }
+.pst { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: center; text-align: right; white-space: nowrap;
+  border: 2px solid; border-radius: 8px; padding: 0 7px 1px; line-height: 1.06; }
+.pst b { font-size: 1em; font-weight: 800; }
+.pst span { font-size: .66em; font-weight: 600; }
+.pst.pax { background: #e8f0fb; border-color: #2f6fd1; color: #0b3d7a; }
+.pst.pax span { color: #24456e; }
+.pst.cargo { background: #f3e6d6; border-color: #8a5a2b; color: #5a3512; }
+.pst.cargo span { color: #7a4a1f; }
+.pst.tot { background: #102a4c; border-color: #102a4c; color: #fff; }
+
+/* v1.17 (C96) : en-tête de la fenêtre du rang : case passagers (bleu) et case cargo (marron) côte à côte */
+#rg .entete-f h2 { white-space: nowrap; }
+.totaux-f { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.totaux-f > div { border: 2px solid; border-radius: 10px; padding: 2px 6px 3px; text-align: right; line-height: 1.12; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; }
+.totaux-f .total-avion span { font-size: 12px; }
+.totaux-f .total-avion { background: #e8f0fb; border-color: #b9cdea; }
+.totaux-f .total-avion b { font-size: 20px; }
+.total-cargo { background: #f3e6d6; border-color: #8a5a2b !important; color: #5a3512; }
+.total-cargo b { font-weight: 800; }
+.total-cargo > b { display: block; font-size: 20px; color: #5a3512; }
+.total-cargo > span { display: block; font-size: 11.5px; color: #6b4a2b; white-space: nowrap; }
+.total-cargo > span b { color: #5a3512; }
+
+/* v1.17 (C97) : case kg à la largeur du clavier (6 touches de 62 + 5 × 10 = 422), cadre jaune resserré, centré */
+.cadre-kp { width: 450px; max-width: 100%; box-sizing: border-box; margin-left: auto; margin-right: auto; }
+.cadre-kp .poids-ligne { gap: 6px; }
+.cadre-kp .poids-ligne > span:first-child { font-size: 14px; }
+.cadre-kp .poids-bag { min-width: 0; }
+/* v1.17 (C96) : la case cargo de l'en-tête prend 3 lignes : espaces entre les lignes un peu réduits (fenêtre pas plus haute) */
+#rg .lab { margin: 4px 0 2px; }
+#rg #rg-tot { margin-top: 3px !important; }
+#rg .cadre-kp { margin-top: 3px; }
