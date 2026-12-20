@@ -465,3 +465,24 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .ligne-vol .chip { padding: 5px 4px; font-size: 12px; }
 /* fenêtre du rang : texte centré dans les deux cases de l'en-tête */
 .totaux-f > div { text-align: center; align-items: center; }
+
+/* v1.19 (C102, C103, C105) : cartes du bas. Carte Masses sans titre : Masse de Base tout en haut, puis Décollage,
+   Atterrissage, Sans carburant, puis Charge Offerte restante, espacés régulièrement (place gagnée) ; barres plus épaisses,
+   « marge » plus gros. Titres des barres et libellés de Carburant / Max du jour plus gros, gras, bleu marine foncé. */
+#masses { display: flex; flex-direction: column; }
+#jauges { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; margin-bottom: 14px; } /* 14 px partout : la carte garde sa hauteur de la 1.18, l'avion ne change pas */
+#masses .masse-base { margin: 0; }
+#masses .gauge { margin: 0; }
+#masses .dispo { margin: 0; }
+.gl .nom, .inp > span { font-size: 18px; font-weight: 800; color: #0b2545; line-height: 1.15; }
+.inp .s { font-size: 11px; font-weight: 700; color: #d00000; } /* « Max … kg » rouges inchangés */
+.gb { height: 20px; border-radius: 10px; margin: 6px 6px 4px 0; }
+.fill { border-radius: 10px; }
+.trait-max { top: -5px; height: 30px; }
+.gs { font-size: 15px; }
+.dispo .titre-dispo { font-size: 18px; color: #0b2545; }
+/* petits iPad : colonne de gauche un peu plus large (prise sur la carte Masses), libellés 17 px sans couper les valeurs */
+@media (max-width: 1100px) { .main { grid-template-columns: 262px minmax(0, 1fr) 316px; } .inp > span { font-size: 17px; } }
+.inp > span { white-space: nowrap; } .inp { gap: 6px; }
+@media (min-width: 1101px) { .main { grid-template-columns: 282px minmax(0, 1fr) 360px; } } /* grands écrans : +12 px à gauche */
+.inp .v { white-space: nowrap; }

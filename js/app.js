@@ -280,10 +280,12 @@ function rendre() {
   // masses
   const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
   $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de Base</b><b class="v">${kg(c.H11)} kg</b></div>
-<div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11) + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11);
+<div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` // v1.19 (C106) : Décollage, Atterrissage, puis Sans carburant en dernier (même ordre que « Max conditions du jour »)
+  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11);
   const dispo = $('#dispo');
   dispo.classList.toggle('neg', c.T33 < 0);
-  dispo.innerHTML = `<span><b style="font-size:15px">Charge disponible</b><br><span class="note">charge offerte ${kg(c.T29)} − charge marchande ${kg(c.T31)}</span></span><b class="gros">${kg(c.T33)} kg</b>`;
+  // v1.19 (C104) : titre à l'écran seulement (la feuille imprimée garde ses mots) ; plus de petite ligne. Valeur = T33.
+  dispo.innerHTML = `<b class="titre-dispo">Charge Offerte restante</b><b class="gros">${kg(c.T33)} kg</b>`;
 
   // centrage
   const hors = controleEnveloppe(env);

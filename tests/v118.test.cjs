@@ -112,7 +112,7 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
   })));
   await p.click('#rg-a');
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.18 · Rév. 34');
+  verif('badge de version', (await p.textContent('#rev-titre')).replace(/v1\.1[89]/, 'v1.1x'), 'v1.1x · Rév. 34'); // 1.18 ou plus récent
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

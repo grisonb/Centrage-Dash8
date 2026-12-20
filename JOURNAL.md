@@ -366,3 +366,17 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Onglets de version un peu resserrés (12 px). Zone de toucher de 45 pt de haut (invisible) : un toucher juste
   au-dessus ou au-dessous d'un onglet le choisit.
 - Aucun calcul, aucune impression, rien côté NAS ne change. Erreurs du tableur toujours reproduites telles quelles.
+
+## 20/12/2026 — version 1.19
+
+- Carte Masses : plus de titre « MASSES », la bulle « Masse de Base » est tout en haut. Bulle du bas renommée
+  « Charge Offerte restante » (même valeur), sans la petite ligne « charge offerte − charge marchande ». À l'écran
+  seulement : la feuille imprimée garde ses mots.
+- Ordre des barres : Décollage, Atterrissage, puis Sans carburant ; même ordre dans « Max conditions du jour », chaque
+  case en face de sa barre. Chaque barre lit toujours son propre max.
+- Titres des barres 18 px (avant 14), libellés Carburant et Max du jour 17 px (avant 14), gras, bleu marine foncé.
+  « Max … kg » rouges inchangés.
+- Carte Masses aérée avec la place gagnée : espaces réguliers de 14 px, barres 20 px (avant 16), « marge » 15 px
+  (avant 13). Hauteur des cartes inchangée : l'avion garde sa taille. Colonne de gauche un peu plus large (262 px au
+  lieu de 228 sur iPad 9 ; 282 au lieu de 270 sur grand écran) pour que « Sans carburant » tienne sur une ligne.
+- Aucun calcul, aucune impression, rien côté NAS ne change.
