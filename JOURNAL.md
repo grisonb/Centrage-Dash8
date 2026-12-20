@@ -424,3 +424,15 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Graphique de centrage : étiquette à gauche du point quand elle dépasserait à droite, gardée dans le cadre, écartée
   des autres : toujours entière, jamais de recouvrement.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 20/12/2026 — version 1.22
+
+- Écran, 7 versions : « Charge Offerte restante » = la plus petite des 3 marges affichées sous les barres (Décollage,
+  Atterrissage, Sans carburant, chacune par rapport à sa max du jour). Rouge si négative. Exemple : décollage
+  29 000 kg pour une max du jour de 29 000 kg → 0 kg. Masses et % MAC inchangés ; la feuille imprimée garde ses
+  chiffres (charge offerte, charge disponible).
+- Fenêtre du rang moins haute (elle défilait sur l'iPad, 786 points utiles, dans le cas le plus haut : PAX,
+  bagages, clavier, 7 rangs à reproduire) : jusqu'à 4 éléments, le détail cargo est sur la même ligne que
+  « Cargo … kg » ; boutons 0 à 4, touches du clavier et espaces un peu resserrés.
+- Anciens tests (1.17 à 1.21, test général) relancés et adaptés aux changements voulus des 1.21 et 1.22.
+- Aucun changement de calcul des masses, ni de l'impression. Rien côté NAS.

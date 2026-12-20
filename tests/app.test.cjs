@@ -32,6 +32,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   await p.goto(s.url);
   await p.waitForFunction(() => window.__app);
+  // v1.21 (C117 à C119) : plus de pastille du total ; détail en colonnes, lu ici [première ligne, « nom masse · nom masse »]
+  const pastillesTxt = () => p.$$eval('#resume .pst', t => t.map(x => [x.querySelector(':scope > b').textContent, [...x.querySelectorAll('.col-d')].map(c => c.querySelector('i').textContent + ' ' + c.querySelector('b').textContent).join(' · ')].map(v => v.replace(/[\u202f\u00a0]/g, ' '))));
 
   // ---------------------------------------------------------------- écran principal
   console.log('— Écran principal');
@@ -40,7 +42,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 » (v1.20 : + immatriculation et MR / MRE)', await p.$$eval('#indicatif option', o => o.map(x => x.textContent.split(' · ')[0])), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.21 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.22 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -102,7 +104,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   let e = await etat(), c = (await calc()).c;
   verif('rangs 3, 4, 5 = 3 A + 1 E', [82, 83, 84].map(r => [e.charges.Pax['O' + r], e.charges.Pax['P' + r]]), [[3, 1], [3, 1], [3, 1]]);
   verif('masse des rangs (moteur)', [c.S82, c.S83, c.S84], [290, 290, 290]);
-  verif('résumé (v1.18 : kg dans le détail ; v1.17 C98 : 3 pastilles, charge totale passagers compris)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['12 pax 870 kg 9 ad. · 3 enf. · bag. 0 kg', 'Cargo 0 kg cab. 0 kg · CPT3 0 kg · CPT4 0 kg', '870 kg charge totale']);
+  verif('résumé (v1.18 : kg dans le détail ; v1.17 C98 : 3 pastilles, charge totale passagers compris)', await pastillesTxt(), [['12 pax 870 kg', '9 Ad 765 kg · 3 Enf 105 kg · Bag 0 kg'], ['Cargo 0 kg', 'Cab 0 kg · CPT3 0 kg · CPT4 0 kg']]);
   verif('sièges bleus A / orange E au rang 3', await p.$$eval('[data-k^="siege:0:"] rect[fill="#1d5fd1"]', t => t.length) / 2 + '/' + await p.$$eval('[data-k^="siege:0:"] rect[fill="#e07b00"]', t => t.length) / 2, '3/1');
 
   // CARGO
@@ -118,16 +120,18 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // ---- v1.3 : compteur total avion (C11) et Annuler (C12)
   console.log('— Compteur et Annuler (v1.3)');
   const totalEcran = () => p.textContent('#resume').then(t => t.replace(/\u202f/g, ' '));
-  const lireTotal = async () => (await p.textContent('#rg-total b')) + ' ' + (await p.textContent('#rg-total span'));
+  // v1.21 (C121) : case pax de la fenêtre en colonnes : « N pax X kg | A Ad · E Enf · Bag »
+  const lireTotal = async () => (await p.textContent('#rg-total > b')).replace(/[\u202f\u00a0]/g, ' ') + ' | ' + (await p.$$eval('#rg-total .col-d i', t => t.map(x => x.textContent).join(' · ')));
+  const AD_ENF = /(\d+) Ad[\d ]+kg(\d+) Enf/; // résumé de l'écran (colonnes « 9 Ad / 765 kg », « 3 Enf / 105 kg »)
   const resume0 = await totalEcran(); const e0 = await etat();
-  const [, a0, en0] = resume0.match(/(\d+) ad\. · (\d+) enf\./).map(Number);
+  const [, a0, en0] = resume0.match(AD_ENF).map(Number);
   await p.click('[data-k="rang:10"]');
   vrai('C11 plus de « N sièges » en haut', !(await p.textContent('#fenetre .entete-f')).includes('sièges'));
-  verif('C11 total avion à l\'ouverture = résumé', await lireTotal(), `${a0 + en0} pax ${a0} adulte${a0 > 1 ? 's' : ''} · ${en0} enfant${en0 > 1 ? 's' : ''}`);
+  verif('C11 total avion à l\'ouverture = résumé', await lireTotal(), `${a0 + en0} pax ${(a0 * 85 + en0 * 35).toLocaleString('fr-FR').replace(/\s/g, ' ')} kg | ${a0} Ad · ${en0} Enf · Bag`);
   await p.click('#fenetre [data-a="2"]');
   vrai('C11 +2 adultes immédiatement', (await lireTotal()).startsWith(`${a0 + en0 + 2} pax`));
   await p.click('#fenetre [data-e="1"]');
-  vrai('C11 +1 enfant immédiatement', (await lireTotal()).includes(`${en0 + 1} enfant`));
+  vrai('C11 +1 enfant immédiatement', (await lireTotal()).includes(`${en0 + 1} Enf`));
   await p.click('#fenetre [data-j="11"]'); await p.click('#fenetre [data-j="12"]');
   vrai('C11 reproduction à 2 rangs comptée avant OK', (await lireTotal()).startsWith(`${a0 + en0 + 9} pax`));
   verif('C11 rien n\'est encore enregistré', JSON.stringify((await etat()).charges), JSON.stringify(e0.charges));
@@ -142,7 +146,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C12 Annuler : résumé inchangé', await totalEcran(), resume0);
   await p.click('[data-k="rang:10"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#fenetre [data-j="11"]');
   const prevu = await lireTotal(); await p.click('#rg-ok');
-  { const [, pa, pe] = prevu.match(/(\d+) adultes? · (\d+) enfants?/); const [, ra, re] = (await totalEcran()).match(/(\d+) ad\. · (\d+) enf\./);
+  { const [, pa, pe] = prevu.match(/(\d+) Ad · (\d+) Enf/); const [, ra, re] = (await totalEcran()).match(AD_ENF);
     verif('C11 après OK, le résumé montre le total annoncé', [ra, re], [pa, pe]); }
   await p.click('[data-k="rang:10"]'); await p.click('#rg-v'); await p.click('[data-k="rang:11"]'); await p.click('#rg-v');
   await p.click('[data-k="soute:pend"]');
@@ -338,7 +342,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     ['pastille ok', 'rgb(227, 244, 230)', 'rgb(17, 17, 17)', 'rgb(26, 158, 74)']); // v1.20 (C110) : chiffres noirs
   vrai('C17 libellé et pastille sur une ligne', await p.$$eval('[data-jauge]', t => t.every(j => { const a = j.querySelector('.nom').getBoundingClientRect(), b = j.querySelector('.pastille').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 8; })));
   // C18 : vide
-  verif('C18 résumé vide (v1.18 : kg dans le détail ; v1.17 : pastilles)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['0 pax 0 kg 0 ad. · 0 enf. · bag. 0 kg', 'Cargo 0 kg cab. 0 kg · CPT3 0 kg · CPT4 0 kg', '0 kg charge totale']);
+  verif('C18 résumé vide (v1.18 : kg dans le détail ; v1.17 : pastilles)', await pastillesTxt(), [['0 pax 0 kg', '0 Ad 0 kg · 0 Enf 0 kg · Bag 0 kg'], ['Cargo 0 kg', 'Cab 0 kg · CPT3 0 kg · CPT4 0 kg']]);
 
   // C19 / C20 : fenêtre du rang avec bagages
   await p.click('[data-k="rang:2"]');
@@ -379,8 +383,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="soute:cpt3"]'); await pave('200'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('50'); await p.click('#pv-ok');
   await p.click('[data-k="soute:galley"]'); await pave('40'); await p.click('#pv-ok');
-  verif('C18 résumé : bagages, cargo (v1.17 C96 : galley compté, CPT 4 sans lest), charge totale passagers compris', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))),
-    ['6 pax 410 kg 4 ad. · 2 enf. · bag. 48 kg', 'Cargo 390 kg cab. 100 kg · galley 40 kg · CPT3 200 kg · CPT4 50 kg', '848 kg charge totale']);
+  verif('C18 résumé : bagages, cargo (v1.17 C96 : galley compté, CPT 4 sans lest), charge totale passagers compris', await pastillesTxt(),
+    [['6 pax 410 kg', '4 Ad 340 kg · 2 Enf 70 kg · Bag 48 kg'], ['Cargo 390 kg', 'Cab 100 kg · Galley 40 kg · CPT3 200 kg · CPT4 50 kg']]);
 
   // C20 : la fenêtre tient sur un iPad 9e génération (1080 × 810) sans défilement
   await p.setViewportSize({ width: 1080, height: 810 });
@@ -486,13 +490,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await ecranEntier('avion vide');
   const uneLigne = async (nom, mini = 9.5) => {
     const [h, sw, cw, fs] = await p.$eval('#resume', r => [r.getBoundingClientRect().height, r.scrollWidth, r.clientWidth, parseFloat(r.style.fontSize || getComputedStyle(r).fontSize)]);
-    vrai(`C32 ${nom} : résumé sur une ligne, tout visible (${fs} px)`, h <= 36 && sw <= cw + 1 && fs >= mini, `${Math.round(h)} px, ${sw}/${cw}, ${fs} px`);
+    vrai(`C32 ${nom} : résumé sur une ligne, tout visible (${fs} px)`, h <= 44.5 /* v1.21 (C116) : bande de 44 px */ && sw <= cw + 1 && fs >= mini, `${Math.round(h)} px, ${sw}/${cw}, ${fs} px`);
   };
   await uneLigne('vide', 12.5);
   // cas de la maquette : 25 adultes, 50 kg de bagages, 1 000 kg de fret
   await p.evaluate(() => { const e = window.__app.etat(); const ch = e.charges.Pax = {}; for (let r = 82; r <= 87; r++) ch['O' + r] = 4; ch.O88 = 1; ch.Q88 = 50; (e.bagages ??= {}).Pax = { Q88: { n: 1, p: 50 } }; ch.O101 = 1000; });
   await p.click('#versions [data-version="Pax"]');
-  verif('C32 résumé de la maquette (v1.18 : kg dans le détail ; v1.17 : pastilles)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['25 pax 2 125 kg 25 ad. · 0 enf. · bag. 50 kg', 'Cargo 1 000 kg cab. 0 kg · CPT3 1 000 kg · CPT4 0 kg', '3 175 kg charge totale']);
+  verif('C32 résumé de la maquette (v1.18 : kg dans le détail ; v1.17 : pastilles)', await pastillesTxt(), [['25 pax 2 125 kg', '25 Ad 2 125 kg · 0 Enf 0 kg · Bag 50 kg'], ['Cargo 1 000 kg', 'Cab 0 kg · CPT3 1 000 kg · CPT4 0 kg']]);
   await uneLigne('chargement courant', 10);
   await ecranEntier('chargement courant');
   // avion très chargé : 4 passagers et 4 bagages de 25 kg à tous les rangs, enfants au CO, soutes pleines, cargo
@@ -503,7 +507,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     e.carbu = { dl: 5600, etape: 4100 };
   });
   await p.click('#versions [data-version="Pax"]');
-  verif('C32 résumé chargé (v1.18 : kg dans le détail ; v1.17 : pastilles)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['61 pax 4 385 kg 45 ad. · 16 enf. · bag. 1 500 kg', 'Cargo 3 445 kg cab. 1 234 kg · galley 227 kg · pend. 42 kg · CPT3 1 708 kg · CPT4 234 kg', '9 330 kg charge totale']);
+  verif('C32 résumé chargé (v1.18 : kg dans le détail ; v1.17 : pastilles)', await pastillesTxt(), [['61 pax 4 385 kg', '45 Ad 3 825 kg · 16 Enf 560 kg · Bag 1 500 kg'], ['Cargo 3 445 kg', 'Cab 1 234 kg · Galley 227 kg · Pend 42 kg · CPT3 1 708 kg · CPT4 234 kg']]);
   await uneLigne('avion très chargé');
   await ecranEntier('avion très chargé (alertes du tableur affichées)');
   await capture('13-ipad9-charge');
@@ -548,7 +552,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('C38 ligne avion : avion (v1.20 : immatriculation sous le bouton), versions, résumé', await p.$$eval('.ligne-vol > *', t => t.map(x => x.id || [...x.children].map(c => c.id).join('+'))), ['sel-txt+indicatif+immat', 'versions', 'resume']);
   verif('C38 trajet, vol, date, équipage dans la barre du haut', await p.$$eval('#vol-haut input', t => t.map(x => x.id)), ['trajet', 'vol', 'date', 'equipage']);
   vrai('C38 versions plus rectangulaires (arrondi 6, v1.20 : 8), indisponibles en pointillés', await p.evaluate(() => { const c = [...document.querySelectorAll('#versions .chip')]; return c.every(x => getComputedStyle(x).borderTopLeftRadius === '8px') && c.filter(x => x.disabled).every(x => getComputedStyle(x).borderTopStyle === 'dashed'); }));
-  vrai('C38 résumé sur une ligne à droite de la ligne avion', await p.evaluate(() => { const r = document.querySelector('#resume').getBoundingClientRect(), v = document.querySelector('#versions').getBoundingClientRect(); return r.left >= v.right && r.height <= 36; }));
+  vrai('C38 résumé sur une ligne à droite de la ligne avion', await p.evaluate(() => { const r = document.querySelector('#resume').getBoundingClientRect(), v = document.querySelector('#versions').getBoundingClientRect(); return r.left >= v.right && r.height <= 44.5; })); // v1.21 (C116) : bande de 44 px
   vrai('Avion bord à bord : cadre blanc presque d\'un bord à l\'autre', await p.evaluate(() => { const r = document.querySelector('#cabine svg').getBoundingClientRect(); return r.left <= 12 && r.right >= innerWidth - 12; }), await p.evaluate(() => JSON.stringify(document.querySelector('#cabine svg').getBoundingClientRect())));
   const zone = sel => p.$eval(sel, z => { const r = (z.querySelector('rect.hit') || z.querySelector('rect') || z).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
   const zs = await zone('[data-k="siege:5:0"]'), zi = await zone('[data-k="siege:5:1"]');
@@ -649,7 +653,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.21 vue plus récente que 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.21' && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.22 vue plus récente que 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.22' && plus(VERSION, '1.21') && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
@@ -849,7 +853,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="siege:3:0"]');
   vrai('C36 toucher un siège bagage : fenêtre du siège (le bagage n\'est pas perdu)', await p.locator('#sg').count() === 1 && (await etats(3)) === 'BvBA');
   await p.click('#sg-a');
-  verif('C36 résumé : bagages des sièges (v1.18 : kg dans le détail ; v1.17 : pastilles)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['3 pax 205 kg 2 ad. · 1 enf. · bag. 35 kg', 'Cargo 0 kg cab. 0 kg · CPT3 0 kg · CPT4 0 kg', '240 kg charge totale']);
+  verif('C36 résumé : bagages des sièges (v1.18 : kg dans le détail ; v1.17 : pastilles)', await pastillesTxt(), [['3 pax 205 kg', '2 Ad 170 kg · 1 Enf 35 kg · Bag 35 kg'], ['Cargo 0 kg', 'Cab 0 kg · CPT3 0 kg · CPT4 0 kg']]);
 
   // « + » sous chaque rang
   const plus = await p.evaluate(() => [...document.querySelectorAll('.plus')].map(g => { const c = g.querySelector('circle').getBoundingClientRect(), r = g.querySelector('rect').getBoundingClientRect();

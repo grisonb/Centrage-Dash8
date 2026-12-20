@@ -233,6 +233,9 @@ function pastilles() {
     + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span class="det">${colonnes(detailCargo(d, t).map(([n, v]) => [nomCourt(n), v]))}</span></span>`;
 }
 
+/** v1.22 (C124) : plus petite des marges Décollage, Atterrissage, Sans carburant (max du jour − masse). */
+function chargeOfferteRestante(c) { return Math.min(c.D40 - c.H39, c.D44 - c.H43, c.D36 - c.H35); }
+
 function jauge(nom, masse, max, rouge, base = 0, struct = max) {
   const marge = max - masse;
   const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
@@ -307,9 +310,11 @@ function rendre() {
 <div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` // v1.19 (C106) : Décollage, Atterrissage, puis Sans carburant en dernier (même ordre que « Max conditions du jour »)
   + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11, m.struct.tow) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11, m.struct.ldw) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11, m.struct.zfw);
   const dispo = $('#dispo');
-  dispo.classList.toggle('neg', c.T33 < 0);
-  // v1.19 (C104) : titre à l'écran seulement (la feuille imprimée garde ses mots) ; plus de petite ligne. Valeur = T33.
-  dispo.innerHTML = `<b class="titre-dispo">Charge Offerte restante</b><b class="gros">${kg(c.T33)} kg</b>`;
+  // v1.22 (C124) : à l'écran, Charge Offerte restante = la plus petite des 3 marges affichées sous les barres
+  // (Décollage, Atterrissage, Sans carburant, chacune par rapport à sa max du jour). La feuille imprimée ne change pas.
+  const reste = chargeOfferteRestante(c);
+  dispo.classList.toggle('neg', reste < 0);
+  dispo.innerHTML = `<b class="titre-dispo">Charge Offerte restante</b><b class="gros">${kg(reste)} kg</b>`;
 
   // centrage
   const hors = controleEnveloppe(env);
@@ -520,7 +525,7 @@ function fenetreRang(i) {
     const lignes = []; for (let k = 0; k < dc.length; k += parLigne) lignes.push(`<span class="det">${colonnes(dc.slice(k, k + parLigne))}</span>`);
     const l2 = [t.rangs.length ? `${t.rangs.length > 1 ? 'rangs' : 'rang'} ${plagesRangs(t.rangs)}` : '', t.lest ? `lest ${kg(t.lest)} kg non compté` : ''].filter(Boolean).join(' · ');
     return `<div class="total-avion" id="rg-total"><b>${t.a + t.e} pax ${kg(t.paxKg)} kg</b><span class="det">${colonnes(detailPax(t))}</span></div>`
-      + `<div class="total-cargo" id="rg-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span id="rg-cargo-det">${lignes.join('')}</span>${l2 ? `<span id="rg-cargo-l2" class="l2">${l2}</span>` : ''}</div>`;
+      + `<div class="total-cargo${dc.length <= 4 ? ' en-ligne' : ''}" id="rg-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span id="rg-cargo-det">${lignes.join('')}</span>${l2 ? `<span id="rg-cargo-l2" class="l2">${l2}</span>` : ''}</div>`;
   }
   const majEntete = () => { zone.querySelector('.totaux-f').innerHTML = entete(); };
   // pendant la frappe du poids : mise à jour sur place (le pavé reste branché)

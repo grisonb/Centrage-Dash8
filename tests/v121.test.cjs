@@ -146,8 +146,8 @@ const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'A
   const mr = await bande();
   vrai('Pax MR (M73) pire cas : page sans défilement, rien de coupé', mr.page && !mr.coupe.length && !mr.chev, JSON.stringify(mr));
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.21 · Rév. 34');
-  vrai('1.21 plus récente que 1.20', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.20')]; return VERSION === '1.21' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
+  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  vrai('1.21 plus récente que 1.20', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.20')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

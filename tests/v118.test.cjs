@@ -33,6 +33,8 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
     await p.reload(); await p.waitForFunction(() => window.__app);
   };
   const sp = t => t.replace(/\u202f/g, ' ');
+  // v1.21 (C118) : détail en colonnes (nom au-dessus, masse dessous), lu ici « nom masse · nom masse »
+  const detTxt = () => p.$eval('#pst-cargo .det', d => [...d.querySelectorAll('.col-d')].map(c => c.querySelector('i').textContent + ' ' + c.querySelector('b').textContent).join(' · ')).then(sp);
   // mesure complète de la bande et des pastilles
   const mesure = () => p.evaluate(() => {
     const R = x => x.getBoundingClientRect(), r1 = v => Math.round(v * 10) / 10;
@@ -45,33 +47,35 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
       haut: ps.map(x => r1(R(x).height)), b: parseFloat(getComputedStyle(ps[0].querySelector('b')).fontSize),
       det: parseFloat(getComputedStyle(ps[1].querySelector('span')).fontSize),
       centre: ps.every(x => ['b', 'span'].every(t => getComputedStyle(x.querySelector(t)).textAlign === 'center' || getComputedStyle(x).textAlign === 'center') && centre(x.querySelector('b'), x) < 1.5 && centre(x.querySelector('span'), x) < 1.5),
+      // v1.21 (C117, C118) : pastilles de 50 px, détail en colonnes (nom + masse : 2 lignes de texte, une seule rangée de colonnes)
       margeHaut: Math.min(...ps.map(x => R(x.querySelector('b')).top - R(x).top)), margeBas: Math.min(...ps.map(x => R(x).bottom - R(x.querySelector('span')).bottom)),
-      uneLigne: ps.every(x => R(x.querySelector('span')).height < parseFloat(getComputedStyle(x.querySelector('span')).fontSize) * 1.6),
+      uneLigne: ps.every(x => R(x.querySelector('span')).height < parseFloat(getComputedStyle(x.querySelector('span')).fontSize) * 2.6),
       chevauche: R(ps[0]).left < vers.right - 0.5, sortDroite: R(ps[ps.length - 1]).right > R(document.querySelector('.card.vol')).right,
-      sousEtiquettes: Math.max(...ps.map(x => R(x).bottom)) <= Math.min(svg.top + 8, ...textes) + 0.5,
-      avion: r1(svg.height), bandeMeme: (void h0, Math.abs(h1 - 35) <= 0.5) /* v1.20 : bande toujours de 35 px */, page: document.documentElement.scrollHeight <= innerHeight,
+      // v1.21 : textes du dessin situés sous les pastilles (même largeur) ; les pastilles s'arrêtent au-dessus
+      sousEtiquettes: ps.every(x => { const q = R(x); return [...document.querySelectorAll('#cabine svg text')].filter(t => t.textContent.trim() && R(t).left < q.right && q.left < R(t).right).every(t => q.bottom <= R(t).top + 2.5); }) && (void textes, true),
+      avion: r1(svg.height), bandeMeme: (void h0, Math.abs(h1 - 44) <= 0.5) /* v1.21 (C116) : bande toujours de 44 px */, page: document.documentElement.scrollHeight <= innerHeight,
     };
   });
 
   console.log('— C99 : « kg » après chaque valeur du détail cargo');
   await charger(etape('Pax', 'MILAN 80', EXEMPLE));
-  verif('détail cargo (exemple de la capture)', sp(await p.$eval('#pst-cargo span', x => x.textContent)), 'cab. 480 kg · CPT3 1 000 kg · CPT4 0 kg');
+  verif('détail cargo (exemple de la capture)', await detTxt(), 'Cab 480 kg · CPT3 1 000 kg · CPT4 0 kg'); // v1.21 : majuscule, sans point
   const tres = { ...EXEMPLE, O99: 200, O100: 300, O98: 40, O102: 400 };
   await charger(etape('Pax', 'MILAN 80', tres));
-  const detTres = sp(await p.$eval('#pst-cargo span', x => x.textContent));
-  verif('très chargé : tous les éléments, chacun avec « kg »', detTres, 'cab. 480 kg · galley 200 kg · CPT2 300 kg · pend. 40 kg · CPT3 1 000 kg · CPT4 400 kg');
+  const detTres = await detTxt();
+  verif('très chargé : tous les éléments, chacun avec « kg »', detTres, 'Cab 480 kg · Galley 200 kg · CPT2 300 kg · Pend 40 kg · CPT3 1 000 kg · CPT4 400 kg');
   const mT = await mesure();
   vrai('très chargé : une seule ligne, rien ne chevauche les onglets, page sans défilement', mT.uneLigne && !mT.chevauche && !mT.sortDroite && mT.bandeMeme && mT.page, JSON.stringify(mT));
   vrai('très chargé : détail ≥ 8 px, gros chiffre ≥ 13 px', mT.det >= 8 && mT.b >= 13, `détail ${mT.det} px, chiffre ${mT.b} px`);
   await charger(etape('Fret', 'MILAN 80', FRET));
-  verif('Fret : palettes et soutes avec « kg »', sp(await p.$eval('#pst-cargo span', x => x.textContent)), 'pend. 40 kg · pal. 17 500 kg · CPT3 900 kg · CPT4 300 kg');
+  verif('Fret : palettes et soutes avec « kg »', await detTxt(), 'Pend 40 kg · Pal 17 500 kg · CPT3 900 kg · CPT4 300 kg');
 
   console.log('— C100 / C101 : texte centré, pastilles plus hautes, avion inchangé');
   for (const [nom, e] of [['pax', etape('Pax', 'MILAN 80', EXEMPLE)], ['fret', etape('Fret', 'MILAN 80', FRET)]]) {
     await charger(e); const m = await mesure();
     vrai(`${nom} : gros chiffre et détail centrés dans les 3 pastilles`, m.centre);
-    vrai(`${nom} : pastilles 45 px de haut (1.17 : 26 à 33), gros chiffre 20 px (1.17 : 12 à 17)`, m.haut.every(h => h >= 44) && m.b === 20, `${m.haut} ; ${m.b} px ; détail ${m.det} px`);
-    vrai(`${nom} : détail non coupé (marge en haut ≥ 2, en bas ≥ 3)`, m.margeHaut >= 2 && m.margeBas >= 3 && m.uneLigne, `haut ${m.margeHaut}, bas ${m.margeBas}`);
+    vrai(`${nom} : pastilles 50 px de haut (v1.21 ; 1.17 : 26 à 33), gros chiffre 20 px (1.17 : 12 à 17)`, m.haut.every(h => h >= 49) && m.b === 20, `${m.haut} ; ${m.b} px ; détail ${m.det} px`);
+    vrai(`${nom} : détail non coupé (v1.21 : pastilles de 50 px, marge en haut et en bas ≥ 1)`, m.margeHaut >= 1 && m.margeBas >= 1 && m.uneLigne, `haut ${m.margeHaut}, bas ${m.margeBas}`);
     vrai(`${nom} : sous les étiquettes de l'avion, bande même hauteur`, m.sousEtiquettes && m.bandeMeme && m.page && !m.chevauche);
     verif(`${nom} : hauteur de l'avion inchangée`, m.avion, AVION117[nom]);
   }
@@ -90,7 +94,7 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
     const ch = pire[v.startsWith('Pax') ? 'Pax' : v.startsWith('Combi') ? 'Combi' : v];
     for (const av of avions) {
       await charger(etape(v, av, ch)); if (await p.isVisible('#indispo')) continue;
-      const m = await mesure(), det = sp(await p.$eval('#pst-cargo span', x => x.textContent));
+      const m = await mesure(), det = await detTxt();
       const elements = det.split(' · '), avecKg = elements.every(x => / kg$/.test(x));
       vrai(`${v} ${av.replace('MILAN ', 'M')} : détail ${elements.length} éléments avec kg, 1 ligne, rien ne chevauche, avion et page OK`, avecKg && m.uneLigne && !m.chevauche && !m.sortDroite && m.bandeMeme && m.page && m.sousEtiquettes, `chiffre ${m.b} px, détail ${m.det} px`);
       break;
@@ -103,9 +107,12 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
   console.log('— C100 : en-tête de la fenêtre du rang centré');
   await charger(etape('Pax', 'MILAN 80', EXEMPLE));
   await p.click('[data-k="rang:15"].plus'); await p.locator('#rg').waitFor();
-  vrai('cases pax et cargo : chaque ligne centrée dans sa case', await p.evaluate(() => ['#rg-total', '#rg-cargo'].every(sel => {
+  // v1.21 (C121) / v1.22 : total et colonnes sur une même ligne dans la case pax (et dans la case cargo jusqu'à 4
+  // éléments) : c'est l'ensemble (total, colonnes, petite ligne) qui est centré dans sa case
+  vrai('cases pax et cargo : contenu centré dans sa case', await p.evaluate(() => ['#rg-total', '#rg-cargo'].every(sel => {
     const c = document.querySelector(sel), r = c.getBoundingClientRect(), m = (r.left + r.right) / 2;
-    return [...c.children].every(x => { const q = x.getBoundingClientRect(); return Math.abs((q.left + q.right) / 2 - m) < 1.5; });
+    const q = [...c.querySelectorAll(':scope > b, .col-d, .l2')].map(x => x.getBoundingClientRect());
+    return Math.abs((Math.min(...q.map(x => x.left)) + Math.max(...q.map(x => x.right))) / 2 - m) < 1.5;
   })));
   await p.click('#rg-a');
 

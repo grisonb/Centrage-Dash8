@@ -47,7 +47,8 @@ const ORDRE = ['Décollage', 'Atterrissage', 'Sans carburant'];
   vrai('Masse de Base tout en haut de la carte', await p.evaluate(() => { const k = document.querySelector('#masses').getBoundingClientRect(), m = document.querySelector('#masse-base').getBoundingClientRect(); return m.top - k.top <= 14 && document.querySelector('#jauges').firstElementChild.id === 'masse-base'; }));
   const R = await p.evaluate(() => { const c = window.__app.calcul().c; return { T33: c.T33, H39: c.H39, H43: c.H43, H35: c.H35, D40: c.D40, D44: c.D44, D36: c.D36 }; });
   const kg = v => Math.round(v).toLocaleString('fr-FR').replace(/\s/g, ' ');
-  verif('« Charge Offerte restante » avec la valeur du tableur (T33), plus de petite ligne', await p.evaluate(() => [document.querySelector('#dispo .titre-dispo').textContent, document.querySelector('#dispo .gros').textContent.replace(/\s/g, ' '), !document.querySelector('#dispo .note'), !/charge offerte \d|charge marchande/i.test(document.querySelector('#dispo').textContent)]), ['Charge Offerte restante', `${kg(R.T33)} kg`, true, true]);
+  // v1.22 (C124) : à l'écran, valeur = la plus petite des 3 marges (et plus T33)
+  verif('« Charge Offerte restante » = plus petite des 3 marges (v1.22), plus de petite ligne', await p.evaluate(() => [document.querySelector('#dispo .titre-dispo').textContent, document.querySelector('#dispo .gros').textContent.replace(/\s/g, ' '), !document.querySelector('#dispo .note'), !/charge offerte \d|charge marchande/i.test(document.querySelector('#dispo').textContent)]), ['Charge Offerte restante', `${kg(Math.min(R.D40 - R.H39, R.D44 - R.H43, R.D36 - R.H35))} kg`, true, true]);
 
   console.log('— C106 : ordre des barres et des cases max, chaque barre avec son max');
   verif('ordre des barres', await p.$$eval('[data-jauge]', t => t.map(x => x.dataset.jauge)), ORDRE);

@@ -569,3 +569,16 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #jauges .hors-jour { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 10px 10px 0;
   background: repeating-linear-gradient(-45deg, #e6e9ee 0 4px, #cfd5dd 4px 7px); }
 #jauges .fill { position: relative; z-index: 1; }
+
+/* ===== v1.22 ===== */
+/* fenêtre du rang moins haute (iPad : 786 points utiles, scénario le plus haut : PAX, bagages, clavier, 7 rangs à
+   reproduire) : 4 éléments cargo ou moins sur la même ligne que « Cargo … kg » ; boutons 0 à 4 et touches un peu moins
+   hauts ; espaces entre les rubriques resserrés */
+#rg .total-cargo.en-ligne { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 14px; }
+#rg .total-cargo.en-ligne > .l2 { grid-column: 1 / -1; text-align: center; }
+#rg .total-cargo.en-ligne .det { margin-top: 0; }
+#rg .nbt { padding: 7px 0; }
+#rg .cadre-kp .kp button { height: 56px; }
+#rg .bascule button { padding: 6px 8px; }
+#rg .ch { padding: 5px 4px; }
+#rg .lab { margin: 3px 0 1px; }
