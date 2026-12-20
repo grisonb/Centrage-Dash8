@@ -7,13 +7,13 @@ import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
 import { svgCabine, siegeMini, SERRE_MAX, hauteurVue } from './cabine.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
-import { alertesTableur } from './alertes.js';
 import {
   DEF, AVIONS, nouvelEtat, charges, maxJour, saisiesMoteur, saisiesFeuille, etapeSuivante,
   immat, mrMre, versionDisponible,
 } from './etat.js';
 import * as Stock from './stockage.js';
 import * as Missions from './missions.js';
+import * as Doc from './sauvegarde.js';
 import { formater, completerFdm } from './saisie.js';
 import * as Sync from './synchro.js';
 import { maxSoute } from './soutes-max.js';
@@ -76,7 +76,7 @@ function noterVersion() {
 }
 function sauver() {
   noterVersion();
-  try { Stock.enregistrer(E); } catch (_) { toast('Mémoire de l\'iPad pleine : supprime une ancienne mission (menu ☰, Changer de mission).', 8000); }
+  try { Stock.enregistrer(E); } catch (_) { toast('Mémoire de l\'iPad pleine : supprime une ancienne mission (menu ☰, Charger Mission).', 8000); }
 }
 function toast(t, ms = 3500) {
   const el = $('#toast'); el.textContent = t; el.hidden = false;
@@ -236,7 +236,7 @@ function pastilles() {
 /** v1.22 (C124) : plus petite des marges Décollage, Atterrissage, Sans carburant (max du jour − masse). */
 function chargeOfferteRestante(c) { return Math.min(c.D40 - c.H39, c.D44 - c.H43, c.D36 - c.H35); }
 
-function jauge(nom, masse, max, rouge, echelle, struct = max) {
+function jauge(nom, masse, max, rouge, echelle, struct = max, maxRouge = false) {
   const marge = max - masse;
   const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
   const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
@@ -249,15 +249,19 @@ function jauge(nom, masse, max, rouge, echelle, struct = max) {
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge
   const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
   // v1.24 : la ligne des masses finit au bout de SA barre (le « x » de « max » au niveau du bout de la barre)
-  return `<div class="gauge" data-jauge="${nom}"><div class="gl" style="padding-right:calc((100% - 6px) * ${(1 - long).toFixed(5)} + 6px)"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
+  // v1.25 (C133) : la ligne « marge … · max structurale … » aussi
+  // v1.25 (C126) : masse au-dessus de la max du jour (barre rouge) : barre et pastille clignotent lentement (classe alerte) ;
+  // (C127) max du jour en rouge dans le tableur : « / … kg max » encadré et clignotant
+  const finBarre = `padding-right:calc((100% - 6px) * ${(1 - long).toFixed(5)} + 6px)`;
+  return `<div class="gauge${etat === 'rouge' ? ' alerte' : ''}" data-jauge="${nom}"><div class="gl" style="${finBarre}"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx${maxRouge ? ' alerte' : ''}">/ ${kg(max)} kg max</span></span></div>
 <div class="gb" style="width:calc((100% - 6px) * ${long.toFixed(5)})">${lt < 100 ? `<span class="hors-jour" style="left:${lt}%"></span>` : ''}<div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max" style="left:calc(${lt}% - 2px)"></span></div>
-<div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b> · max structurale ${kg(struct)} kg</div></div>`;
+<div class="gs" style="${finBarre}">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b> · max structurale ${kg(struct)} kg</div></div>`;
 }
 
 // v1.20 (C108) : ligne courte du bandeau « Hors enveloppe » (mêmes noms que le graphique), la limite reste lisible.
 // Le texte complet est dans la fenêtre qui s'ouvre au toucher.
 function horsCourt(t) {
-  const nom = { 'Décollage': 'D/L', 'Atterrissage': 'ATT', 'Sans carburant': 'ZFW' };
+  const nom = { 'Décollage': 'D/L', 'Atterrissage': 'ATT', 'Sans Carburant': 'ZFW' };
   let m = t.match(/^(.+?) : centrage (.+?) % trop (avant|arrière) \(limite (?:avant|arrière) (.+?) %\)$/);
   if (m) return `${nom[m[1]] || m[1]} ${m[2]} % trop ${m[3]} (limite ${m[4]} %)`;
   m = t.match(/^(.+?) : masse (\d+) kg au-dessus de l'enveloppe \((\d+) kg\)$/);
@@ -290,12 +294,14 @@ function rendre() {
   $('#principal').hidden = !R.ok;
   if (!R.ok) {
     $('#indispo').textContent = `${R.message} Choisis une autre version ou un autre avion.`;
-    $('#cabine').innerHTML = ''; $('#alertes-tableur').hidden = true; $('#resume').innerHTML = '';
+    $('#cabine').innerHTML = ''; $('#resume').innerHTML = '';
     return;
   }
-  const { c, rouges, lire, env } = R;
+  const { c, rouges, env } = R;
   dessinerCabine(serreAvion); // v1.16 : même resserrement qu'avant ; ajusterAvion le corrige seulement s'il le faut
   $('#resume').innerHTML = pastilles();
+  // v1.25 (C127) : charge cargo totale trop élevée (cases rouges du tableur H31 / T26) : pastille Cargo rouge, clignotante
+  $('#pst-cargo').classList.toggle('alerte', rouges.has('H31') || rouges.has('T26'));
   ajusterResume();
 
   // carburant et max du jour
@@ -312,33 +318,29 @@ function rendre() {
   const echelle = Math.max(m.struct.tow, m.struct.ldw, m.struct.zfw); // v1.23 (C125) : échelle commune des 3 barres // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
   $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de Base</b><b class="v">${kg(c.H11)} kg</b></div>
 <div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` // v1.19 (C106) : Décollage, Atterrissage, puis Sans carburant en dernier (même ordre que « Max conditions du jour »)
-  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), echelle, m.struct.tow) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), echelle, m.struct.ldw) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), echelle, m.struct.zfw);
+  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), echelle, m.struct.tow, rouges.has('D40')) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), echelle, m.struct.ldw, rouges.has('D44'))
+  + jauge('Sans Carburant', c.H35, c.D36, rouges.has('H35'), echelle, m.struct.zfw, rouges.has('D36')); // v1.25 (C129) : « Sans Carburant »
   const dispo = $('#dispo');
   // v1.22 (C124) : à l'écran, Charge Offerte restante = la plus petite des 3 marges affichées sous les barres
   // (Décollage, Atterrissage, Sans carburant, chacune par rapport à sa max du jour). La feuille imprimée ne change pas.
   const reste = chargeOfferteRestante(c);
   dispo.classList.toggle('neg', reste < 0);
+  dispo.classList.toggle('alerte', reste < 0); // v1.25 (C126) : négative : la case clignote lentement
   dispo.innerHTML = `<b class="titre-dispo">Charge Offerte restante</b><b class="gros">${kg(reste)} kg</b>`;
 
   // centrage
   const hors = controleEnveloppe(env);
   $('#mac-dl span').textContent = pct(c.AK45); $('#mac-att span').textContent = pct(c.AK46);
-  $('#mac-dl').classList.toggle('hors', hors.some(t => t.startsWith('Décollage')));
-  $('#mac-att').classList.toggle('hors', hors.some(t => t.startsWith('Atterrissage')));
+  // v1.25 (C126) : case % MAC hors enveloppe : rouge, clignote lentement
+  for (const [id, nom] of [['#mac-dl', 'Décollage'], ['#mac-att', 'Atterrissage']]) { const h = hors.some(t => t.startsWith(nom)); $(id).classList.toggle('hors', h); $(id).classList.toggle('alerte', h); }
   $('#graphe').innerHTML = svgEnveloppe(env);
   $('#verdict').innerHTML = hors.length ? `<div class="ko">⚠ Hors enveloppe${hors.map(t => `<div>${echap(horsCourt(t))}</div>`).join('')}</div>` : `<div class="ok">✓ Dans l'enveloppe</div>`;
   // une ligne par limite franchie (l'écran doit tenir sur l'iPad) ; toucher montre le texte complet
   $('#verdict').onclick = hors.length ? () => ouvrir(`<div class="entete-f"><h2>Hors enveloppe</h2></div><ul class="liste-al">${hors.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
 <div class="actions"><button class="act annuler" id="hv-f" style="flex:1">Fermer</button></div>`).querySelector('#hv-f').onclick = fermer : null;
 
-  // alertes du tableur
-  const al = alertesTableur(rouges, lire);
-  const zone = $('#alertes-tableur');
-  zone.hidden = !al.length;
-  // une seule ligne (l'écran doit tenir sur l'iPad) ; toucher la ligne montre la liste complète
-  zone.innerHTML = al.length ? `<b>⚠ Cases rouges du tableur (${al.length}) :</b> ${al.map(echap).join(' · ')}` : '';
-  zone.onclick = () => ouvrir(`<div class="entete-f"><h2>Cases rouges du tableur</h2></div><ul class="liste-al">${al.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
-<div class="actions"><button class="act annuler" id="al-f" style="flex:1">Fermer</button></div>`).querySelector('#al-f').onclick = fermer;
+  // v1.25 (C127) : plus de bandeau « Cases rouges du tableur » : chaque alerte se voit sur sa case (barre et pastille,
+  // % MAC, max du jour, pastille Cargo, case du compartiment ou du rang sur le dessin)
   ajusterAvion();
 }
 // v1.11 (C59) : l'avion garde sa hauteur ; seulement si la page dépassait l'écran (iPad plus larges, où les textes des
@@ -814,7 +816,8 @@ function rendreListe() {
     const r = resumeEtape(x), vide = Sync.estVide(x), ici = x.id === E.id;
     const detail = vide ? 'vide' : `${r.pax} pax${r.dl !== null ? ` · D/L ${kg(r.dl)} kg` : ''}`;
     return `<div data-id="${x.id}" class="etape-l${ici ? ' actuelle' : ''}"><b class="n-l">${nE(x, i)}</b><span class="q"><span class="t-l">${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')}</span> <span class="d-l">· ${detail}${ici ? ' · <b class="marque ouvert">ouverte</b>' : ''}</span><br><span class="note">${echap(x.date || 'sans date')} · ${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</span></span>`
-      + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + ins(i + 1);
+      // v1.25 (C132) : plus de « Insérer une étape ici » après la dernière étape (doublon de « + Nouvelle étape »)
+      + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + (i < t.length - 1 ? ins(i + 1) : '');
   }).join('');
   z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = surSaVersion(x); sauver(); } fermer(); rendre(); });
   z.querySelectorAll('[data-inserer]').forEach(b => b.onclick = () => {
@@ -922,6 +925,7 @@ function rendreMenu() {
   if (document.activeElement !== $('#m-fdm')) $('#m-fdm').value = mo.fdm || ''; // v1.13 : FDM de la mission ouverte
   noteMdp(); // v1.12 (C65) : le mot de passe enregistré n'est jamais remis dans la case
   $('#m-mission').textContent = Missions.nomAffiche(mo);
+  $('#m-nonsauve').hidden = !Doc.nonSauvegardee(mo.id); // v1.25 (C131) : « ● non sauvegardé »
   $('#m-mission-nom').textContent = mo.fdm && mo.nom ? mo.nom : ''; // ancien nom, en petit, sous le nom FDM
   const rm = resumeMission(mo); // v1.14 (maquette) : « 4 étapes · LFTW → LFTW · 17/12/26 »
   $('#m-mission-info').textContent = `${rm.et.length} étape${rm.et.length > 1 ? 's' : ''} · ${rm.trajet} · ${rm.date}`;
@@ -1009,6 +1013,7 @@ function finEchange() {
 async function lancerExport() {
   if (echange) return;
   const mission = M();
+  if (!sauvegarderMission(false)) return; // v1.25 (C131) : Exporter sauvegarde d'abord la mission sur l'iPad
   if (!Sync.fdmValide(mission.fdm)) { toast('Saisis un n° de FDM avant d\'exporter : rien n\'est envoyé.', 5000); rendreMenu(); return; }
   debutEchange('Export en cours…');
   try {
@@ -1020,6 +1025,7 @@ async function lancerExport() {
       note: 'Annuler : rien n\'est envoyé (tu peux d\'abord importer sa version).', oui: 'Remplacer' }) });
     if (res.annule) { toast('Export annulé : rien n\'a été envoyé.'); return; }
     oublierNouvelle();
+    try { Doc.sauvegarder(mission.id); } catch (_) { /* rien : sauvegardée juste avant l'envoi */ }
     E = Stock.lire(E.id) || E; rendre();
     toast(`Mission exportée : ${pluriel(res.envoyees, 'étape')}${res.supprimees ? `, ${res.supprimees} supprimée${res.supprimees > 1 ? 's' : ''} sur le NAS` : ''}.`);
   } catch (err) {
@@ -1035,11 +1041,14 @@ async function lancerImport() {
   try {
     sauver();
     const nAvant = numero(E);
+    // v1.25 (C131) : des modifications non sauvegardées sont toujours aussi « non exportées » (Exporter sauvegarde d'abord) :
+    // la confirmation ci-dessous les couvre (rien à perdre : pas de question)
     const res = await Sync.importer({ mission, confirmerPerte: () => fenetreConfirmer({
       titre: 'Importer ?', texte: 'Tes modifications depuis ton dernier export seront perdues. Importer quand même ?', oui: 'Importer quand même' }) });
     if (res.rien) { toast(`Rien n'a encore été exporté pour la FDM ${mission.fdm} : rien ne change.`, 5000); return; }
     if (res.annule) { toast('Import annulé : rien n\'a changé.'); return; }
     oublierNouvelle();
+    try { Doc.sauvegarder(mission.id); } catch (_) { /* rien */ } // v1.25 (C131) : mission importée = sauvegardée
     // on reste sur l'étape de même n° si elle existe, sinon la 1re
     const t = trierEtapes(Missions.etapesDe(mission.id));
     E = surSaVersion((nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission));
@@ -1096,7 +1105,7 @@ function fenetreFdmPris(f, autre) {
 <p class="msg-mission">Le n° de FDM ${echap(f)} est déjà celui d'une autre mission de cet iPad : « ${echap(Missions.nomAffiche(autre))} ». Deux missions ne peuvent pas avoir le même n° de FDM.</p>
 <div class="actions"><button class="act ok" id="fp-ouvrir">Ouvrir cette mission</button><button class="act annuler" id="fp-f">Fermer</button></div>`);
   fe.querySelector('#fp-f').onclick = fermer;
-  fe.querySelector('#fp-ouvrir').onclick = () => { fermer(); ouvrirMission(autre.id); };
+  fe.querySelector('#fp-ouvrir').onclick = () => { fermer(); avantDeQuitter(() => ouvrirMission(autre.id)); };
 }
 
 // ------------------------------------------------------------ missions (v1.13, C69)
@@ -1114,7 +1123,7 @@ function ouvrirMission(id) {
 }
 function fenetreMissions() {
   fermerMenu();
-  const f = ouvrir(`<div class="entete-f"><h2>Changer de mission</h2></div><div id="mi-liste" class="m-liste missions defile"></div>
+  const f = ouvrir(`<div class="entete-f"><h2>Charger Mission</h2></div><div id="mi-liste" class="m-liste missions defile"></div>
 <div class="actions"><button class="act neutre" id="mi-n" style="flex:1">+ Nouvelle mission</button><button class="act annuler" id="mi-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#mi-f').onclick = fermer;
   f.querySelector('#mi-n').onclick = fenetreNouvelleMission;
@@ -1154,7 +1163,7 @@ function fenetreSupprimerMission(id) {
 <p class="msg-mission"><b>${echap(Missions.nomAffiche(m))}</b> et ${n > 1 ? `ses ${n} étapes seront effacées` : n ? 'son étape sera effacée' : 'elle sera effacée'} de cet iPad. Rien n'est effacé sur le NAS.</p>
 <div class="actions"><button class="act annuler" id="ms-oui">Supprimer</button><button class="act neutre" id="ms-non">Annuler</button></div>`, 'centree');
   f.querySelector('#ms-non').onclick = fenetreMissions;
-  f.querySelector('#ms-oui').onclick = () => { Sync.oublierMission(m.fdm); Missions.supprimer(id); toast('Mission supprimée de cet iPad.'); fenetreMissions(); };
+  f.querySelector('#ms-oui').onclick = () => { Sync.oublierMission(m.fdm); Missions.supprimer(id); Doc.oublier(id); toast('Mission supprimée de cet iPad.'); fenetreMissions(); };
 }
 function fenetreRenommer(id) {
   const m = Missions.lireMission(id);
@@ -1203,11 +1212,45 @@ function fenetreNouvelleMission() {
     sauver(); // l'étape quittée reste telle quelle dans sa mission
     const m = Missions.creer({ nom, fdm: fd });
     E = etapeVide(m); // étape 1/1 : avion et version de la mission précédente, le reste vide
-    sauver(); fermer(); rendre(); majPastille();
+    sauver(); try { Doc.sauvegarder(m.id); } catch (_) { /* rien */ } // v1.25 (C131) : nouvelle mission = sauvegardée (vide)
+    fermer(); rendre(); majPastille();
     toast(`Nouvelle mission : ${Missions.nomAffiche(m)}.`);
   };
 }
-$('#m-changer-mission').addEventListener('click', fenetreMissions);
+// ------------------------------------------------------------ v1.25 (C131) : mission « comme un document »
+/** Sauvegarde Locale Mission (l'étape ouverte est enregistrée d'abord). Faux si la mémoire de l'iPad est pleine. */
+function sauvegarderMission(avecMessage = true) {
+  sauver();
+  try { Doc.sauvegarder(M().id); } catch (_) { toast('Mémoire de l\'iPad pleine : mission non sauvegardée. Supprime une ancienne mission (Charger Mission).', 8000); return false; }
+  if (avecMessage) toast(`Mission sauvegardée sur l'iPad : ${Missions.nomAffiche(M())}.`);
+  if (!$('#menu').hidden) rendreMenu();
+  return true;
+}
+/** « Ne pas sauvegarder » : la mission ouverte revient à sa dernière sauvegarde. */
+function revenirMission() {
+  const m = M();
+  if (!Doc.revenir(m.id)) return;
+  const t = Missions.etapesDe(m.id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
+  E = surSaVersion(Stock.lire(E.id) || t[0] || etapeVide(m, E));
+  sauver(); majPastille(); rendre();
+}
+/** Avant de quitter la mission ouverte (Nouvelle Mission, Charger Mission) : s'il y a des modifications non sauvegardées,
+ *  « Sauvegarder la mission en cours sur l'iPad ? » Sauvegarder / Ne pas sauvegarder / Annuler. Sinon : suite() tout de suite. */
+function avantDeQuitter(suite) {
+  fermerMenu();
+  sauver();
+  if (!Doc.nonSauvegardee(M().id)) { suite(); return; }
+  const f = ouvrir(`<div class="entete-f"><h2>Sauvegarder la mission en cours sur l'iPad ?</h2></div>
+<p class="msg-mission" id="sv-texte"><b>${echap(Missions.nomAffiche(M()))}</b> a des modifications non sauvegardées.</p>
+<p class="note-copie">Ne pas sauvegarder : la mission revient à sa dernière sauvegarde.</p>
+<div class="actions"><button class="act ok" id="sv-oui">Sauvegarder</button><button class="act vider" id="sv-non">Ne pas sauvegarder</button><button class="act annuler" id="sv-annuler">Annuler</button></div>`, 'centree');
+  f.querySelector('#sv-annuler').onclick = fermer;
+  f.querySelector('#sv-oui').onclick = () => { fermer(); if (sauvegarderMission(false)) suite(); };
+  f.querySelector('#sv-non').onclick = () => { fermer(); revenirMission(); suite(); };
+}
+$('#m-nouvelle').addEventListener('click', () => avantDeQuitter(fenetreNouvelleMission));
+$('#m-sauver').addEventListener('click', () => sauvegarderMission());
+$('#m-charger').addEventListener('click', () => avantDeQuitter(fenetreMissions));
 $('#m-fdm').addEventListener('change', validerFdm);
 $('#m-fdm').addEventListener('blur', validerFdm);
 // v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
@@ -1317,7 +1360,7 @@ function confirmerSupprimerMission(nb) {
     Sync.oublierMission(m.fdm);
     for (const x of Missions.etapesDe(m.id)) Stock.supprimer(x.id);
     Stock.supprimer(garde.id);
-    Missions.supprimer(m.id);
+    Missions.supprimer(m.id); Doc.oublier(m.id);
     const autre = plusRecente(m.id);
     if (autre) {
       const t = Missions.etapesDe(autre.id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
@@ -1326,7 +1369,8 @@ function confirmerSupprimerMission(nb) {
       const nv = Missions.creer({ nom: '' });
       E = etapeVide(nv, garde);
     }
-    sauver(); rendre(); montrerNouvelle();
+    sauver(); if (!autre) try { Doc.sauvegarder(M().id); } catch (_) { /* rien */ }
+    rendre(); montrerNouvelle();
     toast(autre ? `Mission supprimée de cet iPad. Mission ouverte : ${Missions.nomAffiche(autre)}.` : 'Mission supprimée de cet iPad. Nouvelle mission vide.');
   };
 }
@@ -1504,7 +1548,7 @@ document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', (
     }));
   }
   const m = maxJour(E);
-  const titres = { zfw: 'Max sans carburant du jour', tow: 'Max décollage du jour', ldw: 'Max atterrissage du jour' };
+  const titres = { zfw: 'Max Sans Carburant du jour', tow: 'Max décollage du jour', ldw: 'Max atterrissage du jour' };
   pave(titres[ch], m[ch], v => changer(() => { (E.maxJour[E.version] ??= {})[ch] = v ?? undefined; }), {
     note: `Maximum structural de ${E.indicatif} : ${kg(m.struct[ch])} kg.`,
     remettre: 'Max structural', surRemettre: () => changer(() => { if (E.maxJour[E.version]) delete E.maxJour[E.version][ch]; }),
@@ -1533,6 +1577,9 @@ $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
 (async () => {
   try { mesure = (await polices(window.PDFLib)).mesure; } catch (e) { mesure = (s, t) => String(s).length * t * 0.5; }
   sauver();
+  // v1.25 (C131) : missions d'avant la 1.25 (ou sans sauvegarde) gardées telles quelles = sauvegardées ; brouillon repris
+  try { Doc.migrer(); } catch (_) { /* mémoire pleine : elles restent sans sauvegarde (jamais « non sauvegardé ») */ }
+  if (Doc.nonSauvegardee(M().id)) toast('Modifications non sauvegardées reprises.', 5000);
   rendre();
   window.__app = { etat: () => E, calcul: () => R, saisies: () => saisiesMoteur(sansCDM(E)) }; // pour les tests
 })();

@@ -16,7 +16,7 @@ const etape = (version, indicatif, ch) => ({
 });
 const EXEMPLE = { O82: 4, O83: 4, O84: 4, O85: 4, O86: 4, O87: 4, O88: 1, Q94: 120, Q95: 120, Q96: 120, Q97: 120, O101: 1000 };
 // hauteur de l'avion (dessin) en 1.17, mesurée sur le commit b855dc2 avec les mêmes chargements
-const AVION117 = { pax: 250.5, fret: 240.8 };
+const AVION117 = { pax: 250.5, fret: 250.5 }; // v1.25 (C127) : sans le bandeau des cases rouges, l'avion Fret chargé garde toute sa hauteur
 const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 1250]).concat([['P98', 40], ['P99', 900], ['P100', 300]]));
 
 (async () => {

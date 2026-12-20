@@ -39,7 +39,6 @@
     <span id="resume" class="resume"></span>
   </div>
   <div id="cabine"></div>
-  <div id="alertes-tableur" class="alertes" hidden></div>
 </section>
 
 <div id="indispo" class="card indispo" hidden></div>
@@ -53,7 +52,7 @@
     <section class="k grand"><h3>Max conditions du jour</h3>
       <div class="inp"><span>Décollage<span class="s" id="s-tow"></span></span><button class="v" data-champ="tow" id="v-tow"></button></div>
       <div class="inp"><span>Atterrissage<span class="s" id="s-ldw"></span></span><button class="v" data-champ="ldw" id="v-ldw"></button></div>
-      <div class="inp sans"><span>Sans carburant<span class="s" id="s-zfw"></span></span><button class="v" data-champ="zfw" id="v-zfw"></button></div>
+      <div class="inp sans"><span>Sans Carburant<span class="s" id="s-zfw"></span></span><button class="v" data-champ="zfw" id="v-zfw"></button></div>
     </section>
   </div>
   <section class="k" id="masses"><div id="jauges"></div><div id="dispo" class="dispo"></div></section>
@@ -71,11 +70,13 @@
   <section class="m-sec" id="sec-feuille"><h4>Feuille de centrage</h4>
   <button id="btn-feuille" class="feuille-btn"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M6 2.5h8l4 4v15H6z"/><path d="M14 2.5v4h4M9 12h6M9 16h6"/></g></svg> Feuille de centrage <span class="sous">· Partager / Imprimer</span></button>
   </section>
-  <!-- v1.13 (C69) : mission ouverte (plusieurs missions sur l'iPad) -->
-  <section class="m-sec" id="sec-mission"><h4>Mission</h4>
-  <div class="m-mission"><div class="m-mission-txt"><b id="m-mission"></b><span id="m-mission-nom" class="note"></span><span id="m-mission-info" class="m-mission-info"></span></div><button id="m-changer-mission" class="btn2" type="button">Changer de mission</button></div>
+  <!-- v1.13 (C69) : mission ouverte (plusieurs missions sur l'iPad) ; v1.25 (C130) : nouveaux titres ; (C131) mission
+       « comme un document » : Nouvelle Mission, Sauvegarde Locale Mission, Charger Mission, « ● non sauvegardé » -->
+  <section class="m-sec" id="sec-mission"><h4>Masse et Centrage Missions</h4>
+  <div class="m-mission"><div class="m-mission-txt"><span class="m-nom-ligne"><b id="m-mission"></b><span id="m-nonsauve" class="non-sauve" hidden><i></i>non sauvegardé</span></span><span id="m-mission-nom" class="note"></span><span id="m-mission-info" class="m-mission-info"></span></div>
+  <div class="m-doc"><button id="m-nouvelle" class="btn2" type="button">Nouvelle Mission</button><button id="m-sauver" class="btn2" type="button">Sauvegarde Locale Mission</button><button id="m-charger" class="btn2" type="button">Charger Mission</button></div></div>
   </section>
-  <section class="m-sec" id="sec-connexion"><h4>Connexion mission</h4>
+  <section class="m-sec" id="sec-connexion"><h4>Partage Masse et Centrage Mission</h4>
   <label class="m-ligne"><span>Mon Trigramme</span><input id="m-tri" class="m-champ" maxlength="3" placeholder="ABC" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></label>
   <label class="m-ligne"><span>N° de FDM</span><input id="m-fdm" class="m-champ" maxlength="8" placeholder="000/2026" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
   <!-- v1.15 (C88) : plus de MAJ : « Exporter » (vert, flèche vers le haut) et « Importer » (bleu, flèche vers le bas),

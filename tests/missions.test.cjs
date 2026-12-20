@@ -88,15 +88,16 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Menu ☰ : section Mission');
   await menu();
   verif('ordre des sections : Feuille, Mission, Connexion mission, Historique, Mot de passe, Fermer', await p.$$eval('#menu > *', t => t.map(x => x.id)), ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
-  verif('section Mission : titre gris majuscules + trait, nom en gros, bouton « Changer de mission »', await p.evaluate(() => {
+  // v1.25 (C130) : titre « Masse et Centrage Missions » en bandeau bleu marine, texte blanc ; (C131) bouton « Charger Mission »
+  verif('section Mission : titre en bandeau (majuscules, blanc), nom en gros, bouton « Charger Mission »', await p.evaluate(() => {
     const h = document.querySelector('#sec-mission h4'), cs = getComputedStyle(h);
-    return [h.textContent, cs.textTransform, cs.color, cs.borderTopStyle, parseFloat(getComputedStyle(document.querySelector('#m-mission')).fontSize) >= 20, document.querySelector('#m-changer-mission').textContent];
-  }), ['Mission', 'uppercase', 'rgb(86, 101, 122)', 'solid', true, 'Changer de mission']);
+    return [h.textContent, cs.textTransform, cs.color, cs.backgroundColor, parseFloat(getComputedStyle(document.querySelector('#m-mission')).fontSize) >= 20, document.querySelector('#m-charger').textContent];
+  }), ['Masse et Centrage Missions', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)', true, 'Charger Mission']);
   await p.screenshot({ path: path.join(RACINE, 'tests', 'sorties', 'missions-menu.png') });
 
   console.log('— Nouvelle mission');
   const nouvelle = async ({ fdm = '', nom = '' }) => {
-    await menu(); await p.click('#m-changer-mission'); await p.click('#mi-n');
+    await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await p.click('#mi-n');
     if (fdm) { await p.locator('#nm-fdm').pressSequentially(fdm); }
     if (nom) await p.fill('#nm-nom', nom);
     await p.click('#nm-ok');
@@ -146,7 +147,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   console.log('— Changer de mission sans rien perdre');
   const photo = async () => ({ etapes: sansModif(await etapes()), calc: await p.evaluate(() => { const r = window.__app.calcul(); return r.ok ? [r.c.H35, r.c.H39, r.c.H43] : null; }), id: (await etat()).id });
   const pB = await photo();
-  await menu(); await p.click('#m-changer-mission');
+  await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */
   const lignes = await p.$$eval('#mi-liste > div', t => t.map(x => [x.querySelector('.mi-nom').textContent, !!x.querySelector('.marque.ouvert'), x.querySelector('.mi-info').textContent.replace(/modifiée le .*/, 'modifiée')]));
   verif('liste : la plus récente en haut, ouverte marquée ; trajet 1re → dernière, date, nombre d\'étapes', lignes.map((l, k) => (k ? l : l.slice(0, 2))), [
     [`FDM 025/${annee}`, true],
@@ -177,10 +178,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await glisser(220);
   verif('glissé à la 1re étape : rebond, jamais dans une autre mission', [await position(), (await etat()).mission], ['Étape 1 / 2', mA.id]);
   await p.click('#et-suiv');
-  await menu(); await p.click('#m-changer-mission'); await p.click(`[data-mi-ouvrir="${mB.id}"]`);
+  await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await p.click(`[data-mi-ouvrir="${mB.id}"]`);
   const pB2 = await photo();
   verif('retour à B : même étape, mêmes calculs, aucune perte', [pB2.id, pB2.calc, pB2.etapes], [pB.id, pB.calc, pB.etapes]);
-  await menu(); await p.click('#m-changer-mission'); await p.click(`[data-mi-ouvrir="${mA.id}"]`);
+  await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await p.click(`[data-mi-ouvrir="${mA.id}"]`);
   verif('retour à A : mêmes calculs', (await photo()).calc, pA.calc);
 
   console.log('— Rechargement de l\'appli');
@@ -209,7 +210,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await fermerMenu();
 
   console.log('— Renommer et supprimer');
-  await menu(); await p.click('#m-changer-mission');
+  await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */
   await p.click('[data-mi-renommer="anciennes"]');
   await p.fill('#mr-nom', 'Vols de décembre'); await p.click('#mr-ok');
   verif('renommer une mission FDM : nom affiché FDM, nouveau nom en petit', await p.$eval('[data-mission="anciennes"]', x => [x.querySelector('.mi-nom').textContent, x.querySelector('.q .note').textContent]), ['FDM 023/2030', 'Vols de décembre']);

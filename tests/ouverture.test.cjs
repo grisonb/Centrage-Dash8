@@ -78,9 +78,9 @@ const verif = (nom, obtenu, attendu) => {
   verif('glisser : étape 3 (Fret puis Combi remplis, Pax touché) → Combi, la dernière version modifiée', await vu(A), ['Combi', avF, '3']);
   await A.click('[data-version="Pax"]'); await glisser(A, false);
   verif('glisser vers la droite : étape 2 sur Fret', await vu(A), ['Fret', avF, '2']);
-  await menu(A); await A.click('text=Changer de mission'); await A.click('#mi-n'); await A.fill('#nm-nom', 'Autre'); await A.click('#nm-ok'); await A.waitForTimeout(200); await fermerMenu(A);
+  await menu(A); await A.click('#m-charger'); if (await A.locator('#sv-oui').count()) await A.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await A.click('#mi-n'); await A.fill('#nm-nom', 'Autre'); await A.click('#nm-ok'); await A.waitForTimeout(200); await fermerMenu(A);
   await A.click('[data-version="Pax"]');
-  await menu(A); await A.click('text=Changer de mission'); await A.click('[data-mi-ouvrir]'); await A.waitForTimeout(300); await fermerMenu(A);
+  await menu(A); await A.click('#m-charger'); if (await A.locator('#sv-oui').count()) await A.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await A.click('[data-mi-ouvrir]'); await A.waitForTimeout(300); await fermerMenu(A);
   verif('Changer de mission : la mission Fret se rouvre sur Fret et son avion', (await vu(A)).slice(0, 2), ['Fret', avF]);
   await A.setViewportSize({ width: 1080, height: 810 }); await A.waitForTimeout(300);
   await A.screenshot({ path: 'tests/sorties/v117-mission-fret-rouverte.png' });

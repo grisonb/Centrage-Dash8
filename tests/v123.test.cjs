@@ -13,7 +13,7 @@ const etape = (version, indicatif, ch, maxJour = {}, carbu = { dl: 3000, etape: 
   fdm: '', mission: 'm-v123', ordreSieges: 2,
 });
 const PAX_EX = Object.fromEntries([...Array(15)].map((_, i) => ['O' + (82 + i), 4])); PAX_EX.O101 = 762; // D/L 29 000, ATT 28 000, ZFW 24 000
-const NOMS = ['Décollage', 'Atterrissage', 'Sans carburant'];
+const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant']; // v1.25 (C129)
 
 (async () => {
   const debut = Date.now();
@@ -54,7 +54,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans carburant'];
     verif(`${w} px : « / … kg max » finit au bout de chaque barre, titre non recouvert, rien de coupé`, al, [[true, true, true], [true, true, true], [true, true, true]]);
   }
   await p.setViewportSize({ width: 1080, height: 810 }); await p.waitForTimeout(150);
-  verif('titre, pastille et « / … kg max » inchangés', await p.$$eval('#jauges .gauge .gl', t => t.map(g => g.textContent.replace(/\s/g, ' '))), ['Décollage29 000 kg/ 29 000 kg max', 'Atterrissage28 000 kg/ 28 123 kg max', 'Sans carburant24 000 kg/ 26 308 kg max']);
+  verif('titre, pastille et « / … kg max » inchangés', await p.$$eval('#jauges .gauge .gl', t => t.map(g => g.textContent.replace(/\s/g, ' '))), ['Décollage29 000 kg/ 29 000 kg max', 'Atterrissage28 000 kg/ 28 123 kg max', 'Sans Carburant24 000 kg/ 26 308 kg max']);
 
   console.log('— Max du jour plus basse, puis au-delà de la max structurale');
   await charger(etape('Pax', 'MILAN 80', PAX_EX, { tow: 27000, ldw: 26000 }, { dl: 5000, etape: 1000 }));
@@ -76,7 +76,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans carburant'];
   }
 
   verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
-  vrai('1.24 plus récente que 1.23', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.23')]; return VERSION === '1.24' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
+  vrai('version plus récente que 1.23', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.23')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

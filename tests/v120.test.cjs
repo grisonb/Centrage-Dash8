@@ -16,7 +16,7 @@ const etape = (version, indicatif, ch, maxJour = {}) => ({
 const PAX = { O82: 4, O83: 4, O84: 4, O85: 4, O86: 4, O87: 4, O88: 1, Q94: 120, Q95: 120, Q96: 120, Q97: 120, O101: 1000 };
 const ABE_HORS = { S85: 6000, P87: 1500, P88: 900 }; // points hors des axes (ABE : 16 à 26 % MAC)
 const FRET_LOURD = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 1250]));
-const AVION119 = { pax: 250.5, abe: 246.9, fret: 240.8 }; // hauteur du dessin de l'avion en 1.19 (commit 0f3934b)
+const AVION119 = { pax: 250.5, abe: 250.5, fret: 250.5 }; // hauteur du dessin de l'avion en 1.19 (commit 0f3934b) ; v1.25 (C127) : sans le bandeau des cases rouges, ABE et Fret chargés gardent toute leur hauteur
 
 (async () => {
   const debut = Date.now();
@@ -57,7 +57,8 @@ const AVION119 = { pax: 250.5, abe: 246.9, fret: 240.8 }; // hauteur du dessin d
   verif('pastilles vertes, chiffres noirs ; Charge Offerte restante noire', [await p.$$eval('.gauge .pastille', t => t.map(x => [x.className.split(' ')[1], getComputedStyle(x).color, getComputedStyle(x).borderTopColor])), await style('#dispo .gros', ['color'])],
     [[['ok', 'rgb(17, 17, 17)', 'rgb(26, 158, 74)'], ['ok', 'rgb(17, 17, 17)', 'rgb(26, 158, 74)'], ['ok', 'rgb(17, 17, 17)', 'rgb(26, 158, 74)']], ['rgb(17, 17, 17)']]);
   await charger(etape('Pax', 'MILAN 80', PAX, { zfw: 20000 }));
-  verif('dépassement : pastille rouge (fond, bordure), chiffres noirs', await p.$eval('[data-jauge="Sans carburant"] .pastille', x => [x.className.split(' ')[1], getComputedStyle(x).color, getComputedStyle(x).backgroundColor, getComputedStyle(x).borderTopColor]), ['rouge', 'rgb(17, 17, 17)', 'rgb(253, 226, 226)', 'rgb(196, 22, 28)']);
+  // v1.25 (C126) : la pastille en dépassement clignote ; couleurs lues au « rouge pâle » du clignotement (fond de la 1.20)
+  verif('dépassement : pastille rouge (fond, bordure), chiffres noirs', await p.$eval('[data-jauge="Sans Carburant"] .pastille', x => { x.getAnimations().forEach(a => { a.pause(); a.currentTime = 1000; }); return [x.className.split(' ')[1], getComputedStyle(x).color, getComputedStyle(x).backgroundColor, getComputedStyle(x).borderTopColor]; }), ['rouge', 'rgb(17, 17, 17)', 'rgb(253, 226, 226)', 'rgb(196, 22, 28)']);
   await charger(etape('Fret', 'MILAN 80', FRET_LOURD));
   verif('charge négative : bulle rouge, chiffres noirs', [await p.$eval('#dispo', x => x.classList.contains('neg')), await style('#dispo .gros', ['color'])], [true, ['rgb(17, 17, 17)']]);
 

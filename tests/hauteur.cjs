@@ -93,7 +93,7 @@ const vrai = (nom, c, detail = '') => { if (c) ok++; else { ko++; console.log(`K
       const m = await mesures();
       const red = await p.$eval('#cabine svg', x => x.style.maxHeight || 'non');
       const libreAvion = await p.evaluate(() => { const v = document.querySelector('.card.vol'), r = v.getBoundingClientRect(); return Math.round(r.height - 2 - [...v.children].reduce((t, x) => t + x.getBoundingClientRect().height, 0)); });
-      console.log(`    place libre dans le cadre de l'avion : ${libreAvion} · alertes ${await p.$eval('#alertes-tableur', x => Math.round(x.getBoundingClientRect().height))}`);
+      console.log(`    place libre dans le cadre de l'avion : ${libreAvion} (v1.25 : plus de bandeau des cases rouges)`);
       console.log(`  ${ind} ${v.padEnd(13)} très chargé : page ${m.doc} / ${m.vue} · bas des cases ${m.bas.toFixed(1)} · cadre avion ${m.cadre.toFixed(1)} · avion ${m.avion.toFixed(1)} (réduit : ${red})${m.siege ? ` · siège ${m.siege.map(x => x.toFixed(1)).join(' × ')} · allée ${m.allee.toFixed(1)}` : ''}`);
       // v1.14 (C72) : sièges plus hauts, jamais réduits, même dans le pire cas (alertes, hors enveloppe)
       // v1.15 (C89) : ≈ 34 × 29 points ; l'allée ne descend pas sous son minimum de la 1.14 (30 points)

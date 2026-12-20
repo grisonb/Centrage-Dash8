@@ -54,7 +54,9 @@ ${ligne(1795)}${ligne(1805, 1.5)}
 <path d="${P('M1810,48 L1930,48 L1930,232 L1810,232')}" stroke-width="1.5"/><path d="${P('M1930,62 L2050,88 L2050,192 L1930,218')}" stroke-width="1.5"/></g>`;
 }
 
-const rougeCadre = (rouge, x, y, l, h, rx = 6) => (rouge ? `<rect x="${x - 4}" y="${y - 4}" width="${l + 8}" height="${h + 8}" rx="${rx}" fill="none" stroke="#c4161c" stroke-width="5"/>` : '');
+const rougeCadre = (rouge, x, y, l, h, rx = 6) => (rouge ? `<rect${rouge === 'cl' ? ' class="alerte-dessin"' : ''} x="${x - 4}" y="${y - 4}" width="${l + 8}" height="${h + 8}" rx="${rx}" fill="none" stroke="#c4161c" stroke-width="5"/>` : '');
+// v1.25 (C127) : ligne « CPT 3 + CPT 4 » du tableur (pas de case à elle sur le dessin) : cadres rouges sur CPT 3 et CPT 4
+const LIGNE_CPT34 = { 'Pax': 103, 'Pax +Tank': 103, 'Fret': 101 };
 
 function boiteSoute(s, x, y, l, h, titre, valeur, sous, rouge, t1 = 22, t2 = 22) {
   return `<g data-k="soute:${s.id}" class="touche"><rect x="${x}" y="${y}" width="${l}" height="${h}" rx="4" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
@@ -124,6 +126,10 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
   const g = [`<svg viewBox="${VUE}" class="cabine" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">`, fuselage()];
   const val = k => Number(ch[k]) || 0;
   const rouge = r => r && ['O', 'P', 'Q', 'S'].some(col => rouges.has(col + r));
+  // v1.25 (C127) : alerte sans autre affichage (total CPT 3 + CPT 4) : cadres rouges CLIGNOTANTS (classe alerte-dessin)
+  // sur CPT 3 et CPT 4 ; ils remplacent alors leurs cadres fixes
+  const r34 = LIGNE_CPT34[v] !== undefined && rouge(LIGNE_CPT34[v]);
+  const rougeSoute = s => (r34 && (s.id === 'cpt3' || s.id === 'cpt4') ? 'cl' : rouge(s.r));
   const so = id => d.soutes.find(s => s.id === id);
   const masseSoute = s => (c ? c['S' + s.r] : (s.base || 0) + val(s.cle));
 
@@ -141,7 +147,7 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
   const PX = 312, PY = C + 22, PL = 78, PH = FB - 6 - PY, pc = PX + PL / 2, pm = PY + PH / 2;
   g.push(`<g data-k="soute:pend" class="touche"><rect x="${PX}" y="${PY}" width="${PL}" height="${PH}" rx="4" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
     `<text x="${pc}" y="${pm - 16}" font-size="34" text-anchor="middle" fill="#1d3fa8" font-weight="800">P</text>` +
-    `<text x="${pc}" y="${pm + 18}" font-size="25" text-anchor="middle" font-weight="800">${kg(masseSoute(pend))}<tspan x="${pc}" dy="21" font-size="16" font-weight="600" fill="#7a8696">kg</tspan></text>${rougeCadre(rouge(pend.r), PX, PY, PL, PH)}</g>`);
+    `<text x="${pc}" y="${pm + 18}" font-size="25" text-anchor="middle" font-weight="800">${kg(masseSoute(pend))}<tspan x="${pc}" dy="21" font-size="16" font-weight="600" fill="#7a8696">kg</tspan></text>${rougeCadre(rougeSoute(pend), PX, PY, PL, PH)}</g>`);
 
   // Stewards
   for (const s of d.stewards) {
@@ -170,19 +176,20 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
   const AX0 = 312, AY = FH + 8, AH = C - 26 - AY, AE = 6, AL = (AX1 - AX0 - AE * (av.length - 1)) / Math.max(1, av.length);
   av.forEach((s, i) => {
     const nom = (c && s.nomCase && typeof c[s.nomCase] === 'string' ? c[s.nomCase] : s.nom).replace(/^GALLEY$/i, 'Galley');
-    g.push(boiteSoute(s, AX0 + i * (AL + AE), AY, AL, AH, nom, kg(masseSoute(s)) + KG, null, rouge(s.r), Math.min(26, (AL - 10) / (nom.length * 0.64)), Math.min(28, (AL - 10) / ((kg(masseSoute(s)).length + 2.2) * 0.6))));
+    // v1.25 (C128) : taille de la masse fixe (calée sur « 9 999 kg »), quelle que soit la valeur
+    g.push(boiteSoute(s, AX0 + i * (AL + AE), AY, AL, AH, nom, kg(masseSoute(s)) + KG, null, rougeSoute(s), Math.min(26, (AL - 10) / (nom.length * 0.64)), Math.min(28, (AL - 10) / (('9 999'.length + 2.2) * 0.6))));
   });
 
   // Soutes arrière
   const c3 = so('cpt3'), c4 = so('cpt4');
-  g.push(boiteSoute(c3, 1812, Y(50), 116, H(180), 'CPT 3', kg(masseSoute(c3)) + KG, c3.sous, rouge(c3.r), 32, 27));
+  g.push(boiteSoute(c3, 1812, Y(50), 116, H(180), 'CPT 3', kg(masseSoute(c3)) + KG, c3.sous, rougeSoute(c3), 32, 27));
   const lest = c ? c.H9 : 0;
   g.push(`<g data-k="soute:cpt4" class="touche"><path d="${P('M1932,64 L2048,90 L2048,190 L1932,216 Z')}" fill="#fff7b3" stroke="#d8c96a" stroke-width="2"/>` +
     `<text x="1990" y="${C - 18}" font-size="30" text-anchor="middle" fill="#1d3fa8" font-weight="800">CPT 4</text>` +
     `<text x="1990" y="${C + 16}" font-size="25" text-anchor="middle" font-weight="700">${kg(masseSoute(c4))}${KG}</text>` +
     `<text x="1990" y="${C + 44}" font-size="16" text-anchor="middle" fill="#56657a" font-weight="700">dont lest ${kg(lest)}</text>` +
     (c4.sous ? `<text x="1990" y="${C + 68}" font-size="15" text-anchor="middle" fill="#56657a">${c4.sous}</text>` : '') +
-    (rouge(c4.r) ? `<path d="${P('M1928,58 L2052,86 L2052,194 L1928,222 Z')}" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
+    (rougeSoute(c4) ? `<path${rougeSoute(c4) === 'cl' ? ' class="alerte-dessin"' : ''} d="${P('M1928,58 L2052,86 L2052,194 L1928,222 Z')}" fill="none" stroke="#c4161c" stroke-width="5"/>` : '') + '</g>');
 
   // Rangs de sièges
   const nR = d.rangs.length;
@@ -194,7 +201,8 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
   // sur la ligne de « zone hélice ». Taille 18, réduite pour tenir dans la colonne (« 1 234 kg ») : jamais de chevauchement.
   // « zone hélice » est plus large qu'une colonne : si le rang hélice ou un voisin a une masse, il monte d'une ligne.
   const Y_MASSE = FH - 7, LARG = 0.58; // largeur moyenne d'un caractère gras ≈ 0,58 × taille
-  const tailleMasse = t => Math.min(18, Math.floor((pas - 6) / (t.length * LARG)));
+  // v1.25 (C128) : même taille pour tous les rangs, quelle que soit la valeur : la plus grande où « 9 999 kg » tient
+  const tailleMasse = () => Math.min(18, Math.floor((pas - 6) / ('9 999 kg'.length * LARG)));
   const aMasse = i => !!d.rangs[i] && val(d.rangs[i].B) > 0;
   const heliceHaut = d.helice !== undefined && [d.helice - 1, d.helice, d.helice + 1].some(aMasse);
   d.rangs.forEach((rg, i) => {
@@ -252,7 +260,7 @@ export function svgCabine(v, ch, c, rouges, sieges, serre = 0) {
     const l = (fin - debut) / d.palettes.length;
     const yH = Y(58), hC = H(164), tN = l < 110 ? 30 : 36;
     const chiffres = m => String(Math.round(m)).split('');
-    const plusLong = Math.max(1, ...d.palettes.map(p => (val(p.cle) ? chiffres(val(p.cle)).length : 0)));
+    const plusLong = 4; // v1.25 (C128) : taille fixe, calée sur 4 chiffres (9 999), quelle que soit la masse
     const haut0 = yH + 8 + tN + 8, dispo = yH + hC - 10 - haut0;      // place sous le n° (unités)
     const LIGNE = 1.0, KGL = 0.72;                                      // hauteur d'une ligne de chiffre, de « kg » (× taille)
     const tM = r1(Math.min(46, dispo / (plusLong * LIGNE + KGL), (l - 6 - 14) / 0.64));

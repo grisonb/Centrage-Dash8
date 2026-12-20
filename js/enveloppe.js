@@ -47,7 +47,7 @@ const f1 = x => (Math.round(x * 100) / 100).toString().replace('.', ',');
 export function controleEnveloppe(env) {
   const out = [];
   const ymin = Math.min(...env.poly.map(p => p.y)), ymax = Math.max(...env.poly.map(p => p.y));
-  for (const [nom, p] of [['Décollage', env.dl], ['Atterrissage', env.att], ['Sans carburant', env.zfw]]) {
+  for (const [nom, p] of [['Décollage', env.dl], ['Atterrissage', env.att], ['Sans Carburant', env.zfw]]) { // v1.25 (C129) : « Sans Carburant » à l'écran
     if (!p) continue;
     if (p.y > ymax) { out.push(`${nom} : masse ${Math.round(p.y)} kg au-dessus de l'enveloppe (${Math.round(ymax)} kg)`); continue; }
     if (p.y < ymin) { out.push(`${nom} : masse ${Math.round(p.y)} kg sous le bas du graphique`); continue; }

@@ -592,3 +592,57 @@ table.t .rose { background: #ff99cc; color: #800080; }
 /* ligne des masses alignée sur le bout de sa barre : sur iPad, espaces resserrés pour que la ligne « Sans carburant »
    (barre la plus courte) tienne */
 @media (max-width: 1100px) { #jauges .gl { gap: 4px; } #jauges .gl .m { gap: 3px; } #jauges .pastille { padding-left: 4px; padding-right: 4px; } }
+
+/* ===== v1.25 ===== */
+/* C126 : alerte qui clignote LENTEMENT (≈ 1 s rouge plein, 1 s rouge pâle, transition douce, pas de flash), tant que
+   l'alerte dure. Volontairement SANS règle « prefers-reduced-motion » : l'alerte doit se voir même avec « Réduire les
+   animations ». Animation CSS seulement (rien n'est redessiné). Écran seulement. */
+@keyframes alerte-pouls { from { opacity: 1; } to { opacity: .32; } }
+@keyframes alerte-pastille { from { background-color: #e9666b; } to { background-color: #fde2e2; } }
+@keyframes alerte-mac { from { background-color: #c4161c; } to { background-color: #e86e72; } }
+@keyframes alerte-dispo { from { background-color: #f08f92; } to { background-color: #fdecec; } }
+@keyframes alerte-cadre { from { background-color: #f6b4b6; } to { background-color: rgba(253, 226, 226, 0); } }
+.gauge.alerte .fill { animation: alerte-pouls 1s ease-in-out infinite alternate; }
+.gauge.alerte .pastille { animation: alerte-pastille 1s ease-in-out infinite alternate; }
+.mac div.alerte { animation: alerte-mac 1s ease-in-out infinite alternate; }
+.dispo.alerte { animation: alerte-dispo 1s ease-in-out infinite alternate; }
+/* C127 : alertes du tableur sans autre affichage : max du jour (« / … kg max »), pastille Cargo, cases du dessin */
+.gl .mx.alerte { outline: 2px solid #c4161c; outline-offset: 1px; border-radius: 4px; animation: alerte-cadre 1s ease-in-out infinite alternate; }
+.pst.cargo.alerte { border-color: #c4161c; color: #8f0f14; animation: alerte-dispo 1s ease-in-out infinite alternate; }
+.pst.cargo.alerte span { color: #8f0f14; }
+#cabine .alerte-dessin { animation: alerte-pouls 1s ease-in-out infinite alternate; }
+
+/* C130 : titres des sections du menu en bandeau bleu marine plein, texte blanc gras 15 px (comme les cartes) */
+.menu .m-sec h4 { margin: 0 0 8px; padding: 5px 12px 4px; border: 0; border-radius: 8px; background: #13294b; color: #fff;
+  font-size: 15px; font-weight: 800; line-height: 1.2; letter-spacing: .04em; }
+.menu .m-sec:first-child h4 { padding-top: 5px; }
+.m-deroule { background: #13294b; border-color: #13294b; color: #fff; font-weight: 800; padding: 8px 12px; border-radius: 8px; }
+.m-sec.deroulant.ouvert .m-deroule { border-radius: 8px 8px 0 0; border-bottom-color: #13294b; }
+.m-deroule .titre { color: #fff; font-size: 15px; }
+.m-deroule .fleche { color: #fff; }
+.m-deroule .etat.e-ok { color: #8be3a8; } .m-deroule .etat.e-att { color: #ffc56e; }
+
+/* C131 : mission « comme un document » : 3 boutons sous le nom ; « ● non sauvegardé » à côté du nom */
+.m-mission { flex-direction: column; align-items: stretch; gap: 8px; }
+.m-nom-ligne { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; }
+.non-sauve { color: #b86a00; font-weight: 700; font-size: 14px; white-space: nowrap; }
+.non-sauve[hidden] { display: none; }
+.non-sauve i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #e08600; margin-right: 5px; vertical-align: 1px; }
+.m-doc { display: flex; gap: 6px; }
+.m-doc .btn2 { flex: 1 1 0; font-size: 14px; padding: 7px 6px; line-height: 1.15; white-space: normal; font-weight: 700; }
+
+/* fenêtre du rang (v1.22 : touches moins hautes) : touches de nouveau carrées, 56 × 56 */
+#rg .cadre-kp .kp { grid-template-columns: repeat(6, 56px); }
+#rg .cadre-kp .kp button { width: 56px; }
+
+/* C132 : « + Nouvelle étape » avec un contour noir fin */
+#l-n { border: 1.75px solid #111; }
+/* C130, C131 : menu un peu plus haut (bandeaux, 3 boutons) : espaces entre sections resserrés (18 → 12 px) ; jamais de
+   contenu tassé (s'il manque de la place, le menu défile) */
+.m-sec { margin-top: 12px; }
+.m-sec.deroulant { padding-top: 12px; }
+.menu > * { flex-shrink: 0; }
+.m-doc .btn2 { font-size: 13.5px; padding: 5px 6px; }
+/* C129 : « Sans Carburant » (C majuscule) est un peu plus large : sur iPad, lettres des noms des barres très
+   légèrement resserrées pour que la ligne finisse toujours au bout de la barre (C133, v1.24) */
+@media (max-width: 1100px) { #jauges .gl .nom { letter-spacing: -0.2px; } }

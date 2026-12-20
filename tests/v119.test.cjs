@@ -18,7 +18,7 @@ const etape = (version, indicatif, ch, maxJour = {}) => ({
 const PAX = { O82: 4, O83: 4, O84: 4, O85: 4, O86: 4, O87: 4, O88: 1, O101: 1000 };
 const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 1250]));
 const H118 = { pax: 412, fret: 418 }; // hauteur des cartes du bas en 1.18 (mêmes chargements, commit 04b1c5a)
-const ORDRE = ['Décollage', 'Atterrissage', 'Sans carburant'];
+const ORDRE = ['Décollage', 'Atterrissage', 'Sans Carburant']; // v1.25 (C129) : C majuscule
 
 (async () => {
   const debut = Date.now();
@@ -52,12 +52,12 @@ const ORDRE = ['Décollage', 'Atterrissage', 'Sans carburant'];
 
   console.log('— C106 : ordre des barres et des cases max, chaque barre avec son max');
   verif('ordre des barres', await p.$$eval('[data-jauge]', t => t.map(x => x.dataset.jauge)), ORDRE);
-  verif('ordre des cases « Max conditions du jour »', await p.$$eval('.col .k.grand .inp', t => t.map(x => [x.firstElementChild.firstChild.textContent, x.querySelector('.v').dataset.champ])), [['Décollage', 'tow'], ['Atterrissage', 'ldw'], ['Sans carburant', 'zfw']]);
+  verif('ordre des cases « Max conditions du jour »', await p.$$eval('.col .k.grand .inp', t => t.map(x => [x.firstElementChild.firstChild.textContent, x.querySelector('.v').dataset.champ])), [['Décollage', 'tow'], ['Atterrissage', 'ldw'], ['Sans Carburant', 'zfw']]);
   const lire = () => p.$$eval('[data-jauge]', t => t.map(x => [x.dataset.jauge, x.querySelector('.pastille').textContent.replace(/\s/g, ' '), x.querySelector('.mx').textContent.replace(/\s/g, ' '), x.querySelector('.pastille').className.split(' ')[1]]));
-  verif('chaque barre : sa masse et son max (H39/D40, H43/D44, H35/D36)', await lire(), [['Décollage', `${kg(R.H39)} kg`, `/ ${kg(R.D40)} kg max`, 'ok'], ['Atterrissage', `${kg(R.H43)} kg`, `/ ${kg(R.D44)} kg max`, 'ok'], ['Sans carburant', `${kg(R.H35)} kg`, `/ ${kg(R.D36)} kg max`, 'ok']]);
+  verif('chaque barre : sa masse et son max (H39/D40, H43/D44, H35/D36)', await lire(), [['Décollage', `${kg(R.H39)} kg`, `/ ${kg(R.D40)} kg max`, 'ok'], ['Atterrissage', `${kg(R.H43)} kg`, `/ ${kg(R.D44)} kg max`, 'ok'], ['Sans Carburant', `${kg(R.H35)} kg`, `/ ${kg(R.D36)} kg max`, 'ok']]);
   vrai('chaque case max en face de sa barre (même ordre, de haut en bas)', await p.evaluate(() => { const y = s => [...document.querySelectorAll(s)].map(x => x.getBoundingClientRect().top); const a = y('.col .k.grand .inp'), j = y('[data-jauge]'); return a[0] < a[1] && a[1] < a[2] && j[0] < j[1] && j[1] < j[2]; }));
   // un seul max (du jour) abaissé à la fois : la bonne barre passe au rouge, les autres non
-  for (const [champ, nom, maxBas] of [['tow', 'Décollage', 20000], ['ldw', 'Atterrissage', 20000], ['zfw', 'Sans carburant', 20000]]) {
+  for (const [champ, nom, maxBas] of [['tow', 'Décollage', 20000], ['ldw', 'Atterrissage', 20000], ['zfw', 'Sans Carburant', 20000]]) {
     await charger(etape('Pax', 'MILAN 80', PAX, { [champ]: maxBas }));
     const l = await lire(), rouges = l.filter(x => x[3] === 'rouge').map(x => x[0]);
     const fill = await p.$eval(`[data-jauge="${nom}"] .fill`, f => getComputedStyle(f).backgroundColor);

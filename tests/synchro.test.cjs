@@ -76,12 +76,14 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // v1.14 (C71) : « MOT DE PASSE » en bas, juste au-dessus de Fermer
   verif('C66/C69/C71 menu en sections : feuille, mission, connexion mission, historique, mot de passe, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
     ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
-  verif('C66 titres des sections (gris, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color])),
-    [['Feuille de centrage', 'uppercase', 'rgb(86, 101, 122)'], ['Mission', 'uppercase', 'rgb(86, 101, 122)'], ['Connexion mission', 'uppercase', 'rgb(86, 101, 122)'], ['Historique de la mission', 'uppercase', 'rgb(86, 101, 122)']]);
+  // v1.25 (C130) : nouveaux titres, en bandeau bleu marine plein, texte blanc
+  verif('C66/C130 titres des sections (bandeau bleu marine, blanc, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color, getComputedStyle(x).backgroundColor])),
+    [['Feuille de centrage', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Masse et Centrage Missions', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Partage Masse et Centrage Mission', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Historique de la mission', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)']]);
   const tete = await A.evaluate(() => { const t = document.querySelector('#m-mdp-tete'); return [t.querySelector('.titre').textContent, getComputedStyle(t.querySelector('.titre')).textTransform, getComputedStyle(t.querySelector('.titre')).color]; });
-  verif('C71 titre de la section déroulante : MOT DE PASSE, gris, majuscules', tete, ['Mot de passe', 'uppercase', 'rgb(86, 101, 122)']);
+  verif('C71/C130 titre de la section déroulante : MOT DE PASSE, blanc (bandeau), majuscules', tete, ['Mot de passe', 'uppercase', 'rgb(255, 255, 255)']);
   const sec = await A.$$eval('#menu .m-sec:not(.deroulant)', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
-  vrai('C66 un trait et 16 à 20 pt entre les sections', sec.slice(1).every(([e, t]) => e >= 16 && e <= 20 && t === 'solid'), JSON.stringify(sec));
+  // v1.25 (C130) : le bandeau remplace le trait ; 12 pt entre les sections (menu un peu plus haut)
+  vrai('C66/C130 12 pt entre les sections, titres en bandeau', sec.slice(1).every(([e]) => e >= 11.5 && e <= 12.5), JSON.stringify(sec));
   verif('C66/C88 dans « Connexion mission » : Trigramme, FDM, Exporter, Importer', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-exporter', 'm-importer']);
   const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-exporter'), imp: R('#m-importer'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
   // v1.14 (C70), v1.15 (C88) : texte à gauche, aligné à droite contre les boutons ; Exporter et Importer côte à côte
@@ -240,7 +242,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await B.reload(); await B.waitForFunction(() => window.__app);
   await menu(B);
   // v1.14 (C71) : mot de passe enregistré → section fermée, l'état se lit sur sa ligne de titre
-  verif('C71 section MOT DE PASSE fermée, titre « enregistré ✓ » vert, flèche ▸', [await B.isVisible('#m-mdp-corps'), await B.textContent('#m-mdp-etat'), await B.$eval('#m-mdp-etat', x => getComputedStyle(x).color), await B.textContent('#m-mdp-tete .fleche')], [false, 'enregistré ✓', 'rgb(19, 122, 47)', '▸']);
+  verif('C71 section MOT DE PASSE fermée, titre « enregistré ✓ » vert, flèche ▸', [await B.isVisible('#m-mdp-corps'), await B.textContent('#m-mdp-etat'), await B.$eval('#m-mdp-etat', x => getComputedStyle(x).color), await B.textContent('#m-mdp-tete .fleche')], [false, 'enregistré ✓', 'rgb(139, 227, 168)', '▸']); // v1.25 (C130) : vert clair sur le bandeau bleu marine
   await B.click('#m-mdp-tete');
   verif('C71 toucher la ligne : ouverte, flèche ▾', [await B.isVisible('#m-mdp-corps'), await B.textContent('#m-mdp-tete .fleche')], [true, '▾']);
   verif('C65 après rechargement : « enregistré ✓ », jamais remis dans une case', [await B.isVisible('#m-mdp-ok'), await B.isVisible('#m-mdp'), await B.inputValue('#m-mdp'), await mdpVisible(B, MDP_TEST), await mdpGarde(B)], [true, false, '', false, MDP_TEST]);

@@ -57,7 +57,7 @@ function jeu() {
   const toast = () => p.textContent('#toast');
   const ordre = async () => (await etapes()).filter(x => x.mission === MID).sort((x, y) => Number(x.vol) - Number(y.vol)).map(x => `${x.vol}:${x.id.startsWith('e-') ? x.id : 'neuve'}`);
   const calc = () => p.evaluate(() => window.__app.calcul().c);
-  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'modifie', 'sync', 'ordreSieges'];
+  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'modifie', 'sync', 'ordreSieges', 'modifVersion']; // modifVersion (v1.17, C95) : date de modification, pas du contenu
   const trie = o => Object.fromEntries(Object.entries(o || {}).sort());
   const reste = x => { const c = { ...x }; for (const k of SANS_CHARGE) delete c[k]; return c; };
 
@@ -75,7 +75,8 @@ function jeu() {
   verif('titre et sous-titre', [await p.textContent('#fenetre h2'), await p.textContent('#l-sous')], ['Étapes de la mission', 'FDM 031/2030 · étape ouverte : 3 · 1re étape = n° 2 (vol 2)']);
   verif('étapes dans l\'ordre, n° + trajet + vol', await p.$$eval('#l-liste .etape-l', t => t.map(x => x.querySelector('.n-l').textContent + ' ' + x.querySelector('.t-l').textContent)), ['2 LFAA-LFBB · vol 2', '3 LFBB-LFCC · vol 3', '4 LFCC-LFDD · vol 4']);
   verif('étape ouverte en vert, sans Ouvrir, Supprimer grisé', await p.$eval('#l-liste .etape-l.actuelle', x => [x.dataset.id, !!x.querySelector('[data-ouvrir]'), x.querySelector('[data-suppr]').disabled, getComputedStyle(x).backgroundColor]), ['e-2', false, true, 'rgb(227, 246, 232)']);
-  verif('« ⊕ Insérer une étape ici » avant la 1re, entre les étapes et à la fin', await p.locator('#l-liste [data-inserer]').count(), 4);
+  // v1.25 (C132) : plus de ligne « Insérer une étape ici » après la dernière étape (doublon de « + Nouvelle étape »)
+  verif('« ⊕ Insérer une étape ici » avant la 1re et entre les étapes (plus à la fin)', await p.locator('#l-liste [data-inserer]').count(), 3);
   verif('copie : une case par autre étape (n° + trajet), l\'étape ouverte en pointillés « ici » (pas choisissable)', await p.$$eval('#l-copie .copie-bt', t => t.map(x => [x.textContent, x.disabled, getComputedStyle(x).borderTopStyle])), [['2LFAA-LFBB', false, 'solid'], ['3ici', true, 'dashed'], ['4LFCC-LFDD', false, 'solid']]);
   verif('titre de la copie', await p.textContent('#l-copie .copie-titre'), 'Copier dans l\'étape 3 le chargement de l\'étape :');
   verif('« Copier » grisé tant qu\'aucune étape n\'est choisie', await p.$eval('#l-copier', x => x.disabled), true);
@@ -134,7 +135,7 @@ function jeu() {
   e = await etat();
   verif('insérée au milieu : n° 4, les suivantes +1', await ordre(), ['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3']);
   verif('insérée au milieu : charge vide, trajet « ARR- » de la précédente', [Object.keys(e.charges.Pax || {}).length, e.trajet, e.vol], [0, 'LFBB-', '4']);
-  await fenetre(); await p.click('#l-liste [data-inserer="5"]');
+  await fenetre(); await p.click('#l-n'); // v1.25 (C132) : plus de ligne « Insérer » à la fin : « + Nouvelle étape » insère à la fin
   verif('insérée à la fin : n° 7', [await ordre(), (await etat()).trajet, await position()], [['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3', '7:neuve'], 'LFDD-', 'Étape 7 / 7']);
   const envoyer = (await etapes()).filter(x => x.mission === MID && x.id.startsWith('e-')).every(x => x.modifie > 3000);
   vrai('les étapes renumérotées sont enregistrées comme modifiées (elles partiront à la MAJ)', envoyer);
@@ -165,7 +166,7 @@ function jeu() {
   await p.screenshot({ path: 'tests/sorties/menu-ferme.png' });
   await p.click('#m-mdp-tete');
   await p.screenshot({ path: 'tests/sorties/menu-mdp-ouvert.png' });
-  await p.click('#m-changer-mission');
+  await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */
   const fm = await p.evaluate(() => { const f = document.querySelector('#fenetre'), r = f.getBoundingClientRect(), c = getComputedStyle(f), l = document.querySelector('#mi-liste'); return { l: r.left, r: innerWidth - r.right, w: r.width, top: r.top, bas: r.bottom, rayon: parseFloat(c.borderTopLeftRadius), ombre: c.boxShadow !== 'none', voile: !document.querySelector('#voile').hidden, defile: l.scrollHeight > l.clientHeight, page: document.documentElement.scrollHeight <= innerHeight, vh: innerHeight }; });
   vrai('C77 fenêtre centrée, ≈ 600 à 640 points, coins arrondis, ombre, fond assombri, vers le haut', Math.abs(fm.l - fm.r) <= 1 && fm.w >= 600 && fm.w <= 640 && fm.rayon >= 12 && fm.ombre && fm.voile && fm.top <= 60, JSON.stringify(fm));
   vrai('C77 la liste défile DANS la fenêtre, la page ne défile pas', fm.defile && fm.page && fm.bas <= fm.vh, JSON.stringify(fm));
@@ -188,7 +189,7 @@ function jeu() {
   await p.evaluate(() => localStorage.setItem('centrage-dash8.synchro', JSON.stringify({ tri: 'ABC' })));
   await p.reload(); await p.waitForFunction(() => window.__app);
   await p.click('#btn-menu'); await p.waitForTimeout(250);
-  verif('sans mot de passe : section ouverte d\'office, « à saisir » orange, flèche ▾', [await p.isVisible('#m-mdp-corps'), await p.textContent('#m-mdp-etat'), await p.$eval('#m-mdp-etat', x => getComputedStyle(x).color), await p.textContent('#m-mdp-tete .fleche')], [true, 'à saisir', 'rgb(194, 106, 0)', '▾']);
+  verif('sans mot de passe : section ouverte d\'office, « à saisir » orange, flèche ▾', [await p.isVisible('#m-mdp-corps'), await p.textContent('#m-mdp-etat'), await p.$eval('#m-mdp-etat', x => getComputedStyle(x).color), await p.textContent('#m-mdp-tete .fleche')], [true, 'à saisir', 'rgb(255, 197, 110)', '▾'] /* v1.25 (C130) : orange clair sur le bandeau bleu marine */);
   await p.click('#m-fermer');
 
   console.log('— Synchro des étapes renumérotées entre deux iPads (faux NAS)');

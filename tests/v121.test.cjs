@@ -115,7 +115,7 @@ const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'A
   const rouge = await barre('Décollage');
   vrai('au-delà de la max du jour : remplissage rouge au-delà du trait, pastille rouge, « dépassement »', rouge.etat === 'rouge' && rouge.rempli > rouge.trait / 100 * rouge.long && /dépassement/.test(rouge.marge), JSON.stringify(rouge));
   await charger(etape('Pax', 'MILAN 80', { ...PAX, O82: 4, O89: 4, O90: 4, O91: 4, O92: 4, O93: 4, Q94: 400, Q95: 400, Q96: 400, Q97: 400, O101: 1700, O102: 454, O100: 500, O98: 300, O99: 400 }));
-  const plein = await barre('Sans carburant');
+  const plein = await barre('Sans Carburant');
   vrai('au-delà de la max structurale : barre pleine rouge', plein.etat === 'rouge' && plein.rempli >= plein.long - 1, JSON.stringify(plein));
 
   console.log('— C120 : étiquettes du graphique entières près du bord droit');

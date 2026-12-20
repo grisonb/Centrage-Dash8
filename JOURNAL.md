@@ -452,3 +452,31 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   l'échelle commune. Sur iPad, espaces de cette ligne un peu resserrés pour que « Sans carburant » (barre la plus
   courte) tienne.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 20/12/2026 — version 1.25
+
+- Alertes qui clignotent lentement (≈ 1 s rouge plein, 1 s rouge pâle) tant qu'elles durent : barre de masse et sa
+  pastille au-dessus de la max du jour, cases % MAC hors enveloppe, « Charge Offerte restante » négative. Même avec
+  « Réduire les animations » sur l'iPad. Animation CSS seulement : l'avion n'est pas redessiné.
+- Bandeau « Cases rouges du tableur » supprimé sous l'avion. Chaque alerte reste visible ailleurs : barres et pastilles,
+  % MAC, cases « Max conditions du jour », cadres rouges du dessin (rangs, soutes, palettes, soute à retardant). Les
+  alertes qui n'avaient pas d'autre affichage clignotent maintenant sur leur case : total CPT 3 + CPT 4 (cadres sur CPT 3
+  et CPT 4), charge cargo totale (pastille Cargo), max du jour en rouge (« / … kg max » de la barre).
+- Masses au-dessus des rangs : même taille pour tous les rangs, quelle que soit la valeur (taille où « 9 999 kg »
+  tient) ; même règle pour les masses Galley / CPT 1 / CPT 2 et les palettes.
+- Ligne « marge … · max structurale … » : finit au bout de sa barre.
+- « Sans Carburant » écrit avec un C majuscule partout à l'écran (l'impression ne change pas).
+- Menu ☰ : « MASSE ET CENTRAGE MISSIONS » et « PARTAGE MASSE ET CENTRAGE MISSION » ; titres de section en bandeau bleu
+  marine, texte blanc gras ; espaces entre sections un peu resserrés.
+- Mission « comme un document » : boutons « Nouvelle Mission », « Sauvegarde Locale Mission », « Charger Mission ».
+  Les modifications depuis la dernière sauvegarde (brouillon) restent enregistrées en continu et sont reprises à la
+  réouverture (« Modifications non sauvegardées reprises ») ; « ● non sauvegardé » à côté du nom. Nouvelle / Charger avec
+  des modifications : « Sauvegarder la mission en cours sur l'iPad ? » (Sauvegarder / Ne pas sauvegarder / Annuler).
+  Exporter sauvegarde d'abord ; Importer avec des modifications non sauvegardées pose la question habituelle
+  (« Tes modifications depuis ton dernier export seront perdues. Importer quand même ? »). Missions déjà
+  sur l'iPad : gardées telles quelles et considérées comme sauvegardées.
+- Fenêtre « Étapes de la mission » : plus de « Insérer une étape ici » après la dernière étape ; contour noir fin sur
+  « + Nouvelle étape ».
+- Fenêtre du rang : touches du clavier de nouveau carrées (56 × 56).
+- Tests : test général relancé ; attendus mis à jour pour les changements voulus des versions 1.22 à 1.25.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

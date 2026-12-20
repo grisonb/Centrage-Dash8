@@ -65,7 +65,8 @@ function etape(id, vol, charges, extra = {}) {
     const lignes = new Set(t.map(x => Math.round(r(x).top))).size;
     return {
       cadre: cs(c).backgroundColor, bordCadre: cs(c).borderTopColor, touches: t.length, lignes,
-      carrees: t.every(x => Math.abs(r(x).width - 62) < 1 && Math.abs(r(x).height - 62) < 1),
+      // v1.22 : fenêtre du rang moins haute (iPad 786 points) : touches carrées de 56 (62 dans les autres fenêtres)
+      carrees: t.every(x => { const c = document.querySelector('#rg') ? 56 : 62; return Math.abs(r(x).width - c) < 1 && Math.abs(r(x).height - c) < 1; }),
       blanches: t.filter(x => !x.classList.contains('c')).every(x => cs(x).backgroundColor === 'rgb(255, 255, 255)' && cs(x).borderTopColor === 'rgb(226, 200, 78)' && parseFloat(cs(x).borderBottomWidth) > parseFloat(cs(x).borderTopWidth)),
       effacer: t.filter(x => x.classList.contains('c')).map(x => [x.dataset.t, cs(x).backgroundColor]),
       caseBlanche: (() => { const a = c.querySelector('.affiche, .poids-bag'); return a ? [cs(a).backgroundColor, cs(a).borderTopColor] : null; })(),

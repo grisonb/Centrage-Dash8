@@ -66,7 +66,7 @@ const verif = (nom, obtenu, attendu) => {
     await p.evaluate(() => sessionStorage.removeItem('lancement-court'));
     await cas('relance après mise à jour de version', 2200);
     // changement de mission
-    await menu(); await p.click('#m-changer-mission'); await p.click('#mi-n'); await p.locator('#nm-nom').fill('Essai taille'); await p.click('#nm-ok');
+    await menu(); await p.click('#m-charger'); if (await p.locator('#sv-oui').count()) await p.click('#sv-oui'); /* v1.25 (C131) : Charger Mission ; modifications sauvegardées */ await p.click('#mi-n'); await p.locator('#nm-nom').fill('Essai taille'); await p.click('#nm-ok');
     await cas('nouvelle mission ouverte');
     // rotation : portrait puis retour en paysage
     await p.setViewportSize({ width: H, height: L }); await p.waitForTimeout(400);

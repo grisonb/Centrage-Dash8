@@ -42,7 +42,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 » (v1.20 : + immatriculation et MR / MRE)', await p.$$eval('#indicatif option', o => o.map(x => x.textContent.split(' · ')[0])), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.24 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.25 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -205,8 +205,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('case rouge H39 (décollage)', r.rouges.includes('H39'));
   vrai('jauge décollage rouge', (await p.getAttribute('[data-jauge="Décollage"] .fill', 'style')).includes('rgb(196, 22, 28)') || (await p.getAttribute('[data-jauge="Décollage"] .fill', 'style')).includes('#c4161c'));
   vrai('charge disponible négative en rouge', await p.$eval('#dispo', d => d.classList.contains('neg')));
-  const al = await p.textContent('#alertes-tableur');
-  vrai('alerte « masse au décollage »', al.includes('Masse au décollage trop élevée'), al);
+  // v1.25 (C127) : plus de bandeau des cases rouges : l'alerte se voit sur la barre et la pastille Décollage (clignotantes)
+  vrai('alerte « masse au décollage » : barre Décollage en alerte (clignote)', await p.$eval('[data-jauge="Décollage"]', g => g.classList.contains('alerte')));
   await capture('07-alertes');
   // Max du jour supérieur au structural → case rouge comme le tableur
   await p.click('#v-tow'); await pave('30000'); await p.click('#pv-ok');
@@ -434,8 +434,11 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   c = (await calc()).c;
   const largeur = nom => p.$eval(`[data-jauge="${nom}"] .fill`, f => parseFloat(f.style.width));
   const attendu = (m, max) => Math.max(0, Math.min(100, (m - c.H11) / (max - c.H11) * 100));
-  verif('C28 avion vide : barre « sans carburant » vide', [c.H35, await largeur('Sans carburant')], [c.H11, 0]);
-  vrai('C28 décollage : (masse − base) / (max − base)', Math.abs(await largeur('Décollage') - attendu(c.H39, c.D40)) < 0.01 && Math.abs(await largeur('Atterrissage') - attendu(c.H43, c.D44)) < 0.01);
+  // v1.23 (C125) : les barres partent de 0 kg (échelle commune) : remplissage = masse / max structurale de la barre
+  const structu = nom => p.$eval(`[data-jauge="${nom}"] .gs`, g => Number(g.textContent.match(/max structurale ([\d\s ]+) kg/)[1].replace(/\D/g, '')));
+  const depuis0 = async (nom, m) => Math.abs(await largeur(nom) - Math.min(100, m / (await structu(nom)) * 100)) < 0.01;
+  verif('C28/C125 avion vide : barre « Sans Carburant » = masse de base depuis 0 kg', [c.H35 === c.H11, await depuis0('Sans Carburant', c.H35)], [true, true]);
+  vrai('C28/C125 décollage, atterrissage : masse / max structurale (depuis 0 kg)', (await depuis0('Décollage', c.H39)) && (await depuis0('Atterrissage', c.H43)));
 
   // C22 : ordre fixe de la liste (exemples inventés)
   await p.evaluate(() => {
@@ -572,14 +575,16 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // ---------------------------------------------------------------- v1.9 : C42, C43, garde-fou
   console.log('— Version 1.9');
   const cab = await p.$eval('#cabine svg', s => { const r = s.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, vue: innerWidth }; });
-  vrai('C42/C59 avion plus haut (v1.9 : 170 points ; v1.11 : ≈ 210 ; v1.12 : ≈ 216 avec la ligne des masses), toujours bord à bord', cab.h >= 214 && cab.h <= 218 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
+  // v1.25 (C127) : plus de bandeau des cases rouges au-dessus : l'avion a sa hauteur normale (mesurée : 1.24 sans bandeau = 244,9)
+  vrai('C42/C59 avion plus haut (v1.9 : 170 points ; v1.11 : ≈ 210 ; v1.12 : ≈ 216 avec la ligne des masses ; v1.25 sans bandeau : ≈ 245), toujours bord à bord', cab.h >= 243 && cab.h <= 247 && cab.l <= 12 && cab.r >= cab.vue - 12, `${cab.h.toFixed(1)} pt, ${cab.l.toFixed(0)} → ${cab.r.toFixed(0)}`);
   const fus = await p.$eval('#cabine svg path[fill="#fff"]', x => x.getBoundingClientRect().height);
   vrai('C60 fuselage plus haut (v1.9 : 126 points ; v1.11 : ≈ 155 points ; v1.15 : 160 à 190 selon la place)', fus >= 160 && fus <= 191, fus.toFixed(1));
   const ecart = await p.evaluate(() => [[0, 1], [2, 3]].map(([a, b]) => { const r = j => document.querySelector(`[data-k="siege:5:${j}"] rect:not([fill="transparent"])`).getBoundingClientRect(); return r(b).top - r(a).bottom; }));
   // v1.14 (C72) : ≈ 9 points quand la place le permet ; quand elle manque (ici : alertes affichées), les écarts se
   // resserrent d'abord (au moins 5 points), les sièges gardent leur taille
   const serre = await p.$eval('#cabine svg', x => 473 - x.viewBox.baseVal.height);
-  vrai('C60/C72 espace hublot / couloir (v1.9 : 6 points entre coussins ; ≈ 9 points, au moins 5 quand la place manque)', serre > 0 ? ecart.every(x => x >= 5 && x <= 9.8) : ecart.every(x => x >= 8.5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ` pt entre coussins (repris : ${serre})`);
+  // v1.25 (C127) : sans le bandeau, écarts identiques à la 1.24 sans bandeau (6,4 points, rien de resserré)
+  vrai('C60/C72 espace hublot / couloir (v1.9 : 6 points entre coussins ; au moins 5, au plus ≈ 9)', ecart.every(x => x >= 5 && x <= 9.8), ecart.map(x => x.toFixed(1)).join(' / ') + ` pt entre coussins (repris : ${serre})`);
   const taille = await p.$eval('[data-k="siege:5:0"] rect:not([fill="transparent"])', x => { const r = x.getBoundingClientRect(), k = x.ownerSVGElement.getBoundingClientRect().width / 2102; return [r.width / k, r.height / k].map(v => Math.round(v)).join('×'); });
   verif('C57/C60/C63/C72/C89 sièges plus larges et plus hauts (v1.10 : 44 × 32 unités ; v1.11 : 55 × 40 ; v1.12 : 61 × 40 ; v1.14 : 61 × 52 ; v1.15 : 67 × 57)', taille, '67×57');
   const z9 = [];
@@ -653,7 +658,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.24 vue plus récente que 1.23, 1.22, 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.24' && plus(VERSION, '1.23') && plus(VERSION, '1.22') && plus(VERSION, '1.21') && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.25 vue plus récente que 1.24, 1.23, 1.22, 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.25' && plus(VERSION, '1.24') && plus(VERSION, '1.23') && plus(VERSION, '1.22') && plus(VERSION, '1.21') && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
@@ -776,7 +781,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     const col = R(document.querySelector('[data-k="siege:9:0"] rect:not([fill="transparent"])')), r = R(t), h = [...document.querySelectorAll('#cabine text.helice')].map(R)[0];
     return { txt: t.textContent, fill: t.getAttribute('fill'), fs: +t.getAttribute('font-size'), dessus: fus.top - r.bottom, dx: (r.left + r.right) / 2 - (col.left + col.right) / 2, ligne: h ? Math.abs((r.top + r.bottom) / 2 - (h.top + h.bottom) / 2) : -1 };
   });
-  vrai('C62 masse du rang au-dessus du fuselage, centrée sur sa colonne, même marron, plus grande (18)', m5.txt === '60 kg' && m5.fill === '#8a5a2b' && m5.fs === 18 && m5.dessus >= 0 && m5.dessus <= 6 && Math.abs(m5.dx) <= 0.6, JSON.stringify(m5));
+  // v1.25 (C128) : taille fixe = la plus grande où « 9 999 kg » tient dans la largeur d'un rang (14)
+  vrai('C62/C128 masse du rang au-dessus du fuselage, centrée sur sa colonne, même marron, taille fixe (14)', m5.txt === '60 kg' && m5.fill === '#8a5a2b' && m5.fs === 14 && m5.dessus >= 0 && m5.dessus <= 6 && Math.abs(m5.dx) <= 0.6, JSON.stringify(m5));
   vrai('C62 sur la même ligne que « zone hélice » (rang hélice et voisins sans masse)', m5.ligne >= 0 && m5.ligne <= 1.5, m5.ligne.toFixed(1));
   verif('C62 dans l\'allée : « RANG » + n° seulement', await p.$$eval('#cabine text', t => t.filter(x => { const r = x.getBoundingClientRect(), a = document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])').getBoundingClientRect().bottom, b = document.querySelector('[data-k="siege:5:2"] rect:not([fill="transparent"])').getBoundingClientRect().top; const x0 = document.querySelector('[data-k="siege:0:0"]').getBoundingClientRect().left - 60, x1 = document.querySelector('[data-k="siege:15:0"]').getBoundingClientRect().right; return r.top > a && r.bottom < b && r.left > x0 && r.right < x1; }).every(x => /^(RANG|\d+)$/.test(x.textContent))), true);
   await p.click('[data-k="rang:9"].masse', { position: { x: 20, y: 6 } });
