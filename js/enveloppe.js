@@ -87,11 +87,19 @@ export function svgEnveloppe(env) {
   // une flèche et sa valeur en rouge (% MAC s'il sort à gauche / à droite, kg s'il sort en haut / en bas).
   const dedans = m => m.p.x >= ax.min && m.p.x <= ax.max && m.p.y >= ay.min && m.p.y <= ay.max;
   const pts = [];
-  const etiq = marques.filter(dedans).map(m => ({ ...m, x: px(m.p.x), y: py(m.p.y), ly: py(m.p.y) + 4 })).sort((a, b) => a.ly - b.ly);
-  for (let i = 1; i < etiq.length; i++) if (etiq[i].ly - etiq[i - 1].ly < 13) etiq[i].ly = etiq[i - 1].ly + 13;
+  // v1.21 (C120) : étiquettes toujours entières : à droite du point, ou à GAUCHE s'il n'y a pas la place à droite ;
+  // gardées dans le cadre en haut et en bas ; écartées de 13 unités pour ne jamais se recouvrir (hors du clip : jamais coupées)
+  const etiq = marques.filter(dedans).map(m => {
+    const x = px(m.p.x), texte = `${m.t} ${Math.round(m.p.y)}`, l = texte.length * 6.7;
+    const droite = x + 10 + l <= X0 + PW - 2;
+    return { ...m, x, y: py(m.p.y), texte, l, droite, ly: py(m.p.y) + 4 };
+  }).sort((a, b) => a.ly - b.ly);
+  const H1 = 13, haut = Y0 + 11, bas = Y0 + PH - 3;
+  for (let i = 0; i < etiq.length; i++) etiq[i].ly = Math.max(etiq[i].ly, haut, i ? etiq[i - 1].ly + H1 : -Infinity);
+  for (let i = etiq.length - 1; i >= 0; i--) etiq[i].ly = Math.min(etiq[i].ly, i < etiq.length - 1 ? etiq[i + 1].ly - H1 : bas);
   for (const m of etiq) pts.push(m.sym(m.x, m.y));
-  for (const m of etiq) pts.push(`<text x="${m.x + 10}" y="${m.ly}" font-size="11" fill="${m.coul}" font-weight="700">${m.t} ${Math.round(m.p.y)}</text>`);
   s.push(...pts, '</g>');
+  for (const m of etiq) s.push(`<text class="etiq-pt" data-point="${m.t}" x="${m.droite ? m.x + 10 : Math.max(X0 + 2 + m.l, m.x - 10)}" y="${m.ly}" font-size="11" fill="${m.coul}" font-weight="700"${m.droite ? '' : ' text-anchor="end"'}>${m.texte}</text>`);
   s.push(...horsAxes(marques.filter(m => !dedans(m)), { ax, ay, px, py, X0, Y0, PW, PH }));
   s.push('</svg>');
   return s.join('');

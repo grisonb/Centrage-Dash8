@@ -402,3 +402,25 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   - Hauteur de l'avion inchangée.
 - Donnée avion : lest du MILAN 80 en version Fret : 220 kg. Les autres avions et versions ne changent pas.
 - Rien côté NAS.
+
+## 20/12/2026 — version 1.21
+
+- Bande du haut :
+  - bouton avion et onglets descendus : petite marge au-dessus (≈ 5 px), entièrement visibles. La bande passe de 35
+    à 44 px en prenant les 6 px qui la séparaient du dessin et 3 px de l'écart avec la barre du haut : hauteur totale
+    et taille de l'avion inchangées (iPad, 786 points utiles).
+  - onglets de taille et de place fixes dans les 7 versions, quel que soit le chargement. Avant, l'onglet ouvert,
+    écrit en gras, était plus large de 2 à 4 px et poussait les suivants, et la marge intérieure se resserrait
+    (9 → 7 → 5 px) selon la place prise par les pastilles. Maintenant : marge intérieure fixe, largeur du texte en
+    gras réservée ; ce sont les pastilles qui s'adaptent.
+  - plus de pastille du total ; pastilles pax et cargo avec le détail en petites colonnes (nom en petit au-dessus,
+    masse en gras dessous) : « 4 Ad », « 0 Enf », « Bag », « Cab », « Galley », « CPT2 », « Pend », « Pal », « CPT3 »,
+    « CPT4 » (majuscule, sans point). Pastilles de 50 px (45 avant). Jamais de « … ».
+- Fenêtre du rang : même présentation en colonnes ; case pax à côté de « Rang N », case cargo sur toute la largeur
+  dessous (2 lignes de colonnes au-delà de 6 éléments), rangs et lest en petite ligne. Même largeur (520) en PAX et
+  en CARGO ; tient dans l'écran avec le clavier.
+- Barres de masse : longueur = masse max structurale ; trait rouge à la max du jour, partie au-delà hachurée claire ;
+  marge comptée par rapport à la max du jour ; au-delà de la max structurale, barre pleine rouge.
+- Graphique de centrage : étiquette à gauche du point quand elle dépasserait à droite, gardée dans le cadre, écartée
+  des autres : toujours entière, jamais de recouvrement.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

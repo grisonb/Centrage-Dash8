@@ -518,4 +518,54 @@ table.t .rose { background: #ff99cc; color: #800080; }
 
 /* C108 : bandeau « Hors enveloppe » non tronqué (deux lignes si besoin) */
 .ko div { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; font-size: 11.5px; }
-.pst span.coupe { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+/* ===== v1.21 ===== */
+/* C116 : bouton avion et onglets descendus : petite marge visible au-dessus (≈ 5 px), entièrement visibles. La bande
+   passe de 35 à 44 px en prenant les 6 px qui la séparaient du dessin et 3 px de l'écart avec la barre du haut (iPad :
+   786 points utiles, aucune place libre) : hauteur totale inchangée, l'avion garde sa taille. */
+.ligne-vol { min-height: 44px; margin-bottom: 0; }
+.card.vol { margin-top: 3px; } /* 3 px pris à l'écart avec la barre du haut (6 → 3) : bande de 44 px, avion inchangé */
+.card.vol #cabine { padding-top: 0; }
+.ligne-vol .sel { margin: 0 4px 0 0; }
+/* C114 : onglets de taille et de place FIXES : marge intérieure fixe ; le texte en gras (invisible, ::before) réserve
+   la largeur de l'onglet ouvert, écrit en gras */
+.ligne-vol .chip { margin: 0; padding: 0 8px; flex-direction: column; justify-content: center; }
+.ligne-vol .chip::before { content: attr(data-l); font-weight: 700; height: 0; overflow: hidden; visibility: hidden; }
+/* C117, C118 : pastilles un peu plus hautes, détail en petites colonnes : nom en petit au-dessus, masse en gras dessous */
+.pst { height: 50px; margin: -4px 0 -2px; padding: 0 8px; justify-content: center; }
+.pst > b { line-height: 1; }
+.pst .det { display: flex; justify-content: center; gap: .8em; font-size: var(--det, 12px); line-height: 1; letter-spacing: 0; margin-top: 3px; }
+.pst .col-d { display: flex; flex-direction: column; align-items: center; }
+.pst .col-d i { font-style: normal; font-weight: 600; font-size: .82em; line-height: 1.05; opacity: .85; }
+.pst .col-d b { font-weight: 800; font-size: 1em; line-height: 1.08; }
+/* C121 : fenêtre du rang : même largeur en PAX et en CARGO ; case pax à côté de « Rang N », case cargo sur toute la
+   largeur dessous ; détail en colonnes (comme les pastilles), jamais coupé */
+.fenetre:has(#rg) { width: 520px; }
+#rg .entete-f { flex-wrap: wrap; gap: 6px 10px; }
+#rg .totaux-f { display: contents; }
+#rg .totaux-f > div { white-space: normal; padding: 3px 8px 4px; min-width: 0; }
+#rg .total-avion { margin-left: auto; }
+#rg .total-avion b, #rg .total-cargo > b { font-size: 19px; }
+#rg .total-cargo { flex: 1 1 100%; }
+#rg .totaux-f .det { display: flex; justify-content: center; gap: 14px; font-size: 13px; line-height: 1; margin-top: 2px; white-space: nowrap; }
+#rg .totaux-f .det + .det { margin-top: 4px; }
+#rg .col-d { display: flex; flex-direction: column; align-items: center; }
+#rg .col-d i { font-style: normal; font-weight: 600; font-size: 11px; line-height: 1.1; color: inherit; opacity: .85; }
+#rg .col-d b { font-weight: 800; font-size: 14px; line-height: 1.15; }
+#rg .total-avion .det { color: #0b3d7a; }
+#rg .total-cargo > span#rg-cargo-det { display: block; }
+#rg .total-cargo > .l2 { font-size: 11.5px; margin-top: 3px; white-space: normal; }
+/* C121 (suite) : fenêtre moins haute (iPad : 786 points utiles) : case pax sur une ligne (total à gauche, colonnes à
+   droite), espaces resserrés */
+#rg .total-avion { flex-direction: row; gap: 12px; padding: 3px 10px; }
+#rg .total-avion .det { margin-top: 0; }
+#rg .entete-f { gap: 4px 10px; }
+#rg .total-cargo { padding: 2px 8px 3px; }
+#rg .col-d i { font-size: 10.5px; line-height: 1.05; }
+#rg .col-d b { font-size: 13.5px; line-height: 1.1; }
+#rg .total-cargo > .l2 { margin-top: 2px; line-height: 1.15; }
+/* C122 : barres de masse : longueur = max structurale, trait rouge à la max du jour, partie au-delà hachurée claire */
+#jauges .trait-max { right: auto; z-index: 2; }
+#jauges .hors-jour { position: absolute; top: 0; bottom: 0; right: 0; border-radius: 0 10px 10px 0;
+  background: repeating-linear-gradient(-45deg, #e6e9ee 0 4px, #cfd5dd 4px 7px); }
+#jauges .fill { position: relative; z-index: 1; }

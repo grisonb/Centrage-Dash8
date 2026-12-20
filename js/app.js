@@ -102,7 +102,10 @@ function calculerTout() {
 function rendreVersions() {
   $('#versions').innerHTML = VERSIONS.map(v => {
     const dispo = versionDisponible(v, E.indicatif);
-    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}">${NOM_VERSION[v].replace(' + ', '+')}</button>`;
+    // v1.21 (C114) : data-l = même texte, réservé en gras (invisible) : l'onglet ouvert, écrit en gras, garde la même
+    // largeur ; les onglets ont ainsi la même taille et la même place dans les 7 versions.
+    const txt = NOM_VERSION[v].replace(' + ', '+');
+    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}" data-l="${txt}">${txt}</button>`;
   }).join('');
 }
 
@@ -218,28 +221,30 @@ function resume() {
   if (d.retardant) x += ` + Retardant/eau ${kg(t.eau)} kg`;
   return `${x} = ${kg(t.total)} kg`;
 }
-/** v1.17 (C98) : 3 pastilles sur la ligne de l'avion (passagers, cargo, charge totale). Toucher = rien. */
+/** v1.17 (C98) : pastilles sur la ligne de l'avion. v1.21 (C117, C118, C119) : plus de pastille du total ; détail en
+ *  petites colonnes (nom en petit au-dessus, masse en gras dessous) ; abréviations avec majuscule et sans point. */
+const COURT = { Cabine: 'Cab', Galley: 'Galley', Palettes: 'Pal', Penderie: 'Pend' };
+const nomCourt = nom => COURT[nom] || nom.replace('CPT ', 'CPT');
+const colonnes = l => l.map(([n, v]) => `<span class="col-d"><i>${n}</i><b>${kg(v)}\u202fkg</b></span>`).join('');
+const detailPax = t => [[`${t.a} Ad`, t.a * 85], [`${t.e} Enf`, t.e * 35], ['Bag', t.bag]];
 function pastilles() {
   const d = DEF[E.version], t = totaux(d, charges(E));
-  const k = n => kg(n);
-  // v1.18 (C99) : « kg » après chaque valeur, comme dans la fenêtre du rang : « cab. 480 kg · CPT3 1 000 kg · CPT4 0 kg »
-  const court = { Cabine: 'cab.', Galley: 'galley', Palettes: 'pal.', Penderie: 'pend.' };
-  const det = detailCargo(d, t).map(([nom, v]) => `${court[nom] || nom.replace('CPT ', 'CPT')}\u202f${k(v)}\u202fkg`).join(' · ');
-  return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${k(t.paxKg)} kg</b><span>${t.a} ad. · ${t.e} enf. · bag. ${k(t.bag)} kg</span></span>`
-    + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${k(t.cargo)} kg</b><span>${det}</span></span>`
-    + `<span class="pst tot" id="pst-tot"><b>${k(t.total)} kg</b><span>charge totale${d.retardant ? ' (eau comprise)' : ''}</span></span>`;
+  return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${kg(t.paxKg)} kg</b><span class="det">${colonnes(detailPax(t))}</span></span>`
+    + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span class="det">${colonnes(detailCargo(d, t).map(([n, v]) => [nomCourt(n), v]))}</span></span>`;
 }
 
-function jauge(nom, masse, max, rouge, base = 0) {
+function jauge(nom, masse, max, rouge, base = 0, struct = max) {
   const marge = max - masse;
   const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
   const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
-  // barre : 0 % = masse de base, 100 % = max (trait rouge)
-  const l = max > base ? Math.max(0, Math.min(100, ((masse - base) / (max - base)) * 100)) : 100;
+  // v1.21 (C122) : barre : 0 % = masse de base, 100 % = max STRUCTURALE (fixe pour l'avion et la version) ; trait rouge
+  // à la max du jour ; au-delà du trait, partie hachurée claire. Au-delà de la max structurale : barre pleine rouge.
+  const bout = Math.max(struct, max), pc = m => (bout > base ? Math.max(0, Math.min(100, ((m - base) / (bout - base)) * 100)) : 100);
+  const l = pc(masse), lt = pc(max);
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge, trait rouge au bout de la barre (= max)
   const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
   return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
-<div class="gb"><div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max"></span></div>
+<div class="gb">${lt < 100 ? `<span class="hors-jour" style="left:${lt}%"></span>` : ''}<div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max" style="left:calc(${lt}% - 2px)"></span></div>
 <div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></div></div>`;
 }
 
@@ -300,7 +305,7 @@ function rendre() {
   const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
   $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de Base</b><b class="v">${kg(c.H11)} kg</b></div>
 <div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` // v1.19 (C106) : Décollage, Atterrissage, puis Sans carburant en dernier (même ordre que « Max conditions du jour »)
-  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11);
+  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11, m.struct.tow) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11, m.struct.ldw) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11, m.struct.zfw);
   const dispo = $('#dispo');
   dispo.classList.toggle('neg', c.T33 < 0);
   // v1.19 (C104) : titre à l'écran seulement (la feuille imprimée garde ses mots) ; plus de petite ligne. Valeur = T33.
@@ -509,10 +514,13 @@ function fenetreRang(i) {
   function entete() {
     const apres = { ...ch }; appliquer(apres);
     const t = totaux(d, apres, r => nom(d.rangs.indexOf(r)));
-    const det = detailCargo(d, t).map(([x, v]) => `${x} <b>${kg(v)} kg</b>`).join(' · ');
+    // v1.21 (C121) : même présentation en colonnes que les pastilles ; la case cargo passe sur toute la largeur sous
+    // « Rang N », sur 2 lignes de colonnes au-delà de 6 éléments (6 tiennent sur une ligne : fenêtre moins haute) ; rangs et lest en petite ligne entière
+    const dc = detailCargo(d, t).map(([n, v]) => [nomCourt(n), v]), parLigne = dc.length > 6 ? Math.ceil(dc.length / 2) : dc.length;
+    const lignes = []; for (let k = 0; k < dc.length; k += parLigne) lignes.push(`<span class="det">${colonnes(dc.slice(k, k + parLigne))}</span>`);
     const l2 = [t.rangs.length ? `${t.rangs.length > 1 ? 'rangs' : 'rang'} ${plagesRangs(t.rangs)}` : '', t.lest ? `lest ${kg(t.lest)} kg non compté` : ''].filter(Boolean).join(' · ');
-    return `<div class="total-avion" id="rg-total"><b>${t.a + t.e} pax</b><span>${pluriel(t.a, 'adulte')} · ${pluriel(t.e, 'enfant')}</span></div>`
-      + `<div class="total-cargo" id="rg-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span id="rg-cargo-det">${det}</span>${l2 ? `<span id="rg-cargo-l2">${l2}</span>` : ''}</div>`;
+    return `<div class="total-avion" id="rg-total"><b>${t.a + t.e} pax ${kg(t.paxKg)} kg</b><span class="det">${colonnes(detailPax(t))}</span></div>`
+      + `<div class="total-cargo" id="rg-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span id="rg-cargo-det">${lignes.join('')}</span>${l2 ? `<span id="rg-cargo-l2" class="l2">${l2}</span>` : ''}</div>`;
   }
   const majEntete = () => { zone.querySelector('.totaux-f').innerHTML = entete(); };
   // pendant la frappe du poids : mise à jour sur place (le pavé reste branché)
@@ -1357,39 +1365,21 @@ $('#versions').addEventListener('click', ev => {
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
 let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence à taper le n° de vol
-// Pastilles toujours sur une ligne. v1.18 : gros chiffre 20 px au plus ; si la place manque, la ligne de détail
-// rapetisse d'abord (13 px → 8 px), puis le gros chiffre (jusqu'à 13 px). Jamais de 2e ligne de détail.
+// Pastilles toujours sur une ligne. v1.21 (C114) : les onglets ne bougent jamais ; ce sont les pastilles qui
+// s'adaptent : le détail rapetisse d'abord (12 px → 8 px), puis le gros chiffre (20 px → 13 px). Jamais de « … ».
 function ajusterResume() {
   const r = $('#resume'), gap = 5;
-  for (const sp of r.querySelectorAll('.pst span.coupe')) { sp.style.maxWidth = ''; sp.classList.remove('coupe'); }
   // somme des largeurs (le débordement à gauche ne compte pas dans scrollWidth, la bande étant alignée à droite)
   const tient = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) <= r.clientWidth + 0.5;
   const det = d => r.style.setProperty('--det', d + 'px');
-  // v1.20 (C113) : les onglets passent avant le détail des pastilles : s'il manque de la place, leurs marges intérieures
-  // se resserrent d'abord (9 → 5 px, texte toujours 15 px), puis la taille des pastilles baisse comme avant.
-  const lv = $('.ligne-vol');
-  for (const pad of [9, 7, 5]) {
-    lv.style.setProperty('--pad-onglet', pad + 'px'); r.style.fontSize = '20px'; det(13);
-    if (tient()) return;
-  }
   for (let t = 20; t >= 13; t -= 0.5) {
     r.style.fontSize = t + 'px'; det(8);
     if (!tient() && t > 13) continue; // même avec le plus petit détail, ce gros chiffre ne tient pas
     // plus grand détail qui tient (au quart de px), par moitiés : une vingtaine de mesures au plus en tout
-    let lo = 8, hi = Math.min(13, t * 0.66);
+    let lo = 8, hi = Math.min(12, t * 0.6);
     det(hi); if (tient()) return;
     while (hi - lo > 0.25) { const m = Math.round((lo + hi) * 2) / 4; det(m); if (tient()) lo = m; else hi = m; }
-    det(lo); if (tient()) return;
-    break;
-  }
-  // dernier recours (chargement extrême) : les onglets passent avant le détail des pastilles ; la ligne de détail la
-  // plus large est raccourcie (« … ») jusqu'à ce que tout tienne : une pastille ne recouvre jamais un onglet.
-  const trop = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) - r.clientWidth;
-  for (let k = 0; k < 6 && trop() > 0.5; k++) {
-    const spans = [...r.querySelectorAll('.pst span')], sp = spans.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
-    const b = sp.parentElement.querySelector('b').getBoundingClientRect().width;
-    sp.style.maxWidth = Math.max(b, sp.getBoundingClientRect().width - trop() - 1) + 'px';
-    sp.classList.add('coupe');
+    det(lo); return;
   }
 }
 window.addEventListener('resize', () => { if (R && R.ok) { ajusterResume(); ajusterAvion(); } });
