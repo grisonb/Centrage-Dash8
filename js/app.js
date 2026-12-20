@@ -222,9 +222,9 @@ function resume() {
 function pastilles() {
   const d = DEF[E.version], t = totaux(d, charges(E));
   const k = n => kg(n);
-  // détail serré comme la maquette : « cab. 480 · CPT3 1000 · CPT4 0 » (sans séparateur de milliers)
+  // v1.18 (C99) : « kg » après chaque valeur, comme dans la fenêtre du rang : « cab. 480 kg · CPT3 1 000 kg · CPT4 0 kg »
   const court = { Cabine: 'cab.', Galley: 'galley', Palettes: 'pal.', Penderie: 'pend.' };
-  const det = detailCargo(d, t).map(([nom, v]) => `${court[nom] || nom.replace('CPT ', 'CPT')} ${Math.round(v)}`).join(' · ');
+  const det = detailCargo(d, t).map(([nom, v]) => `${court[nom] || nom.replace('CPT ', 'CPT')}\u202f${k(v)}\u202fkg`).join(' · ');
   return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${k(t.paxKg)} kg</b><span>${t.a} ad. · ${t.e} enf. · bag. ${k(t.bag)} kg</span></span>`
     + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${k(t.cargo)} kg</b><span>${det}</span></span>`
     + `<span class="pst tot" id="pst-tot"><b>${k(t.total)} kg</b><span>charge totale${d.retardant ? ' (eau comprise)' : ''}</span></span>`;
@@ -1316,7 +1316,10 @@ function etape(copier) {
 
 // ------------------------------------------------------------ événements
 $('#versions').addEventListener('click', ev => {
-  const b = ev.target.closest('[data-version]');
+  // v1.18 : la rangée d'onglets a une zone de toucher de 45 pt de haut ; un toucher au-dessus ou au-dessous d'un onglet
+  // le choisit (onglet dont la largeur contient le doigt)
+  const b = ev.target.closest('[data-version]')
+    || [...$('#versions').children].find(c => { const r = c.getBoundingClientRect(); return ev.clientX >= r.left - 1.5 && ev.clientX <= r.right + 1.5; });
   if (!b) return;
   const v = b.dataset.version;
   if (!versionDisponible(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas pour ${E.indicatif} dans le tableur.`); return; }
@@ -1336,10 +1339,22 @@ $('#versions').addEventListener('click', ev => {
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
 let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence à taper le n° de vol
-// Pastilles toujours sur une ligne : leur taille baisse un peu si la place manque (17 px au plus, 11 au moins).
+// Pastilles toujours sur une ligne. v1.18 : gros chiffre 20 px au plus ; si la place manque, la ligne de détail
+// rapetisse d'abord (13 px → 8 px), puis le gros chiffre (jusqu'à 13 px). Jamais de 2e ligne de détail.
 function ajusterResume() {
-  const r = $('#resume');
-  for (let t = 17; t >= 11; t -= 0.5) { r.style.fontSize = t + 'px'; if (r.scrollWidth <= r.clientWidth + 0.5) break; }
+  const r = $('#resume'), gap = 5;
+  // somme des largeurs (le débordement à gauche ne compte pas dans scrollWidth, la bande étant alignée à droite)
+  const tient = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) <= r.clientWidth + 0.5;
+  const det = d => r.style.setProperty('--det', d + 'px');
+  for (let t = 20; t >= 13; t -= 0.5) {
+    r.style.fontSize = t + 'px'; det(8);
+    if (!tient() && t > 13) continue; // même avec le plus petit détail, ce gros chiffre ne tient pas
+    // plus grand détail qui tient (au quart de px), par moitiés : une vingtaine de mesures au plus en tout
+    let lo = 8, hi = Math.min(13, t * 0.66);
+    det(hi); if (tient()) return;
+    while (hi - lo > 0.25) { const m = Math.round((lo + hi) * 2) / 4; det(m); if (tient()) lo = m; else hi = m; }
+    det(lo); return;
+  }
 }
 window.addEventListener('resize', () => { if (R && R.ok) { ajusterResume(); ajusterAvion(); } });
 // Largeur de chaque case = son contenu complet (exemple type), avec la même petite marge ; s'élargit si besoin.

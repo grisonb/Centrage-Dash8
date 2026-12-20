@@ -451,3 +451,17 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #rg .lab { margin: 4px 0 2px; }
 #rg #rg-tot { margin-top: 3px !important; }
 #rg .cadre-kp { margin-top: 3px; }
+
+/* v1.18 (C100, C101) : pastilles plus hautes (45 pt) dans la marge libre au-dessus et au-dessous de la bande, sans
+   changer la hauteur de la bande (marges négatives : l'avion ne bouge pas) ; texte centré ; gros chiffre 20 px,
+   détail 0,66 × (13 px), marge intérieure en haut et en bas */
+.resume { align-items: center; overflow: visible; }
+.pst { height: 45px; box-sizing: border-box; margin: -4px 0 -6px; padding: 2px 7px 3px; text-align: center; align-items: center; line-height: 1.12; }
+.pst b { line-height: 1.1; }
+.pst span { font-size: var(--det, 13px); line-height: 1.15; letter-spacing: -0.1px; }
+/* onglets de version un peu plus serrés ; la rangée a une zone de toucher de 45 pt de haut (invisible, marges négatives :
+   la bande ne grandit pas) */
+.ligne-vol .chips { gap: 3px; padding: 12.5px 0 9.5px; margin: -12.5px 0 -9.5px; align-items: center; position: relative; z-index: 1; } /* au-dessus de la marge haute de l'avion (le dessin commence plus bas) */
+.ligne-vol .chip { padding: 5px 4px; font-size: 12px; }
+/* fenêtre du rang : texte centré dans les deux cases de l'en-tête */
+.totaux-f > div { text-align: center; align-items: center; }

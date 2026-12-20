@@ -40,11 +40,12 @@ const H116 = { pax: 752, cargo: 643 }; // hauteur des fenêtres du rang en 1.16 
 
   console.log('— C98 : 3 pastilles (exemple de la capture, M80 Pax)');
   await charger(etape('Pax', 'MILAN 80', EXEMPLE));
-  verif('pastilles : passagers, cargo, charge totale', await pst(), [['25 pax 2 125 kg', '25 ad. · 0 enf. · bag. 0 kg'], ['Cargo 1 480 kg', 'cab. 480 · CPT3 1000 · CPT4 0'], ['3 605 kg', 'charge totale']]);
+  // v1.18 (C99) : « kg » après chaque valeur du détail cargo (espaces fines insécables)
+  verif('pastilles : passagers, cargo, charge totale', (await pst()).map(x => x.map(t => t.replace(/\u202f/g, ' '))), [['25 pax 2 125 kg', '25 ad. · 0 enf. · bag. 0 kg'], ['Cargo 1 480 kg', 'cab. 480 kg · CPT3 1 000 kg · CPT4 0 kg'], ['3 605 kg', 'charge totale']]);
   verif('couleurs : bleu, marron, bleu marine', await p.$$eval('#resume .pst', t => t.map(x => getComputedStyle(x).backgroundColor)), ['rgb(232, 240, 251)', 'rgb(243, 230, 214)', 'rgb(16, 42, 76)']);
-  verif('gros texte ≈ 17 pt gras', await p.$eval('#pst-pax b', x => [getComputedStyle(x).fontSize, getComputedStyle(x).fontWeight]), ['17px', '800']);
+  verif('gros texte 20 pt gras (v1.18, C101)', await p.$eval('#pst-pax b', x => [getComputedStyle(x).fontSize, getComputedStyle(x).fontWeight]), ['20px', '800']);
   verif('charge marchande du tableur inchangée (3 855 = 3 605 + penderie 30 + lest 220) ; lest 220', await p.evaluate(() => { const c = window.__app.calcul().c; return [c.T31, c.H9]; }), [3855, 220]);
-  verif('bande même hauteur, pastilles entières, page sans défilement', await bande(), { meme: true, entier: true, police: 17, page: true });
+  verif('bande même hauteur, pastilles entières, page sans défilement', await bande(), { meme: true, entier: true, police: 20, page: true });
   verif('onglets « Pax+Tank », « Combi+Tank » ; immatriculation sans espaces', [await p.$$eval('#versions .chip', t => t.map(x => x.textContent)), await p.textContent('#immat')], [['Pax', 'Pax+Tank', 'Fret', 'Combi', 'Combi+Tank', 'ECA', 'ABE'], (await p.textContent('#immat')).replace(/\s/g, '')]);
   await p.click('#pst-cargo'); await p.click('#pst-tot');
   verif('toucher une pastille : rien ne s\'ouvre', await p.isVisible('#fenetre'), false);

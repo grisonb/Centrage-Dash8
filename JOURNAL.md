@@ -352,3 +352,17 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   s'ouvre sur celle-ci (la dernière modifiée), partout : démarrage, Changer de mission, Importer, Reprendre, < >,
   glissement.
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 20/12/2026 — version 1.18
+
+- Pastille cargo de l'écran principal : « kg » après chaque valeur du détail, comme dans la fenêtre du rang
+  (« cab. 480 kg · CPT3 1 000 kg · CPT4 0 kg »).
+- Texte centré dans les 3 pastilles (passagers, cargo, charge totale) et dans les deux cases en haut de la fenêtre du rang.
+- Pastilles plus hautes (45 px au lieu de 26 à 33), prises dans la marge libre au-dessus et au-dessous de la bande :
+  la bande garde sa hauteur, l'avion ne bouge pas et ne rapetisse pas. Gros chiffre 20 px (avant 12 à 17), détail
+  jusqu'à 13 px (avant 8 à 10,5), marge intérieure en haut et en bas (le détail n'est plus coupé).
+  Chargement très chargé (6 éléments de cargo) : le détail rapetisse d'abord (8 px au moins), puis le gros chiffre
+  (13 px au moins) ; toujours une seule ligne de détail.
+- Onglets de version un peu resserrés (12 px). Zone de toucher de 45 pt de haut (invisible) : un toucher juste
+  au-dessus ou au-dessous d'un onglet le choisit.
+- Aucun calcul, aucune impression, rien côté NAS ne change. Erreurs du tableur toujours reproduites telles quelles.
