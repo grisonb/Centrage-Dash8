@@ -380,3 +380,25 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   (avant 13). Hauteur des cartes inchangée : l'avion garde sa taille. Colonne de gauche un peu plus large (262 px au
   lieu de 228 sur iPad 9 ; 282 au lieu de 270 sur grand écran) pour que « Sans carburant » tienne sur une ligne.
 - Aucun calcul, aucune impression, rien côté NAS ne change.
+
+## 20/12/2026 — version 1.20
+
+- Écran principal (maquette écran v2), écran seulement :
+  - Masse de Base en couleur neutre (gris-bleu, texte bleu marine). Le vert reste pour les valeurs qui peuvent
+    passer orange / rouge.
+  - Cartes Carburant et Max conditions du jour : cases plus grandes (42 px de haut au lieu de 32, chiffres 20 px au
+    lieu de 16, 104 px de large au lieu de 76), lignes réparties sur toute la hauteur ; colonne de gauche 282 px
+    (avant 262). « Max … kg » rouges inchangés.
+  - Valeurs des masses et de la Charge Offerte restante en chiffres noirs ; la pastille garde la couleur d'état.
+  - Titres CARBURANT, MAX CONDITIONS DU JOUR, CENTRAGE en bandeau bleu marine, texte blanc 15 px.
+  - Graphique de centrage : un point qui sort des axes est posé au bord du cadre, avec une flèche et sa valeur en
+    rouge (% MAC à gauche / à droite, kg en haut / en bas). Bandeau « Hors enveloppe » non tronqué : une ligne courte
+    par point (« ATT 56,55 % trop arrière (limite 23,2 %) ») ; le texte complet s'ouvre au toucher.
+  - Bande du haut : bouton « M80 » (44 pt, 19 px) avec l'immatriculation dessous (« F-ZBMM ») ; MR / MRE retiré de la
+    bande, visible dans la liste du sélecteur (« M80 · F-ZBMM · MRE »). Onglets de version de 44 pt, texte 15 px ;
+    zone de toucher = l'onglet visible (la zone invisible de la 1.18 est retirée). S'il manque de la place, les
+    marges des onglets se resserrent d'abord, puis le détail des pastilles ; dans un chargement extrême, la ligne de
+    détail la plus longue finit par « … » : une pastille ne recouvre jamais un onglet.
+  - Hauteur de l'avion inchangée.
+- Donnée avion : lest du MILAN 80 en version Fret : 220 kg. Les autres avions et versions ne changent pas.
+- Rien côté NAS.

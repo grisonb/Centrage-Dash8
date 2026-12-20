@@ -35,7 +35,8 @@ const H116 = { pax: 752, cargo: 643 }; // hauteur des fenêtres du rang en 1.16 
   const bande = () => p.evaluate(() => {
     const r = document.querySelector('#resume'), l = document.querySelector('.ligne-vol'), h1 = l.getBoundingClientRect().height;
     r.style.display = 'none'; const h0 = l.getBoundingClientRect().height; r.style.display = '';
-    return { meme: h1 <= h0 + 0.5, entier: r.scrollWidth <= r.clientWidth + 0.5, police: parseFloat(r.style.fontSize), page: document.documentElement.scrollHeight <= innerHeight };
+    void h0; return { meme: Math.abs(h1 - 35) <= 0.5, // v1.20 : bande toujours de 35 px (onglets et bouton à marges négatives)
+      entier: r.scrollWidth <= r.clientWidth + 0.5, police: parseFloat(r.style.fontSize), page: document.documentElement.scrollHeight <= innerHeight };
   });
 
   console.log('— C98 : 3 pastilles (exemple de la capture, M80 Pax)');

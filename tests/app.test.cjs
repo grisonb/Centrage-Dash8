@@ -38,9 +38,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('7 versions', await p.locator('#versions .chip').count(), 7);
   verif('version Pax active', await p.textContent('#versions .chip.on'), 'Pax');
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
-  verif('C39 liste des avions affichée « M73 » à « M80 »', await p.$$eval('#indicatif option', o => o.map(x => x.textContent)), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
+  verif('C39 liste des avions affichée « M73 » à « M80 » (v1.20 : + immatriculation et MR / MRE)', await p.$$eval('#indicatif option', o => o.map(x => x.textContent.split(' · ')[0])), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.19 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.20 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -51,7 +51,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   }
   await p.selectOption('#indicatif', 'MILAN 73');
   const imm73 = await p.textContent('#immat');
-  vrai('MILAN 73 : immatriculation et MR', /^F\w+·MR$/.test(imm73), imm73);
+  vrai('MILAN 73 : immatriculation (v1.20 : sans MR, sous le bouton)', imm73 === 'F-ZBMC', imm73);
   verif('MR : rangs 1 à 16', await p.$$eval('[data-k^="rang:"] text', t => t.filter(x => /^\d+$/.test(x.textContent)).map(x => +x.textContent)), Array.from({ length: 16 }, (_, i) => i + 1));
   await p.selectOption('#indicatif', 'MILAN 78');
   verif('MRE : rangs 3 à 19 sans 13', await p.$$eval('[data-k^="rang:"] text', t => t.filter(x => /^\d+$/.test(x.textContent)).map(x => +x.textContent)), [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19]);
@@ -175,7 +175,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('masse décollage affichée au kg', (await p.textContent('[data-jauge="Décollage"] b')).replace(/\s/g, ''), Math.round(c.H39) + 'kg');
   verif('enveloppe : 3 points', await p.$$eval('#graphe text', t => t.filter(x => /^(D\/L|ATT|ZFW) /.test(x.textContent)).length), 3);
   const v0 = await p.textContent('#verdict');
-  vrai('hors enveloppe à l\'atterrissage et sans carburant (13,797 et 11,15 < 13,8)', v0.includes('Atterrissage : centrage 13,797 % trop avant (limite avant 13,8 %)') && v0.includes('Sans carburant : centrage 11,15 % trop avant'), v0);
+  vrai('hors enveloppe à l\'atterrissage et sans carburant (13,797 et 11,15 < 13,8)', v0.includes('ATT 13,797 % trop avant (limite 13,8 %)') && v0.includes('ZFW 11,15 % trop avant'), v0);
   vrai('% MAC ATT en rouge, D/L en vert', await p.$eval('#mac-att', d => d.classList.contains('hors')) && !(await p.$eval('#mac-dl', d => d.classList.contains('hors'))));
   await capture('04-centrage-rempli');
 
@@ -218,7 +218,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#v-dl'); await pave('500'); await p.click('#pv-ok');
   await p.click('#v-etape'); await pave('300'); await p.click('#pv-ok');
   const v = await p.textContent('#verdict');
-  vrai('bandeau rouge « trop arrière »', v.includes('Hors enveloppe') && v.includes('trop arrière') && v.includes('limite arrière 36 %'), v);
+  vrai('bandeau rouge « trop arrière »', v.includes('Hors enveloppe') && v.includes('trop arrière') && v.includes('(limite 36 %)'), v);
   vrai('% MAC D/L en rouge', await p.$eval('#mac-dl', d => d.classList.contains('hors')));
   await capture('08-hors-enveloppe');
 
@@ -335,7 +335,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     vrai('C14 détail juste (Vide + PNT + Penderie + Lest = masse de base)', !!m && nb(m[1]) + nb(m[2]) + 30 + nb(m[3]) === c.H11, t); }
   // C17
   verif('C17 pastille verte', await p.$eval('[data-jauge="Décollage"] .pastille', x => [x.className, getComputedStyle(x).backgroundColor, getComputedStyle(x).color, getComputedStyle(x).borderTopColor]),
-    ['pastille ok', 'rgb(227, 244, 230)', 'rgb(15, 107, 46)', 'rgb(26, 158, 74)']);
+    ['pastille ok', 'rgb(227, 244, 230)', 'rgb(17, 17, 17)', 'rgb(26, 158, 74)']); // v1.20 (C110) : chiffres noirs
   vrai('C17 libellé et pastille sur une ligne', await p.$$eval('[data-jauge]', t => t.every(j => { const a = j.querySelector('.nom').getBoundingClientRect(), b = j.querySelector('.pastille').getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 8; })));
   // C18 : vide
   verif('C18 résumé vide (v1.18 : kg dans le détail ; v1.17 : pastilles)', await p.$$eval('#resume .pst', t => t.map(x => x.innerText.replace(/\s+/g, ' '))), ['0 pax 0 kg 0 ad. · 0 enf. · bag. 0 kg', 'Cargo 0 kg cab. 0 kg · CPT3 0 kg · CPT4 0 kg', '0 kg charge totale']);
@@ -422,8 +422,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const rouge = sel => p.$eval(sel, b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
   const ROUGE = ['rgb(211, 47, 47)', 'rgb(255, 255, 255)'];
   // C27
-  verif('C27 masse de base : vert pastel, titre vert foncé', await p.$eval('#masse-base', x => [getComputedStyle(x).backgroundColor, getComputedStyle(x).borderTopColor, getComputedStyle(x.querySelector('.l1 b')).color]),
-    ['rgb(227, 244, 230)', 'rgb(26, 158, 74)', 'rgb(15, 107, 46)']);
+  verif('C27 masse de base : v1.20 (C107) neutre gris-bleu, titre bleu marine', await p.$eval('#masse-base', x => [getComputedStyle(x).backgroundColor, getComputedStyle(x).borderTopColor, getComputedStyle(x.querySelector('.l1 b')).color]),
+    ['rgb(238, 241, 245)', 'rgb(159, 176, 198)', 'rgb(11, 37, 69)']);
   vrai('C27 titre ≥ 20 px et ≥ « Charge disponible »', await p.evaluate(() => { const t = parseFloat(getComputedStyle(document.querySelector('#masse-base .l1 b')).fontSize), d = parseFloat(getComputedStyle(document.querySelector('#dispo b')).fontSize); return t >= 20 && t >= d; }));
   // C28 : barres depuis la masse de base
   await p.click('#btn-corbeille'); await p.click('#cb-charge');
@@ -545,9 +545,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await capture('14-v17-charge');
   // ---------------------------------------------------------------- v1.8 : C38, avion bord à bord, menu
   console.log('— Version 1.8');
-  verif('C38 ligne avion : avion, immatriculation, versions, résumé', await p.$$eval('.ligne-vol > *', t => t.map(x => x.id || x.firstElementChild.id)), ['indicatif', 'immat', 'versions', 'resume']);
+  verif('C38 ligne avion : avion (v1.20 : immatriculation sous le bouton), versions, résumé', await p.$$eval('.ligne-vol > *', t => t.map(x => x.id || [...x.children].map(c => c.id).join('+'))), ['sel-txt+indicatif+immat', 'versions', 'resume']);
   verif('C38 trajet, vol, date, équipage dans la barre du haut', await p.$$eval('#vol-haut input', t => t.map(x => x.id)), ['trajet', 'vol', 'date', 'equipage']);
-  vrai('C38 versions plus rectangulaires (arrondi 6), indisponibles en pointillés', await p.evaluate(() => { const c = [...document.querySelectorAll('#versions .chip')]; return c.every(x => getComputedStyle(x).borderTopLeftRadius === '6px') && c.filter(x => x.disabled).every(x => getComputedStyle(x).borderTopStyle === 'dashed'); }));
+  vrai('C38 versions plus rectangulaires (arrondi 6, v1.20 : 8), indisponibles en pointillés', await p.evaluate(() => { const c = [...document.querySelectorAll('#versions .chip')]; return c.every(x => getComputedStyle(x).borderTopLeftRadius === '8px') && c.filter(x => x.disabled).every(x => getComputedStyle(x).borderTopStyle === 'dashed'); }));
   vrai('C38 résumé sur une ligne à droite de la ligne avion', await p.evaluate(() => { const r = document.querySelector('#resume').getBoundingClientRect(), v = document.querySelector('#versions').getBoundingClientRect(); return r.left >= v.right && r.height <= 36; }));
   vrai('Avion bord à bord : cadre blanc presque d\'un bord à l\'autre', await p.evaluate(() => { const r = document.querySelector('#cabine svg').getBoundingClientRect(); return r.left <= 12 && r.right >= innerWidth - 12; }), await p.evaluate(() => JSON.stringify(document.querySelector('#cabine svg').getBoundingClientRect())));
   const zone = sel => p.$eval(sel, z => { const r = (z.querySelector('rect.hit') || z.querySelector('rect') || z).getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; });
@@ -649,7 +649,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.19 vue plus récente que 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.19' && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.20 vue plus récente que 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.20' && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });

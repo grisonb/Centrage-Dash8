@@ -49,7 +49,7 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
       uneLigne: ps.every(x => R(x.querySelector('span')).height < parseFloat(getComputedStyle(x.querySelector('span')).fontSize) * 1.6),
       chevauche: R(ps[0]).left < vers.right - 0.5, sortDroite: R(ps[ps.length - 1]).right > R(document.querySelector('.card.vol')).right,
       sousEtiquettes: Math.max(...ps.map(x => R(x).bottom)) <= Math.min(svg.top + 8, ...textes) + 0.5,
-      avion: r1(svg.height), bandeMeme: h1 <= h0 + 0.5, page: document.documentElement.scrollHeight <= innerHeight,
+      avion: r1(svg.height), bandeMeme: (void h0, Math.abs(h1 - 35) <= 0.5) /* v1.20 : bande toujours de 35 px */, page: document.documentElement.scrollHeight <= innerHeight,
     };
   });
 
@@ -75,10 +75,7 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
     vrai(`${nom} : sous les étiquettes de l'avion, bande même hauteur`, m.sousEtiquettes && m.bandeMeme && m.page && !m.chevauche);
     verif(`${nom} : hauteur de l'avion inchangée`, m.avion, AVION117[nom]);
   }
-  // vrais touchers 24,5 pt au-dessus et 21 pt au-dessous du centre des onglets : zone de 45,5 pt, sans toucher au dessin de l'avion
-  const toucher = async (v, dy) => { const bb = await p.locator(`.ligne-vol .chip[data-version="${v}"]`).boundingBox(); await p.mouse.click(bb.x + bb.width / 2, bb.y + bb.height / 2 + dy); await p.waitForTimeout(150); return p.getAttribute('.ligne-vol .chip.on', 'data-version'); };
-  const hautChip = (await p.locator('.ligne-vol .chip').first().boundingBox()).height;
-  verif(`onglets faciles à toucher : zone de 44 pt (onglet dessiné ${hautChip} px)`, [await toucher('Pax', -24.5), await toucher('Fret', 21), await toucher('Pax', 21), await toucher('Fret', -24.5)], ['Pax', 'Fret', 'Pax', 'Fret']);
+  // v1.20 (C113) : la zone de toucher invisible de la 1.18 est retirée (voir le test 1.20 : toucher hors onglet = rien)
 
   console.log('— 7 versions + MR, pire cas');
   const avions = await p.$$eval('#indicatif option', t => t.map(o => o.value));
@@ -112,7 +109,7 @@ const FRET = Object.fromEntries([...Array(14)].map((_, i) => ['S' + (84 + i), 12
   })));
   await p.click('#rg-a');
 
-  verif('badge de version', (await p.textContent('#rev-titre')).replace(/v1\.1[89]/, 'v1.1x'), 'v1.1x · Rév. 34'); // 1.18 ou plus récent
+  verif('badge de version', (await p.textContent('#rev-titre')).replace(/v1\.(1[89]|2[0-9])/, 'v1.1x'), 'v1.1x · Rév. 34'); // 1.18 ou plus récent
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

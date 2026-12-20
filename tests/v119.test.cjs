@@ -102,7 +102,7 @@ const ORDRE = ['Décollage', 'Atterrissage', 'Sans carburant'];
   vrai('grand iPad 1366 × 1024 : rien de coupé', !enG.deb.length && !enG.sort.length, JSON.stringify(enG));
   await p.setViewportSize({ width: 1080, height: 810 });
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.19 · Rév. 34');
+  verif('badge de version', (await p.textContent('#rev-titre')).replace(/v1\.(19|2[0-9])/, 'v1.1x'), 'v1.1x · Rév. 34'); // 1.19 ou plus récent
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

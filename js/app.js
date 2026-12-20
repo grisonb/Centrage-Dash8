@@ -243,14 +243,33 @@ function jauge(nom, masse, max, rouge, base = 0) {
 <div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></div></div>`;
 }
 
+// v1.20 (C108) : ligne courte du bandeau « Hors enveloppe » (mêmes noms que le graphique), la limite reste lisible.
+// Le texte complet est dans la fenêtre qui s'ouvre au toucher.
+function horsCourt(t) {
+  const nom = { 'Décollage': 'D/L', 'Atterrissage': 'ATT', 'Sans carburant': 'ZFW' };
+  let m = t.match(/^(.+?) : centrage (.+?) % trop (avant|arrière) \(limite (?:avant|arrière) (.+?) %\)$/);
+  if (m) return `${nom[m[1]] || m[1]} ${m[2]} % trop ${m[3]} (limite ${m[4]} %)`;
+  m = t.match(/^(.+?) : masse (\d+) kg au-dessus de l'enveloppe \((\d+) kg\)$/);
+  if (m) return `${nom[m[1]] || m[1]} ${kg(+m[2])} kg au-dessus (max ${kg(+m[3])} kg)`;
+  m = t.match(/^(.+?) : masse (\d+) kg sous le bas du graphique$/);
+  if (m) return `${nom[m[1]] || m[1]} ${kg(+m[2])} kg sous le graphique`;
+  return t;
+}
+
+// « FZBMM » → « F-ZBMM »
+const immatTiret = a => String(immat(a) || '').replace(/^F-?/, 'F-');
+
 function rendre() {
   rendreVersions();
   rendreEtapes();
   const sel = $('#indicatif');
-  // v1.8 (C39) : « M78 » à l'écran ; la valeur reste « MILAN 78 » (tableur, impression)
-  if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option value="${a}">${a.replace(/^MILAN\s*/, 'M')}</option>`).join('');
+  // v1.8 (C39) : « M78 » à l'écran ; la valeur reste « MILAN 78 » (tableur, impression).
+  // v1.20 (C112) : bouton « M80 » ; la liste de choix montre aussi l'immatriculation et MR / MRE ; sous le bouton,
+  // l'immatriculation seule (« F-ZBMM »).
+  if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option value="${a}">${a.replace(/^MILAN\s*/, 'M')} · ${immatTiret(a)} · ${mrMre(a)}</option>`).join('');
   sel.value = E.indicatif;
-  $('#immat').textContent = `${immat(E.indicatif)}·${mrMre(E.indicatif)}`; // v1.17 (C98) : plus court
+  $('#sel-txt').textContent = E.indicatif.replace(/^MILAN\s*/, 'M');
+  $('#immat').textContent = immatTiret(E.indicatif);
   for (const id of CHAMPS_VOL) { if (document.activeElement !== $('#' + id)) $('#' + id).value = E[id] || ''; ajusterLargeur($('#' + id)); }
   marquerDate();
 
@@ -293,7 +312,7 @@ function rendre() {
   $('#mac-dl').classList.toggle('hors', hors.some(t => t.startsWith('Décollage')));
   $('#mac-att').classList.toggle('hors', hors.some(t => t.startsWith('Atterrissage')));
   $('#graphe').innerHTML = svgEnveloppe(env);
-  $('#verdict').innerHTML = hors.length ? `<div class="ko">⚠ Hors enveloppe${hors.map(t => `<div>${echap(t)}</div>`).join('')}</div>` : `<div class="ok">✓ Dans l'enveloppe</div>`;
+  $('#verdict').innerHTML = hors.length ? `<div class="ko">⚠ Hors enveloppe${hors.map(t => `<div>${echap(horsCourt(t))}</div>`).join('')}</div>` : `<div class="ok">✓ Dans l'enveloppe</div>`;
   // une ligne par limite franchie (l'écran doit tenir sur l'iPad) ; toucher montre le texte complet
   $('#verdict').onclick = hors.length ? () => ouvrir(`<div class="entete-f"><h2>Hors enveloppe</h2></div><ul class="liste-al">${hors.map(t => `<li>${echap(t)}</li>`).join('')}</ul>
 <div class="actions"><button class="act annuler" id="hv-f" style="flex:1">Fermer</button></div>`).querySelector('#hv-f').onclick = fermer : null;
@@ -1318,10 +1337,7 @@ function etape(copier) {
 
 // ------------------------------------------------------------ événements
 $('#versions').addEventListener('click', ev => {
-  // v1.18 : la rangée d'onglets a une zone de toucher de 45 pt de haut ; un toucher au-dessus ou au-dessous d'un onglet
-  // le choisit (onglet dont la largeur contient le doigt)
-  const b = ev.target.closest('[data-version]')
-    || [...$('#versions').children].find(c => { const r = c.getBoundingClientRect(); return ev.clientX >= r.left - 1.5 && ev.clientX <= r.right + 1.5; });
+  const b = ev.target.closest('[data-version]'); // v1.20 (C113) : zone de toucher = l'onglet visible, rien autour
   if (!b) return;
   const v = b.dataset.version;
   if (!versionDisponible(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas pour ${E.indicatif} dans le tableur.`); return; }
@@ -1345,9 +1361,17 @@ let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence �
 // rapetisse d'abord (13 px → 8 px), puis le gros chiffre (jusqu'à 13 px). Jamais de 2e ligne de détail.
 function ajusterResume() {
   const r = $('#resume'), gap = 5;
+  for (const sp of r.querySelectorAll('.pst span.coupe')) { sp.style.maxWidth = ''; sp.classList.remove('coupe'); }
   // somme des largeurs (le débordement à gauche ne compte pas dans scrollWidth, la bande étant alignée à droite)
   const tient = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) <= r.clientWidth + 0.5;
   const det = d => r.style.setProperty('--det', d + 'px');
+  // v1.20 (C113) : les onglets passent avant le détail des pastilles : s'il manque de la place, leurs marges intérieures
+  // se resserrent d'abord (9 → 5 px, texte toujours 15 px), puis la taille des pastilles baisse comme avant.
+  const lv = $('.ligne-vol');
+  for (const pad of [9, 7, 5]) {
+    lv.style.setProperty('--pad-onglet', pad + 'px'); r.style.fontSize = '20px'; det(13);
+    if (tient()) return;
+  }
   for (let t = 20; t >= 13; t -= 0.5) {
     r.style.fontSize = t + 'px'; det(8);
     if (!tient() && t > 13) continue; // même avec le plus petit détail, ce gros chiffre ne tient pas
@@ -1355,7 +1379,17 @@ function ajusterResume() {
     let lo = 8, hi = Math.min(13, t * 0.66);
     det(hi); if (tient()) return;
     while (hi - lo > 0.25) { const m = Math.round((lo + hi) * 2) / 4; det(m); if (tient()) lo = m; else hi = m; }
-    det(lo); return;
+    det(lo); if (tient()) return;
+    break;
+  }
+  // dernier recours (chargement extrême) : les onglets passent avant le détail des pastilles ; la ligne de détail la
+  // plus large est raccourcie (« … ») jusqu'à ce que tout tienne : une pastille ne recouvre jamais un onglet.
+  const trop = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) - r.clientWidth;
+  for (let k = 0; k < 6 && trop() > 0.5; k++) {
+    const spans = [...r.querySelectorAll('.pst span')], sp = spans.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
+    const b = sp.parentElement.querySelector('b').getBoundingClientRect().width;
+    sp.style.maxWidth = Math.max(b, sp.getBoundingClientRect().width - trop() - 1) + 'px';
+    sp.classList.add('coupe');
   }
 }
 window.addEventListener('resize', () => { if (R && R.ok) { ajusterResume(); ajusterAvion(); } });

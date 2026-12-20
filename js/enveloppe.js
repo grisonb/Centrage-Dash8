@@ -83,11 +83,40 @@ export function svgEnveloppe(env) {
   if (env.dl) marques.push({ p: env.dl, t: 'D/L', coul: '#2a8a4a', sym: (x, y) => `<rect x="${x - 5}" y="${y - 5}" width="10" height="10" fill="#000080"/>` });
   if (env.att) marques.push({ p: env.att, t: 'ATT', coul: '#0066cc', sym: (x, y) => `<circle cx="${x}" cy="${y}" r="5" fill="#0066cc"/>` });
   if (env.zfw) marques.push({ p: env.zfw, t: 'ZFW', coul: '#5a5ad0', sym: (x, y) => `<polygon points="${x},${y - 6} ${x + 6},${y + 5} ${x - 6},${y + 5}" fill="#8b8bf0"/>` });
+  // v1.20 (C108) : un point hors des axes n'est plus caché : il est posé au bord du cadre, du côté où il sort, avec
+  // une flèche et sa valeur en rouge (% MAC s'il sort à gauche / à droite, kg s'il sort en haut / en bas).
+  const dedans = m => m.p.x >= ax.min && m.p.x <= ax.max && m.p.y >= ay.min && m.p.y <= ay.max;
   const pts = [];
-  const etiq = marques.map(m => ({ ...m, x: px(m.p.x), y: py(m.p.y), ly: py(m.p.y) + 4 })).sort((a, b) => a.ly - b.ly);
+  const etiq = marques.filter(dedans).map(m => ({ ...m, x: px(m.p.x), y: py(m.p.y), ly: py(m.p.y) + 4 })).sort((a, b) => a.ly - b.ly);
   for (let i = 1; i < etiq.length; i++) if (etiq[i].ly - etiq[i - 1].ly < 13) etiq[i].ly = etiq[i - 1].ly + 13;
   for (const m of etiq) pts.push(m.sym(m.x, m.y));
   for (const m of etiq) pts.push(`<text x="${m.x + 10}" y="${m.ly}" font-size="11" fill="${m.coul}" font-weight="700">${m.t} ${Math.round(m.p.y)}</text>`);
-  s.push(...pts, '</g></svg>');
+  s.push(...pts, '</g>');
+  s.push(...horsAxes(marques.filter(m => !dedans(m)), { ax, ay, px, py, X0, Y0, PW, PH }));
+  s.push('</svg>');
   return s.join('');
+}
+
+const pctTxt = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',') + ' %';
+const kgTxt = y => Math.round(y).toLocaleString('fr-FR').replace(/\s/g, '\u202f') + ' kg';
+/** Étiquettes rouges des points hors axes, posées au bord du cadre (sans se chevaucher). */
+function horsAxes(liste, { ax, ay, px, py, X0, Y0, PW, PH }) {
+  const R = '#c4161c', out = [], H = 17, places = [];
+  for (const m of liste) {
+    const g = m.p.x < ax.min, d = m.p.x > ax.max, h = m.p.y > ay.max, b = m.p.y < ay.min;
+    const x = Math.min(X0 + PW - 2, Math.max(X0 + 2, px(m.p.x))), y = Math.min(Y0 + PH - 2, Math.max(Y0 + 2, py(m.p.y)));
+    const fl = d ? '▶' : g ? '◀' : h ? '▲' : '▼';
+    const val = [g || d ? pctTxt(m.p.x) : null, h || b ? kgTxt(m.p.y) : null].filter(Boolean).join(' · ');
+    const texte = d ? `${m.t} ${val} ${fl}` : `${fl} ${m.t} ${val}`;
+    const larg = Math.round(texte.length * 6.6 + 12);
+    // boîte collée au bord : à droite si le point sort à droite, à gauche s'il sort à gauche, sinon centrée sur le point
+    let bx = d ? X0 + PW - larg - 2 : g ? X0 + 2 : Math.min(X0 + PW - larg - 2, Math.max(X0 + 2, x - larg / 2));
+    let by = h ? Y0 + 3 : b ? Y0 + PH - H - 3 : Math.min(Y0 + PH - H - 3, Math.max(Y0 + 3, y - H / 2));
+    // pas de chevauchement entre étiquettes hors axes
+    for (let k = 0; k < 6 && places.some(p => Math.abs(p.y - by) < H + 2 && bx < p.x + p.l && p.x < bx + larg); k++) by = by + (by > Y0 + PH / 2 ? -(H + 3) : H + 3);
+    places.push({ x: bx, y: by, l: larg });
+    out.push(`<g class="hors-axes" data-point="${m.t}"><rect x="${bx}" y="${by}" width="${larg}" height="${H}" rx="3" fill="#fff" stroke="${R}" stroke-width="1.3"/>`
+      + `<text x="${bx + larg / 2}" y="${by + 12.5}" font-size="11" font-weight="700" fill="${R}" text-anchor="middle">${texte}</text></g>`);
+  }
+  return out;
 }

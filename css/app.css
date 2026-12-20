@@ -459,10 +459,7 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .pst { height: 45px; box-sizing: border-box; margin: -4px 0 -6px; padding: 2px 7px 3px; text-align: center; align-items: center; line-height: 1.12; }
 .pst b { line-height: 1.1; }
 .pst span { font-size: var(--det, 13px); line-height: 1.15; letter-spacing: -0.1px; }
-/* onglets de version un peu plus serrés ; la rangée a une zone de toucher de 45 pt de haut (invisible, marges négatives :
-   la bande ne grandit pas) */
-.ligne-vol .chips { gap: 3px; padding: 12.5px 0 9.5px; margin: -12.5px 0 -9.5px; align-items: center; position: relative; z-index: 1; } /* au-dessus de la marge haute de l'avion (le dessin commence plus bas) */
-.ligne-vol .chip { padding: 5px 4px; font-size: 12px; }
+
 /* fenêtre du rang : texte centré dans les deux cases de l'en-tête */
 .totaux-f > div { text-align: center; align-items: center; }
 
@@ -486,3 +483,39 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .inp > span { white-space: nowrap; } .inp { gap: 6px; }
 @media (min-width: 1101px) { .main { grid-template-columns: 282px minmax(0, 1fr) 360px; } } /* grands écrans : +12 px à gauche */
 .inp .v { white-space: nowrap; }
+
+/* ===== v1.20 ===== */
+/* C112, C113 : bande du haut. Bouton « M80 » et onglets de 44 pt, texte 15 px ; zone de toucher = le bouton visible.
+   Marges négatives : la bande garde sa hauteur, l'avion ne bouge pas. Immatriculation sous le bouton, petite, centrée. */
+.ligne-vol .sel { position: relative; display: block; width: 80px; height: 44px; margin: -5px 4px -5px 0; flex: 0 0 auto; }
+.sel-txt { display: flex; align-items: center; justify-content: center; gap: 5px; box-sizing: border-box; width: 100%; height: 100%;
+  background: #dbeafe; border: 1.5px solid #93c5fd; border-radius: 8px; font-weight: 800; font-size: 19px; color: #0b2545; }
+.sel-txt::after { content: ''; width: 7px; height: 7px; border-right: 2.5px solid #0b2545; border-bottom: 2.5px solid #0b2545; transform: translateY(-2px) rotate(45deg); }
+.ligne-vol .sel select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; padding: 0; border: 0; cursor: pointer; }
+.ligne-vol #immat { position: absolute; left: -10px; right: -10px; top: 100%; margin-top: 1px; text-align: center; font-size: 11.5px;
+  font-weight: 700; color: #3d4a5c; white-space: nowrap; line-height: 1.1; pointer-events: none; }
+.ligne-vol .chips { gap: 4px; align-items: center; flex-wrap: nowrap; }
+.ligne-vol .chip { height: 44px; box-sizing: border-box; margin: -5px 0; padding: 0 var(--pad-onglet, 9px); font-size: 15px; display: inline-flex; align-items: center; border-radius: 8px; }
+
+/* C107 : Masse de Base neutre (le vert est réservé aux valeurs qui peuvent passer orange / rouge) */
+.masse-base { background: #eef1f5; border-color: #9fb0c6; color: #0b2545; }
+.masse-base .l2 { color: #3d4a5c; }
+
+/* C110 : valeurs des masses et de la charge offerte restante en noir ; fond et bordure gardent la couleur d'état */
+.pastille.ok, .pastille.orange, .pastille.rouge { color: #111; }
+.dispo b.gros, .dispo.neg b.gros { color: #111; }
+
+/* C111 : titres des cartes en bandeau bleu marine, texte blanc gras 15 px (la carte Masses reste sans titre) */
+.main .k > h3 { margin: -12px -12px 6px; padding: 5px 12px 4px; line-height: 1.2; background: #13294b; color: #fff; font-size: 15px; font-weight: 800;
+  letter-spacing: .04em; border-radius: 11px 11px 0 0; }
+
+/* C109 : saisies plus grandes (hauteur +30 %, chiffres +25 %), lignes réparties sur toute la hauteur des cartes */
+.col .k { display: flex; flex-direction: column; }
+.col .k .inp { flex: 1 1 auto; padding: 5px 0; }
+.inp .v { font-size: 20px; min-height: 42px; min-width: 104px; padding: 4px 9px; white-space: nowrap; }
+@media (max-width: 1100px) { .main { grid-template-columns: 282px minmax(0, 1fr) 316px; } .inp .v { font-size: 20px; min-width: 104px; } }
+@media (min-width: 1101px) { .main { grid-template-columns: 304px minmax(0, 1fr) 360px; } }
+
+/* C108 : bandeau « Hors enveloppe » non tronqué (deux lignes si besoin) */
+.ko div { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; font-size: 11.5px; }
+.pst span.coupe { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
