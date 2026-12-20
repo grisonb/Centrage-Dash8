@@ -107,10 +107,10 @@ const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'A
   await charger(etape('Pax', 'MILAN 80', PAX, { tow: 29000 }));
   const avec = await barre('Décollage');
   vrai('sans max du jour : trait rouge au bout, pas de partie hachurée', sans.trait >= 99 && sans.hachure === null, JSON.stringify(sans));
-  vrai('max du jour 29 000 : même longueur de barre, même remplissage, trait rouge déplacé vers la gauche', avec.long === sans.long && Math.abs(avec.rempli - sans.rempli) <= 1 && avec.trait < 98 && avec.trait > 80, JSON.stringify(avec));
+  vrai('max du jour 29 000 : même longueur de barre, même remplissage, trait rouge déplacé vers la gauche', avec.long === sans.long && Math.abs(avec.rempli - sans.rempli) <= 1 && avec.trait < 99.5 && avec.trait > 80 /* v1.23 (C125) : échelle depuis 0 kg */, JSON.stringify(avec));
   vrai('partie entre le trait et le bout hachurée claire', avec.hachure !== null && Math.abs(avec.hachure - avec.trait / 100 * avec.long) <= 3);
   const tow = await p.evaluate(() => window.__app.calcul().c.H39);
-  verif('texte et marge par rapport à la max du jour', [avec.max, avec.marge], ['/ 29 000 kg max', `marge ${(29000 - tow).toLocaleString('fr-FR').replace(/\s/g, ' ')} kg`]);
+  verif('texte et marge par rapport à la max du jour', [avec.max, avec.marge], ['/ 29 000 kg max', `marge ${(29000 - tow).toLocaleString('fr-FR').replace(/\s/g, ' ')} kg · max structurale 29 574 kg`]); // v1.23 (C125)
   await charger(etape('Pax', 'MILAN 80', { ...PAX, O102: 454, O100: 300, O99: 200 }, { tow: 25000 }));
   const rouge = await barre('Décollage');
   vrai('au-delà de la max du jour : remplissage rouge au-delà du trait, pastille rouge, « dépassement »', rouge.etat === 'rouge' && rouge.rempli > rouge.trait / 100 * rouge.long && /dépassement/.test(rouge.marge), JSON.stringify(rouge));

@@ -236,19 +236,21 @@ function pastilles() {
 /** v1.22 (C124) : plus petite des marges Décollage, Atterrissage, Sans carburant (max du jour − masse). */
 function chargeOfferteRestante(c) { return Math.min(c.D40 - c.H39, c.D44 - c.H43, c.D36 - c.H35); }
 
-function jauge(nom, masse, max, rouge, base = 0, struct = max) {
+function jauge(nom, masse, max, rouge, echelle, struct = max) {
   const marge = max - masse;
   const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
   const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
-  // v1.21 (C122) : barre : 0 % = masse de base, 100 % = max STRUCTURALE (fixe pour l'avion et la version) ; trait rouge
-  // à la max du jour ; au-delà du trait, partie hachurée claire. Au-delà de la max structurale : barre pleine rouge.
-  const bout = Math.max(struct, max), pc = m => (bout > base ? Math.max(0, Math.min(100, ((m - base) / (bout - base)) * 100)) : 100);
+  // v1.23 (C125) : une seule échelle pour les 3 barres, de 0 kg (à gauche) à la plus grande des 3 max structurales ;
+  // chaque barre s'arrête à SA max structurale. Dans la barre : remplissage = masse, trait rouge = max du jour, partie
+  // hachurée claire au-delà ; au-delà de la max structurale, barre pleine rouge (le remplissage s'arrête au bout).
+  const long = echelle > 0 ? Math.min(1, struct / echelle) : 1;
+  const pc = m => (struct > 0 ? Math.max(0, Math.min(100, (m / struct) * 100)) : 100);
   const l = pc(masse), lt = pc(max);
-  // maquette « masses max » v3 : masse en noir gras, « / max » en rouge, trait rouge au bout de la barre (= max)
+  // maquette « masses max » v3 : masse en noir gras, « / max » en rouge
   const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
   return `<div class="gauge" data-jauge="${nom}"><div class="gl"><span class="nom">${nom}</span><span class="m"><b class="pastille ${etat}">${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
-<div class="gb">${lt < 100 ? `<span class="hors-jour" style="left:${lt}%"></span>` : ''}<div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max" style="left:calc(${lt}% - 2px)"></span></div>
-<div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b></div></div>`;
+<div class="gb" style="width:calc((100% - 6px) * ${long.toFixed(5)})">${lt < 100 ? `<span class="hors-jour" style="left:${lt}%"></span>` : ''}<div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max" style="left:calc(${lt}% - 2px)"></span></div>
+<div class="gs">${marge < 0 ? 'dépassement' : 'marge'} <b style="color:${coulT}">${kg(Math.abs(marge))} kg</b> · max structurale ${kg(struct)} kg</div></div>`;
 }
 
 // v1.20 (C108) : ligne courte du bandeau « Hors enveloppe » (mêmes noms que le graphique), la limite reste lisible.
@@ -305,10 +307,11 @@ function rendre() {
   $('#s-zfw').textContent = `Max ${kg(m.struct.zfw)} kg`; $('#s-tow').textContent = `Max ${kg(m.struct.tow)} kg`; $('#s-ldw').textContent = `Max ${kg(m.struct.ldw)} kg`;
 
   // masses
-  const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79; // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
+  const pnt = E.version.startsWith('Pax') ? c.S76 : c.S79;
+  const echelle = Math.max(m.struct.tow, m.struct.ldw, m.struct.zfw); // v1.23 (C125) : échelle commune des 3 barres // H11 = vide + PNT + penderie 30 + lest (formule du tableur)
   $('#jauges').innerHTML = `<div class="masse-base" id="masse-base"><div class="l1"><b>Masse de Base</b><b class="v">${kg(c.H11)} kg</b></div>
 <div class="l2">Vide ${kg(c.H6)} kg + PNT ${kg(pnt)} kg + Penderie 30 kg + Lest ${kg(c.H9)} kg</div></div>` // v1.19 (C106) : Décollage, Atterrissage, puis Sans carburant en dernier (même ordre que « Max conditions du jour »)
-  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), c.H11, m.struct.tow) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), c.H11, m.struct.ldw) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), c.H11, m.struct.zfw);
+  + jauge('Décollage', c.H39, c.D40, rouges.has('H39'), echelle, m.struct.tow) + jauge('Atterrissage', c.H43, c.D44, rouges.has('H43'), echelle, m.struct.ldw) + jauge('Sans carburant', c.H35, c.D36, rouges.has('H35'), echelle, m.struct.zfw);
   const dispo = $('#dispo');
   // v1.22 (C124) : à l'écran, Charge Offerte restante = la plus petite des 3 marges affichées sous les barres
   // (Décollage, Atterrissage, Sans carburant, chacune par rapport à sa max du jour). La feuille imprimée ne change pas.

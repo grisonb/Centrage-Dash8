@@ -47,7 +47,7 @@ const kgTxt = v => Math.round(v).toLocaleString('fr-FR').replace(/\s/g, ' ');
   }
   await charger(CAS[0][1]);
   const ex = await lire();
-  verif('exemple Pax : marges affichées sous les barres, case = 0 kg, pas rouge', [ex.sousBarres, ex.ecran, ex.neg], [['marge 0 kg', 'marge 123 kg', 'marge 2 308 kg'], '0 kg', false]);
+  verif('exemple Pax : marges affichées sous les barres, case = 0 kg, pas rouge', [ex.sousBarres, ex.ecran, ex.neg], [['marge 0 kg · max structurale 29 574 kg', 'marge 123 kg · max structurale 28 123 kg', 'marge 2 308 kg · max structurale 26 308 kg'], '0 kg', false]); // v1.23 (C125)
 
   console.log('— Case = plus petite marge dans les 7 versions ; rouge si négative');
   const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'ABE'];
@@ -72,8 +72,8 @@ const kgTxt = v => Math.round(v).toLocaleString('fr-FR').replace(/\s/g, ' ');
   vrai('positive : mêmes couleurs qu\'avant (fond vert pâle, chiffres noirs)', okCoul[0] !== rouge[1] && okCoul[1] === 'rgb(17, 17, 17)', JSON.stringify(okCoul));
   verif('Pax M80, max du jour décollage 28 000 : case −1 000 kg, en rouge', [rouge[0], rouge[2]], [true, '-1 000 kg']);
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.22 · Rév. 34');
-  vrai('1.22 plus récente que 1.21', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.21')]; return VERSION === '1.22' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
+  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  vrai('1.22 plus récente que 1.21', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.21')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

@@ -436,3 +436,12 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   « Cargo … kg » ; boutons 0 à 4, touches du clavier et espaces un peu resserrés.
 - Anciens tests (1.17 à 1.21, test général) relancés et adaptés aux changements voulus des 1.21 et 1.22.
 - Aucun changement de calcul des masses, ni de l'impression. Rien côté NAS.
+
+## 20/12/2026 — version 1.23
+
+- Barres de masse sur une échelle commune : une seule échelle pour Décollage, Atterrissage et Sans carburant, de
+  0 kg (à gauche) à la plus grande des 3 max structurales ; chaque barre s'arrête à SA max structurale (M80 Pax :
+  29 574 / 28 123 / 26 308 kg → environ 100 % / 95 % / 89 %). Remplissage = masse, trait rouge = max du jour,
+  hachures au-delà ; au-delà de la max structurale, barre pleine rouge. Sous chaque barre : « marge X kg · max
+  structurale Y kg ».
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

@@ -582,3 +582,8 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #rg .bascule button { padding: 6px 8px; }
 #rg .ch { padding: 5px 4px; }
 #rg .lab { margin: 3px 0 1px; }
+
+/* ===== v1.23 ===== */
+/* C125 : barres sur une échelle commune (largeur de chaque barre = sa max structurale) ; « marge … · max structurale … »
+   sur une ligne */
+#jauges .gs { white-space: nowrap; }
