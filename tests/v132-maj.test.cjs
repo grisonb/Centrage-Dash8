@@ -1,4 +1,4 @@
-// v1.32 : passage à une nouvelle version publiée (service worker), sur iPad (WebKit 1080 × 810) et téléphone (WebKit 390 × 844).
+// v1.32 (valable pour les versions suivantes : version actuelle → suivante simulée) : passage à une nouvelle version publiée (service worker), sur iPad (WebKit 1080 × 810) et téléphone (WebKit 390 × 844).
 // Serveur local qui « publie » successivement des copies de l'appli (jamais le vrai NAS, jamais le site en ligne).
 //   - optionnel : chaîne 1.30 → 1.31 → 1.32 (dossiers des anciennes versions donnés en arguments) ;
 //   - 1.32 → 1.33 (copie de l'appli avec le numéro changé) :
@@ -9,6 +9,8 @@
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path'); const http = require('node:http');
 const { webkit, IPAD, RACINE, protegerNas } = require('./commun.cjs');
 let ko = 0, n = 0;
+const ACTU = fs.readFileSync(path.join(RACINE, 'js', 'version.js'), 'utf8').match(/'(1\.\d+)'/)[1]; // version actuelle
+const SUIV = '1.' + (Number(ACTU.split('.')[1]) + 1); // version suivante simulée
 const verif = (nom, obtenu, attendu) => {
   n++; const ok = JSON.stringify(obtenu) === JSON.stringify(attendu); if (!ok) ko++;
   console.log(`${ok ? 'OK' : 'KO'}  ${nom} : ${JSON.stringify(obtenu)}${ok ? '' : '  (attendu ' + JSON.stringify(attendu) + ')'}`);
@@ -17,7 +19,7 @@ const ELEMENTS = ['index.html', 'manifest.webmanifest', 'sw.js', 'css', 'js', 'v
 function copie(nom, version, casser) { // copie de l'appli actuelle, numéro de version changé
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'centrage-' + nom + '-'));
   for (const e of ELEMENTS) fs.cpSync(path.join(RACINE, e), path.join(d, e), { recursive: true });
-  for (const f of ['sw.js', 'js/version.js']) { const p = path.join(d, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(/'1\.32'/, `'${version}'`)); }
+  for (const f of ['sw.js', 'js/version.js']) { const p = path.join(d, f); fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace(`'${ACTU}'`, `'${version}'`)); }
   if (casser) fs.rmSync(path.join(d, 'js', 'rendu.js')); // fichier introuvable : téléchargement de la nouvelle version impossible
   return d;
 }
@@ -33,7 +35,7 @@ const APPAREILS = [['iPad', IPAD], ['téléphone', { viewport: { width: 390, hei
 (async () => {
   const debut = Date.now();
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok)); const U = `http://127.0.0.1:${srv.address().port}/`;
-  const V133 = copie('133', '1.33'), CASSEE = copie('133c', '1.33', true);
+  const V133 = copie('suiv', SUIV), CASSEE = copie('suivc', SUIV, true);
   const [V130, V131] = process.argv.slice(2);
   const b = await webkit.launch();
   for (const [nomAp, opt] of APPAREILS) {
@@ -57,16 +59,16 @@ const APPAREILS = [['iPad', IPAD], ['téléphone', { viewport: { width: 390, hei
       const vu = [await badge(s.p)];
       racine = V131; await ouvrir(s, 4000); vu.push(await badge(s.p)); await ouvrir(s); vu.push(await badge(s.p));
       racine = RACINE; await ouvrir(s, 4000); vu.push(await badge(s.p)); await ouvrir(s); vu.push(await badge(s.p));
-      verif('chaîne 1.30 → 1.31 → 1.32 (anciennes versions : 2 ouvertures chacune)', vu, ['v1.30 · Rév. 34', 'v1.30 · Rév. 34', 'v1.31 · Rév. 34', 'v1.31 · Rév. 34', 'v1.32 · Rév. 34']);
+      verif('chaîne 1.30 → 1.31 → 1.32 (anciennes versions : 2 ouvertures chacune)', vu, ['v1.30 · Rév. 34', 'v1.30 · Rév. 34', 'v1.31 · Rév. 34', 'v1.31 · Rév. 34', `v${ACTU} · Rév. 34`]);
       verif('brouillon conservé de la 1.30 à la 1.32', await brouillon(s.p), br);
       await s.ctx.close();
     }
     { // 1.32 → 1.33 à l'ouverture, avant tout toucher
       const s = await nouveau(); await installer(s, RACINE); await charger(s.p); const br = await brouillon(s.p);
       racine = V133; const n0 = s.navs();
-      await s.p.reload(); await s.p.waitForFunction(() => document.querySelector('#rev-titre')?.textContent.startsWith('v1.33'), null, { timeout: 20000 }).catch(() => {});
+      await s.p.reload(); await s.p.waitForFunction(v => document.querySelector('#rev-titre')?.textContent.startsWith(v), 'v' + SUIV, { timeout: 20000 }).catch(() => {});
       await pret(s.p);
-      verif('ouverture sans toucher : la 1.33 s\'affiche tout de suite (un seul rechargement automatique)', [await badge(s.p), s.navs() - n0], ['v1.33 · Rév. 34', 2]);
+      verif('ouverture sans toucher : la 1.33 s\'affiche tout de suite (un seul rechargement automatique)', [await badge(s.p), s.navs() - n0], [`v${SUIV} · Rév. 34`, 2]);
       verif('brouillon conservé', await brouillon(s.p), br);
       await s.p.waitForTimeout(3000);
       verif('pas de boucle : plus aucun rechargement ensuite, pas de bouton', [s.navs() - n0, await s.p.locator('#maj-prete').count()], [2, 0]);
@@ -82,12 +84,12 @@ const APPAREILS = [['iPad', IPAD], ['téléphone', { viewport: { width: 390, hei
       await s.p.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
       await s.p.waitForSelector('#maj-prete', { timeout: 20000 }).catch(() => {});
       await s.p.waitForTimeout(1500);
-      verif('nouvelle version arrivée pendant le travail : AUCUN rechargement, même page, saisie intacte', [s.navs() - n0, await s.p.evaluate(() => window.marque), await badge(s.p), await brouillon(s.p) === br], [0, 'même page', 'v1.32 · Rév. 34', true]);
+      verif('nouvelle version arrivée pendant le travail : AUCUN rechargement, même page, saisie intacte', [s.navs() - n0, await s.p.evaluate(() => window.marque), await badge(s.p), await brouillon(s.p) === br], [0, 'même page', `v${ACTU} · Rév. 34`, true]);
       const q = await s.p.evaluate(() => { const r = document.querySelector('#maj-prete')?.getBoundingClientRect(); return r && [r.width >= 40, r.height >= 40, r.right <= innerWidth, r.bottom <= innerHeight]; });
       verif('bouton « Nouvelle version prête » visible, ≥ 40 points, dans l\'écran', [await s.p.textContent('#maj-prete').catch(() => null), q], ['Nouvelle version prête', [true, true, true, true]]);
-      await s.p.click('#maj-prete'); await s.p.waitForFunction(() => document.querySelector('#rev-titre')?.textContent.startsWith('v1.33'), null, { timeout: 20000 }).catch(() => {});
+      await s.p.click('#maj-prete'); await s.p.waitForFunction(v => document.querySelector('#rev-titre')?.textContent.startsWith(v), 'v' + SUIV, { timeout: 20000 }).catch(() => {});
       await pret(s.p);
-      verif('bouton touché : 1.33 affichée, brouillon conservé', [await badge(s.p), await brouillon(s.p) === br, await s.p.locator('#maj-prete').count()], ['v1.33 · Rév. 34', true, 0]);
+      verif('bouton touché : 1.33 affichée, brouillon conservé', [await badge(s.p), await brouillon(s.p) === br, await s.p.locator('#maj-prete').count()], [`v${SUIV} · Rév. 34`, true, 0]);
       verif('aucune erreur', s.err, []);
       await s.ctx.close();
     }
@@ -95,10 +97,10 @@ const APPAREILS = [['iPad', IPAD], ['téléphone', { viewport: { width: 390, hei
       const s = await nouveau(); await installer(s, RACINE); await charger(s.p); const br = await brouillon(s.p);
       racine = V133; await s.ctx.setOffline(true); const n0 = s.navs();
       for (let i = 0; i < 3; i++) await ouvrir(s, 1500);
-      verif('hors ligne (nouvelle version publiée) : l\'appli s\'ouvre en 1.32, aucun rechargement en plus, pas de bouton, brouillon là', [await badge(s.p), s.navs() - n0, await s.p.locator('#maj-prete').count(), await brouillon(s.p) === br], ['v1.32 · Rév. 34', 3, 0, true]);
+      verif('hors ligne (nouvelle version publiée) : l\'appli s\'ouvre en 1.32, aucun rechargement en plus, pas de bouton, brouillon là', [await badge(s.p), s.navs() - n0, await s.p.locator('#maj-prete').count(), await brouillon(s.p) === br], [`v${ACTU} · Rév. 34`, 3, 0, true]);
       await s.ctx.setOffline(false); racine = CASSEE; const n1 = s.navs();
       for (let i = 0; i < 3; i++) await ouvrir(s, 2000);
-      verif('réseau mauvais (nouvelle version incomplète) : reste en 1.32, aucun rechargement en plus, pas de bouton', [await badge(s.p), s.navs() - n1, await s.p.locator('#maj-prete').count(), await s.p.evaluate(() => window.__app.calcul().ok)], ['v1.32 · Rév. 34', 3, 0, true]);
+      verif('réseau mauvais (nouvelle version incomplète) : reste en 1.32, aucun rechargement en plus, pas de bouton', [await badge(s.p), s.navs() - n1, await s.p.locator('#maj-prete').count(), await s.p.evaluate(() => window.__app.calcul().ok)], [`v${ACTU} · Rév. 34`, 3, 0, true]);
       verif('aucune erreur', s.err, []);
       await s.ctx.close();
     }

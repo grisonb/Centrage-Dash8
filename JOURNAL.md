@@ -572,3 +572,9 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Nom de l'appli installée sur l'écran d'accueil : « Weight & Balance » (iPad, iPhone, Android, PC). Les titres dans
   l'appli ne changent pas.
 - Rien d'autre ne change (calcul, impression, affichage iPad / PC).
+
+## 21/12/2026 — version 1.33
+
+- Nom court de l'appli installée (sous l'icône) et titre pour l'écran d'accueil Apple : « Weight & Bal », qui s'affiche
+  en entier sous l'icône du téléphone (« Weight & Balance » était coupé : trop large). Le nom complet reste
+  « Weight & Balance ». Rien d'autre ne change.
