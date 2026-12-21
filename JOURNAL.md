@@ -561,3 +561,14 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   téléphone Android ; Safari sur iPad n'utilise pas ce réglage). Nouveau fichier `js/cabine-telephone.js`, dans le cache
   hors ligne.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.32
+
+- Nouvelle version publiée : à l'ouverture de l'appli, avant le premier toucher, elle s'affiche tout de suite (avant : il
+  fallait ouvrir l'appli deux fois). Si elle arrive après le premier toucher, l'appli ne se recharge JAMAIS toute seule :
+  un petit bouton « Nouvelle version prête » apparaît en bas à gauche, à toucher quand on veut. La saisie et le brouillon
+  de la mission sont conservés. Sans réseau ou réseau mauvais : rien ne bouge, aucune boucle de rechargement.
+  Vaut à partir de la 1.32 : le passage 1.31 → 1.32 demande encore deux ouvertures.
+- Nom de l'appli installée sur l'écran d'accueil : « Weight & Balance » (iPad, iPhone, Android, PC). Les titres dans
+  l'appli ne changent pas.
+- Rien d'autre ne change (calcul, impression, affichage iPad / PC).

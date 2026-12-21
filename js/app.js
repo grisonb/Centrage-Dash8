@@ -1681,3 +1681,40 @@ $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
   window.__app = { etat: () => E, calcul: () => R, saisies: () => saisiesMoteur(sansCDM(E)) }; // pour les tests
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+// v1.32 : nouvelle version publiée. Le service worker la télécharge puis prend la main (« controllerchange »).
+// - À l'ouverture, AVANT le premier toucher (et dans les 30 s), écran libre : la page se recharge et montre la nouvelle version.
+// - Après le premier toucher : JAMAIS de rechargement tout seul ; petit bouton « Nouvelle version prête », touché quand on veut.
+// La saisie et le brouillon de la mission sont enregistrés à chaque modification (et encore juste avant) : rien n'est perdu.
+// Sans réseau ou réseau mauvais : rien n'est téléchargé, rien ne se passe ; un seul rechargement au plus par minute.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const avaitVersion = !!navigator.serviceWorker.controller; // premier chargement de l'appli : rien à remplacer
+  let ouverture = Date.now(), touche = false, majPrete = false;
+  const marquerTouche = () => { touche = true; };
+  document.addEventListener('pointerdown', marquerTouche, true);
+  document.addEventListener('keydown', marquerTouche, true);
+  const passer = (voulu = false) => { // voulu : bouton touché (jamais de boucle : un toucher = un rechargement)
+    try { if (!voulu && Date.now() - Number(sessionStorage.getItem('maj-rechargee') || 0) < 60000) return false; sessionStorage.setItem('maj-rechargee', String(Date.now())); } catch (_) { return false; }
+    sauver(); location.reload(); return true;
+  };
+  const montrerBouton = () => {
+    if ($('#maj-prete')) return;
+    const bt = document.createElement('button');
+    bt.type = 'button'; bt.id = 'maj-prete'; bt.className = 'maj-prete'; bt.textContent = 'Nouvelle version prête';
+    bt.onclick = () => { if (echange) { toast('Échange en cours : réessaie dans un instant.'); return; } passer(true); };
+    document.body.append(bt);
+  };
+  const decider = () => {
+    if (!majPrete) return;
+    if (!touche && Date.now() - ouverture <= 30000 && ecranLibre() && !echange && document.visibilityState === 'visible' && passer()) return;
+    montrerBouton();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (avaitVersion) { majPrete = true; decider(); } });
+  // iPad / téléphone : l'appli rouverte depuis l'écran d'accueil reprend souvent la page déjà ouverte = nouvelle ouverture.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    ouverture = Date.now(); touche = false;
+    if (majPrete) decider();
+    else navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+  });
+}
+

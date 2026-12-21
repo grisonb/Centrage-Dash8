@@ -793,3 +793,5 @@ html.tel .nbt, html.tel #rg .nbt { width: calc(20% - 5.2px); margin-right: 5px; 
 html.tel .m-echange { flex-wrap: wrap; }
 html.tel .m-echange .m-etat { flex: 1 0 100%; text-align: left; }
 html.tel .m-echange .ech { flex: 1 1 0; }
+/* v1.32 : bouton « Nouvelle version prête » (n'existe que quand une nouvelle version attend) */
+.maj-prete { position: fixed; left: 12px; bottom: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 60; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid #1d5fd1; background: #fff; color: #1d5fd1; font-weight: 800; font-size: 15px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }

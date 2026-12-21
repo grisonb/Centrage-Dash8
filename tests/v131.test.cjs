@@ -80,7 +80,7 @@ const tientEnLargeur = p => p.evaluate(() => {
     const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(`${ap.nom} : ${e.message}`));
     await p.goto(s.url); await p.waitForFunction(() => window.__app);
     const larg = ap.ctx.viewport.width;
-    verif('présentation téléphone ; version 1.31 sur le badge', await p.evaluate(() => [document.documentElement.classList.contains('tel'), document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' ')]), [true, 'v1.31 · Rév. 34']);
+    verif('présentation téléphone ; version ≥ 1.31 sur le badge', await p.evaluate(() => { const t = document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' '), m = t.match(/^v1\.(\d+) · Rév\. 34$/); return [document.documentElement.classList.contains('tel'), !!m && Number(m[1]) >= 31]; }), [true, true]);
     if (CAPT && ap.court !== '412') await p.screenshot({ path: path.join(CAPT, `tel-${ap.court}-ouverture.png`) });
     // barre fixe : badge, étapes, poubelle, ☰ ; bandeau : 3 masses, % MAC D/L, % MAC ATT, enveloppe
     const barre = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const b = r('.bar');

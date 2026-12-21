@@ -40,9 +40,10 @@ const APPAREILS = [
         apple: apple ? await icone(apple.href) : null, titreApple: document.querySelector('meta[name="apple-mobile-web-app-title"]')?.content,
         appli: document.querySelector('meta[name="apple-mobile-web-app-capable"]')?.content };
     });
-    verif('manifeste : nom, nom court, plein écran, toutes orientations, départ', [inst.nom, inst.court, inst.affichage, inst.orientation, inst.depart], ['Centrage Dash 8', 'Centrage Dash 8', 'standalone', 'any', './index.html']);
+    verif('manifeste : nom, nom court, plein écran, toutes orientations, départ', [inst.nom, inst.court, inst.affichage, inst.orientation, inst.depart], ['Weight & Balance', 'Weight & Balance', 'standalone', 'any', './index.html']);
     verif('icônes du manifeste présentes et à la bonne taille', inst.icones, inst.tailles.map(t => t.replace('x', '×')));
-    verif('iPhone : icône 180 × 180, nom « Centrage Dash 8 », mode appli', [inst.apple, inst.titreApple, inst.appli], ['180×180', 'Centrage Dash 8', 'yes']);
+    verif('iPhone : icône 180 × 180, nom « Weight & Balance », mode appli', [inst.apple, inst.titreApple, inst.appli], ['180×180', 'Weight & Balance', 'yes']);
+    verif('titres à l\'intérieur de l\'appli inchangés (onglet du navigateur)', await p.title(), 'Centrage Dash 8');
     if (ap.moteur === chromium) {
       const cdp = await ctx.newCDPSession(p);
       const r = await cdp.send('Page.getInstallabilityErrors');
@@ -58,7 +59,7 @@ const APPAREILS = [
       const m = []; for (const f of liste) if (!(await c.match(f, { ignoreSearch: true }))) m.push(f);
       return { m, nb: liste.length, tel: liste.includes('js/cabine-telephone.js'), cache: (await caches.keys()).join(',') };
     });
-    verif('cache hors ligne : tous les fichiers (dont le dessin du téléphone), cache de la 1.31', [manquants.m, manquants.tel, manquants.cache], [[], true, 'centrage-dash8-1.31']);
+    verif('cache hors ligne : tous les fichiers (dont le dessin du téléphone), cache de la 1.32', [manquants.m, manquants.tel, manquants.cache], [[], true, 'centrage-dash8-1.32']);
     await ctx.setOffline(true);
     await p.reload(); await p.waitForFunction(() => window.__app, null, { timeout: 30000 });
     await p.selectOption('#indicatif', 'MILAN 79');
