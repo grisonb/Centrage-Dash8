@@ -6,6 +6,7 @@ import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
 import { svgCabine, siegeMini, SERRE_MAX, hauteurVue } from './cabine.js';
+import { svgCabineTelephone } from './cabine-telephone.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import {
   DEF, AVIONS, nouvelEtat, charges, maxJour, saisiesMoteur, saisiesFeuille, etapeSuivante,
@@ -30,6 +31,12 @@ const avecKg = v => (kg(v) === '' ? '' : `${kg(v)}<span class="u">kg</span>`);
 const indicatifCourt = i => String(i || '').replace(/^MILAN\s*/i, 'M');
 const caseKg = v => `${kg(v)}<span class="u">kg</span>`;
 const echap = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// v1.31 (C148) : présentation TÉLÉPHONE, choisie d'après la taille de l'écran (même appli, même adresse, mêmes missions).
+// Téléphone : moins de 600 points de large (portrait : tous les téléphones font 320 à 440 ; le plus petit iPad, 744), ou
+// tenu en paysage (moins de 500 de haut, au plus 1 000 de large, écran tactile). L'iPad (1080 × 810) et le PC (souris)
+// ne sont jamais concernés : rien ne change pour eux (classe « tel » absente, mêmes dessins, mêmes réglages).
+const MQ_TEL = matchMedia('(max-width: 599px), (max-height: 499px) and (max-width: 1000px) and (pointer: coarse)');
+const tel = () => MQ_TEL.matches;
 const NOM_VERSION = { 'Pax': 'Pax', 'Pax +Tank': 'Pax + Tank', 'Fret': 'Fret', 'Combi': 'Combi', 'Combi + Tank': 'Combi + Tank', 'ECA': 'ECA', 'ABE': 'ABE' };
 
 // v1.13 (C69) : liste des missions (conversion des données 1.12 au premier démarrage), puis l'étape ouverte
@@ -308,6 +315,7 @@ function rendre() {
   if (!R.ok) {
     $('#indispo').textContent = R.complet ? R.message : `${R.message} Choisis une autre version ou un autre avion.`;
     $('#cabine').innerHTML = ''; $('#resume').innerHTML = '';
+    if ($('#bandeau-tel')) $('#bandeau-tel').innerHTML = ''; // v1.31 (C148) : téléphone : pas de chiffres d'une autre version
     return;
   }
   const { c, rouges, env } = R;
@@ -355,8 +363,44 @@ function rendre() {
 
   // v1.25 (C127) : plus de bandeau « Cases rouges du tableur » : chaque alerte se voit sur sa case (barre et pastille,
   // % MAC, max du jour, pastille Cargo, case du compartiment ou du rang sur le dessin)
+  if (tel()) rendreBandeauTel(c, rouges, hors);
   ajusterAvion();
 }
+/** v1.31 (C148) : téléphone : bandeau résultat fixe en haut (3 masses, % MAC, enveloppe), mêmes états que l'iPad
+ *  (vert si masse ≤ max du jour, rouge clignotant au-delà ou case rouge du tableur ; % MAC hors enveloppe en rouge). */
+function rendreBandeauTel(c, rouges, hors) {
+  const b = $('#bandeau-tel'); if (!b) return;
+  const m = (nom, masse, max, rouge) => { const r = rouge || max - masse < 0; return `<div class="bt-m${r ? ' rouge alerte' : ''}"><i>${nom}</i><b>${kg(masse)}</b><s>max ${kg(max)}</s></div>`; };
+  const mac = (id, nom, v, h) => `<div class="bt-mac${h ? ' hors alerte' : ''}" id="${id}"><i>${nom}</i><b>${pct(v)}</b></div>`;
+  const hD = hors.some(t => t.startsWith('Décollage')), hA = hors.some(t => t.startsWith('Atterrissage'));
+  b.innerHTML = `<div class="bt-l">${m('Décollage', c.H39, c.D40, rouges.has('H39'))}${m('Atterrissage', c.H43, c.D44, rouges.has('H43'))}${m('Sans Carb.', c.H35, c.D36, rouges.has('H35'))}</div>`
+    + `<div class="bt-l">${mac('bt-mac-dl', '% MAC D/L', c.AK45, hD)}${mac('bt-mac-att', '% MAC ATT', c.AK46, hA)}`
+    + `<button type="button" id="bt-env" class="bt-env${hors.length ? ' hors alerte' : ''}">${hors.length ? '⚠ Hors enveloppe' : '✓ Dans l\'enveloppe'}</button></div>`;
+  $('#bt-env').onclick = () => { if (hors.length) $('#verdict').click(); else $('#centrage').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+}
+// v1.31 (C148) : passage iPad ⇄ téléphone : la ligne du vol (terrains, n° de vol, date, équipage) et « Étape suivante »
+// passent en haut du menu ☰ ; le bandeau résultat s'ajoute dans la barre du haut. Rien n'est créé sur iPad / PC.
+const PLACE_IPAD = { vol: [$('#vol-haut').parentNode, $('#vol-haut').nextSibling], etape: [$('#btn-etape').parentNode, $('#btn-etape').nextSibling] };
+function appliquerTel() {
+  const t = tel();
+  document.documentElement.classList.toggle('tel', t);
+  if (t && !$('#sec-vol-tel')) {
+    const sec = document.createElement('section');
+    sec.className = 'm-sec'; sec.id = 'sec-vol-tel';
+    sec.innerHTML = '<h4>Vol</h4><div id="tel-vol" class="tel-vol"></div>';
+    $('#menu').prepend(sec);
+    $('#tel-vol').append($('#vol-haut'), $('#btn-etape'));
+    const bd = document.createElement('div'); bd.id = 'bandeau-tel'; bd.className = 'bandeau-tel';
+    $('header.bar').append(bd);
+  } else if (!t && $('#sec-vol-tel')) {
+    PLACE_IPAD.vol[0].insertBefore($('#vol-haut'), PLACE_IPAD.vol[1]);
+    PLACE_IPAD.etape[0].insertBefore($('#btn-etape'), PLACE_IPAD.etape[1]);
+    $('#sec-vol-tel').remove(); $('#bandeau-tel').remove();
+    $('#resume').style.fontSize = '';
+  }
+}
+appliquerTel();
+MQ_TEL.addEventListener('change', () => { appliquerTel(); for (const id of CHAMPS_VOL) ajusterLargeur($('#' + id)); if (window.__app) rendre(); });
 // v1.11 (C59) : l'avion garde sa hauteur ; seulement si la page dépassait l'écran (iPad plus larges, où les textes des
 // cases du bas sont plus grands), le dessin rapetisse juste ce qu'il faut (proportions gardées) au lieu de faire défiler.
 // À 1080 × 810 la page ne dépasse jamais : rien ne change.
@@ -369,7 +413,8 @@ function rendre() {
 let serreAvion = 0;
 function dessinerCabine(serre) {
   serreAvion = serre;
-  $('#cabine').innerHTML = svgCabine(E.version, charges(E), R.c, R.rouges, rg => lireSieges(rg), serre);
+  $('#cabine').innerHTML = tel() ? svgCabineTelephone(E.version, charges(E), R.c, R.rouges, rg => lireSieges(rg)) // v1.31 (C148)
+    : svgCabine(E.version, charges(E), R.c, R.rouges, rg => lireSieges(rg), serre);
 }
 const excesPage = () => document.documentElement.scrollHeight - document.documentElement.clientHeight;
 // v1.16 (C91) : avant, chaque mesure redessinait l'avion en grand « pour voir » puis le resserrait. Sur PC (vraies barres
@@ -383,6 +428,7 @@ const excesPage = () => document.documentElement.scrollHeight - document.documen
 function ajusterAvion() {
   let svg = $('#cabine svg');
   if (!svg) return;
+  if (tel()) { svg.style.maxHeight = ''; return; } // v1.31 (C148) : téléphone : la page défile, l'avion garde sa taille
   svg.style.maxHeight = '';
   const echelle = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width; // points par unité du dessin
   if (!(echelle > 0)) return;
@@ -1472,6 +1518,7 @@ let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence �
 // s'adaptent : le détail rapetisse d'abord (12 px → 8 px), puis le gros chiffre (20 px → 13 px). Jamais de « … ».
 function ajusterResume() {
   const r = $('#resume'), gap = 5;
+  if (tel()) { r.style.fontSize = ''; r.style.removeProperty('--det'); return; } // v1.31 (C148) : tailles fixes (app.css)
   // somme des largeurs (le débordement à gauche ne compte pas dans scrollWidth, la bande étant alignée à droite)
   const tient = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) <= r.clientWidth + 0.5;
   const det = d => r.style.setProperty('--det', d + 'px');

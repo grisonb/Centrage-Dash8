@@ -1,5 +1,5 @@
 // Numéro de version de l'appli (à changer aussi dans sw.js).
-export const VERSION = '1.30';
+export const VERSION = '1.31';
 
 // Révision du tableur officiel reproduit. À la prochaine révision, changer SEULEMENT ces deux lignes
 // (l'impression, elle, reprend les textes du tableur extrait).

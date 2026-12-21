@@ -542,3 +542,22 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Les oranges qui ne sont pas des alertes de limite ne changent pas (Charger Mission, pastille ☰ « à exporter »,
   messages d'information, sièges Enfant).
 - Écran seulement : aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.31
+
+- Présentation TÉLÉPHONE (iPhone et Android) : même appli, même adresse, même calcul, mêmes missions, même partage NAS.
+  Elle se met toute seule sur un écran de moins de 600 points de large (tous les téléphones en portrait ; le plus petit
+  iPad fait 744), ou sur un téléphone tenu en paysage (moins de 500 de haut, au plus 1 000 de large, écran tactile).
+  L'iPad et le PC ne changent pas (captures comparées avant / après, 7 versions + MR, menu, fenêtres).
+- Écran du téléphone (portrait), la page défile : barre fixe en haut (version, ‹ Étape ›, poubelle, ☰) avec le bandeau
+  résultat (Décollage, Atterrissage, Sans Carburant, % MAC D/L, % MAC ATT, enveloppe ; vert / rouge clignotant comme sur
+  iPad) ; avion et versions ; pastilles Pax / Cargo ; avion dessiné à la verticale, nez en haut (dessin iPad tourné d'un
+  quart de tour, textes à l'endroit) pour les 7 versions, numérotation MR comprise ; puis Carburant, Max conditions du
+  jour, Masses, Centrage.
+- Toucher un élément du dessin ouvre la même fenêtre que sur iPad. Fenêtres à la largeur de l'écran, boutons ≥ 40 points.
+  La ligne du vol (terrains, n° de vol, date, équipage) et « Étape suivante » passent en haut du menu ☰.
+- Tenu en paysage : présentation téléphone, bandeau résultat sur une seule ligne.
+- Installation : manifeste en toutes orientations (avant : paysage imposé, ce qui aurait tourné l'appli installée sur un
+  téléphone Android ; Safari sur iPad n'utilise pas ce réglage). Nouveau fichier `js/cabine-telephone.js`, dans le cache
+  hors ligne.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

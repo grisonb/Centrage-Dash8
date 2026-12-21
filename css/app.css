@@ -671,3 +671,125 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .m-champ::placeholder { color: #a7b1bf; font-weight: 600; opacity: 1; }
 /* C144 : pastille du rang zone hélice (fenêtre du rang) : pointillés rouges, aussi sélectionnée ou rang en cours */
 .ch.helice, .ch.sel.helice, .ch.cur.helice { border: 2px dashed #d11; }
+
+/* ============================================================================================================
+   v1.31 (C148) : présentation TÉLÉPHONE (iPhone, Android). Toutes ces règles commencent par « html.tel » : la classe
+   n'est posée que sur un écran étroit (app.js, MQ_TEL) ; l'iPad et le PC ne sont jamais concernés.
+   La page défile (exception voulue à la règle de l'iPad), jamais de côté.
+   ============================================================================================================ */
+html.tel { scrollbar-gutter: auto; }
+html.tel [hidden] { display: none !important; } /* un élément caché le reste, quelles que soient les règles ci-dessous */
+html.tel body { display: block; min-height: 0; overflow-x: hidden; overflow-x: clip; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+/* barre fixe en haut : version, étapes, poubelle, ☰ ; dessous le bandeau résultat */
+html.tel .bar { flex-wrap: wrap; gap: 5px 6px; padding: 5px 6px 6px; padding-top: max(5px, env(safe-area-inset-top)); min-height: 0;
+  padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); box-shadow: 0 2px 6px rgba(15, 25, 40, .14); z-index: 6; }
+html.tel .bar .t { margin-right: auto; }
+html.tel .bar .t { flex: 0 1 auto; min-width: 0; }
+html.tel .bar .rev { display: inline-block; font-size: 11px; line-height: 1.15; margin-left: 0; padding: 2px 5px; text-align: center; white-space: normal; width: 4.7em; }
+html.tel .bar .etapes { margin: 0; gap: 4px; }
+html.tel .etapes .fl { width: 32px; height: 40px; }
+@media (max-width: 379px) { html.tel .bar { gap: 5px 4px; } html.tel .etapes .fl { width: 30px; } html.tel .etapes .et-txt { padding: 0 5px; font-size: 15px; } html.tel #btn-corbeille, html.tel .btn2.btn-menu { width: 42px; } }
+html.tel .etapes .et-txt { height: 40px; padding: 0 7px; font-size: 15.5px; }
+html.tel #btn-corbeille { margin-left: 2px; width: 44px; height: 40px; }
+html.tel .btn2.btn-menu { width: 44px; height: 40px; margin-left: 0; }
+html.tel .bandeau-tel { flex: 1 0 100%; display: flex; flex-direction: column; gap: 4px; }
+html.tel .bt-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+html.tel .bt-m { background: #e3f4e6; border: 1.5px solid #1a9e4a; border-radius: 8px; text-align: center; padding: 1px 2px 2px; line-height: 1.08; min-width: 0; }
+html.tel .bt-m i, html.tel .bt-mac i { display: block; font-style: normal; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; white-space: nowrap; }
+html.tel .bt-m i { color: #1b2533; }
+html.tel .bt-m b { display: block; font-size: 19px; font-weight: 800; color: #111; white-space: nowrap; }
+html.tel .bt-m s { display: block; text-decoration: none; font-size: 11px; font-weight: 700; color: #137a2f; white-space: nowrap; }
+html.tel .bt-m.rouge { background: #fde2e2; border-color: #c4161c; }
+html.tel .bt-m.rouge s { color: #b00000; }
+html.tel .bt-m.alerte { animation: alerte-pastille 1s ease-in-out infinite alternate; }
+html.tel .bt-mac { background: #16a34a; color: #fff; border-radius: 8px; text-align: center; padding: 1px 2px 2px; line-height: 1.08; min-width: 0; }
+html.tel .bt-mac b { display: block; font-size: 19px; font-weight: 800; white-space: nowrap; }
+html.tel .bt-mac.hors { background: #c4161c; }
+html.tel .bt-mac.alerte, html.tel .bt-env.alerte { animation: alerte-mac 1s ease-in-out infinite alternate; }
+html.tel .bt-env { min-width: 0; border: 1.5px solid #8fd1a2; background: #e3f6e8; color: #137a2f; font-weight: 800; font-size: 13px; line-height: 1.12; border-radius: 8px; padding: 1px 3px; }
+html.tel .bt-env.hors { background: #c4161c; border-color: #c4161c; color: #fff; }
+/* avion, versions, pastilles Pax / Cargo */
+html.tel .card.vol { display: block; flex: none; margin: 8px 6px 0; padding: 8px 6px 8px; }
+html.tel .vol .ligne-vol { padding: 0 2px; }
+html.tel .ligne-vol { flex-wrap: wrap; align-items: flex-start; gap: 6px; margin-bottom: 0; }
+html.tel .ligne-vol .sel { width: 84px; height: 54px; margin: 0; }
+html.tel .ligne-vol .sel-txt { align-items: flex-start; padding-top: 6px; }
+html.tel .ligne-vol #immat { top: auto; bottom: 4px; left: 0; right: 0; margin: 0; font-size: 11px; }
+html.tel .ligne-vol .chips { flex: 1 1 0; min-width: 0; gap: 5px; flex-wrap: wrap; }
+html.tel .ligne-vol .chip { height: 42px; margin: 0; padding: 0 9px; font-size: 15px; }
+html.tel .ligne-vol > .resume { flex: 1 0 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin: 4px 0 0; font-size: 17px; overflow: visible; }
+html.tel .pst { height: auto; min-height: 50px; margin: 0; padding: 4px 6px; min-width: 0; white-space: normal; }
+html.tel .pst > b { font-size: 17px; white-space: nowrap; }
+html.tel .pst .det { --det: 11.5px; flex-wrap: wrap; gap: 2px .7em; }
+html.tel .card.vol #cabine { margin: 10px 0 0; padding: 0; }
+html.tel .cabine-tel { display: block; width: 100%; max-width: 440px; height: auto; margin: 0 auto; }
+/* cartes empilées : Carburant, Max conditions du jour, Masses, Centrage */
+html.tel .main { display: flex; flex-direction: column; gap: 10px; padding: 10px 6px 12px; }
+html.tel .col { gap: 10px; }
+html.tel .k { padding: 10px 12px; }
+html.tel .inp { font-size: 17px; }
+html.tel .inp > span { font-size: 17px; }
+html.tel .inp .v { min-height: 42px; min-width: 128px; font-size: 21px; }
+html.tel .gl { flex-wrap: wrap; white-space: normal; font-size: 16px; row-gap: 2px; }
+html.tel .gl .m { flex-wrap: wrap; }
+html.tel .pastille { font-size: 20px; }
+html.tel .gl .mx { font-size: 14px; }
+html.tel .gs { font-size: 13px; }
+html.tel .masse-base .l1 b:first-child, html.tel .masse-base .l1 .v { font-size: 21px; }
+html.tel .dispo b.gros { font-size: 24px; }
+html.tel .mac span { font-size: 28px; }
+html.tel .ko div { white-space: normal; }
+/* menu ☰ : toute la largeur ; en haut, la ligne du vol et « Étape suivante » */
+html.tel .menu { width: 100vw; padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+html.tel #sec-vol-tel h4 { margin-top: 0; border-top: 0; padding-top: 0; }
+html.tel .tel-vol { display: flex; flex-direction: column; gap: 10px; }
+html.tel .tel-vol .vol-haut { display: flex; flex-wrap: wrap; gap: 8px 6px; }
+html.tel .tel-vol .yv2 { height: 42px; font-size: 18px; }
+html.tel #btn-etape { min-height: 44px; font-size: 16px; }
+html.tel .menu .btn2, html.tel .menu .btn, html.tel .menu .act { min-height: 42px; }
+html.tel .m-doc .btn2 { min-height: 46px; }
+/* fenêtres : toute la largeur de l'écran (6 points de chaque côté), défilent à l'intérieur si besoin */
+html.tel .fenetre, html.tel .fenetre.centree, html.tel .fenetre.large, html.tel .fenetre:has(.cadre-kp), html.tel .fenetre:has(#rg) {
+  width: auto; max-width: none; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); top: max(6px, env(safe-area-inset-top)); transform: none;
+  max-height: calc(100vh - 12px); max-height: calc(100dvh - 12px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px; }
+html.tel .cadre-kp .kp, html.tel #rg .cadre-kp .kp { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+html.tel .cadre-kp .kp button, html.tel #rg .cadre-kp .kp button { width: auto; height: 46px; }
+html.tel .fenetre .actions .act, html.tel .fenetre .actions .btn, html.tel .fenetre .actions .btn2 { min-height: 44px; }
+html.tel .toast { bottom: max(16px, env(safe-area-inset-bottom)); }
+html.tel .bandeau-autre { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); max-width: calc(100vw - 12px); }
+/* feuille de centrage (impression inchangée) : pages à la largeur de l'écran */
+html.tel .feuille-barre { flex-wrap: wrap; gap: 6px; padding: 6px 8px; padding-top: max(6px, env(safe-area-inset-top)); }
+html.tel .feuille-barre h2 { font-size: 17px; }
+html.tel .feuille-barre .note { flex: 1 0 100%; order: 3; }
+html.tel .feuille-barre .btn, html.tel .feuille-barre .act { min-height: 42px; }
+html.tel .feuille-pages { padding: 6px; }
+/* toucher au doigt : boutons et cases d'au moins 40 points */
+html.tel .bascule button, html.tel #rg .ch, html.tel .ch { min-height: 40px; }
+html.tel .inserer { min-height: 40px; }
+html.tel .bt-mi { height: 40px; }
+html.tel .oeil { width: 44px; height: 42px; }
+html.tel .m-champ, html.tel .m-mdp input { min-height: 42px; }
+html.tel .m-oublier .lien, html.tel .m-liste .lien { min-height: 40px; padding: 4px 8px; }
+html.tel .tel-vol .yv2.court { min-width: 48px; }
+html.tel .info-palette { white-space: normal; }
+html.tel .nc-ligne { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+html.tel .nc-mini { gap: 2px; } html.tel .nc-mini i { width: 13px; }
+html.tel .m-ligne { font-size: 17px; }
+html.tel .m-ligne-fdm { flex-direction: column; align-items: stretch; gap: 4px; text-align: left; }
+html.tel .m-ligne-fdm .m-champ { width: 100%; }
+html.tel #m-mdp-saisie { flex-direction: column; align-items: stretch; gap: 4px; text-align: left; }
+html.tel #m-mdp-saisie .m-mdp { display: flex; gap: 6px; }
+html.tel #m-mdp-saisie .m-champ.large { flex: 1 1 0; min-width: 0; width: auto; }
+html.tel #m-valider { min-height: 42px; }
+/* téléphone tenu en paysage (≥ 600 de large) : bandeau résultat sur une seule ligne (barre fixe moins haute) */
+@media (min-width: 600px) {
+  html.tel .bandeau-tel { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  html.tel .bt-l { display: contents; }
+  html.tel .card.vol, html.tel .main { max-width: 760px; margin-left: auto; margin-right: auto; }
+  html.tel .card.vol { margin-top: 8px; }
+}
+html.tel #rg .totaux-f .det { gap: 2px 9px; flex-wrap: wrap; white-space: normal; }
+html.tel .nbt, html.tel #rg .nbt { width: calc(20% - 5.2px); margin-right: 5px; min-height: 42px; }
+html.tel .m-echange { flex-wrap: wrap; }
+html.tel .m-echange .m-etat { flex: 1 0 100%; text-align: left; }
+html.tel .m-echange .ech { flex: 1 1 0; }
