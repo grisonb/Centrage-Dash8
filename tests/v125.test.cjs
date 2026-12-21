@@ -262,9 +262,10 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   verif('« + Nouvelle étape » : contour noir fin (1,5 à 2 px)', await p.$eval('#l-n', x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; }), ['+ Nouvelle étape', true, 'solid', 'rgb(17, 17, 17)']);
   await p.click('#l-f');
 
-  verif('badge de version', await p.textContent('#rev-titre'), 'v1.25 · Rév. 34');
-  vrai('1.25 plus récente que 1.24', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.24')]; return VERSION === '1.25' && (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
-  verif('service worker en 1.25 (?v=1.25)', await p.evaluate(async () => (await (await fetch('sw.js')).text()).match(/VERSION = '([\d.]+)'/)[1]), '1.25');
+  const VERSION_APPLI = await p.evaluate(async () => (await import('./js/version.js')).VERSION);
+  verif('badge de version (= version de l\'appli)', await p.textContent('#rev-titre'), `v${VERSION_APPLI} · Rév. 34`);
+  vrai('version de l\'appli plus récente que 1.24', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.24')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
+  verif('service worker à la version de l\'appli', await p.evaluate(async () => (await (await fetch('sw.js')).text()).match(/VERSION = '([\d.]+)'/)[1]), VERSION_APPLI);
   verif('aucun appel au vrai NAS', s.etat.requetes.filter(x => /synology/i.test(x)), []);
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);

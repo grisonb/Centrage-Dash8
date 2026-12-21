@@ -15,7 +15,7 @@ const etape = (version, indicatif, ch, maxJour = {}, carbu = { dl: 3000, etape: 
 const PAX_EX = Object.fromEntries([...Array(15)].map((_, i) => ['O' + (82 + i), 4])); PAX_EX.O101 = 762; // 60 adultes + 762 kg en CPT 3
 const CAS = [
   ['Pax M80 (exemple : décollage 29 000 / max du jour 29 000, marges 0 / 123 / 2 308)', etape('Pax', 'MILAN 80', PAX_EX, { tow: 29000 }, { dl: 5000, etape: 1000 }), -250, 0],
-  ['Fret M80 (CPT 3 900 + CPT 4 300 + penderie 40)', etape('Fret', 'MILAN 80', { P99: 900, P100: 300, P98: 40 }), 8958, 7598],
+  ['Fret M80 (CPT 3 900 + CPT 4 300 + penderie 40)', etape('Fret', 'MILAN 80', { P99: 900, P100: 300, P98: 40 }), 9078, 7838], // v1.26 : lest MILAN 80 Fret 100 kg (T33 vérifié avec LibreOffice)
   ['Combi M79 chargé (le Combi n\'existe pas pour le M75)', etape('Combi', 'MILAN 79', { O84: 1, O85: 2, O86: 4, O87: 4, O88: 3, O89: 2, Q86: 60, Q87: 60, O91: 600, O92: 600, O93: 500, P100: 40, P103: 600, P104: 200 }), 5795, 4565],
 ];
 const kgTxt = v => Math.round(v).toLocaleString('fr-FR').replace(/\s/g, ' ');

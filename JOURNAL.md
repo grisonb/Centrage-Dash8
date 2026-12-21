@@ -480,3 +480,12 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Fenêtre du rang : touches du clavier de nouveau carrées (56 × 56).
 - Tests : test général relancé ; attendus mis à jour pour les changements voulus des versions 1.22 à 1.25.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.26
+
+- Donnée avion : lest du MILAN 80 en version Fret de nouveau à 100 kg, valeur du tableur (rév. 34). Tous les lests
+  (7 versions, MILAN 73 à 80) sont identiques à ceux du tableur.
+- Conséquence (Fret, MILAN 80 seulement) : masse de base 120 kg plus basse ; masses sans carburant, décollage et
+  atterrissage 240 kg plus basses (le lest est aussi compté dans le CPT 4) ; centrage plus avant. Feuille imprimée :
+  seules les valeurs qui dépendent de ce lest changent.
+- Rien d'autre ne change. Rien côté NAS.

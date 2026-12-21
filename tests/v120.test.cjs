@@ -1,4 +1,4 @@
-// v1.20 : écran principal (C107 à C113, maquette écran v2) et lest du MILAN 80 en Fret (220 kg).
+// v1.20 : écran principal (C107 à C113, maquette écran v2) ; lest du MILAN 80 en Fret (v1.26 : 100 kg, valeur du tableur).
 // Hors ligne (aucun appel au NAS). Exemples INVENTÉS. Lancer : outils/nodew.sh tests/v120.test.cjs
 const { webkit, demarrerServeur, nouvelIpad } = require('./commun.cjs');
 let ko = 0, n = 0;
@@ -80,7 +80,7 @@ const AVION119 = { pax: 250.5, abe: 250.5, fret: 250.5 }; // hauteur du dessin d
   await p.click('#verdict'); await p.locator('.liste-al').waitFor();
   vrai('toucher le bandeau : textes complets dans la fenêtre', (await p.textContent('.liste-al')).includes('limite arrière 23,2 %'));
   await p.keyboard.press('Escape').catch(() => {}); await charger(etape('Fret', 'MILAN 80', FRET_LOURD));
-  verif('Fret très lourd : 3 points au-dessus des axes, valeur en kg', await p.$$eval('#graphe .hors-axes', t => t.map(g => g.textContent.replace(/[\u202f\u00a0]/g, ' '))), ['▲ D/L 37 850 kg', '▲ ATT 36 350 kg', '▲ ZFW 34 850 kg']);
+  verif('Fret très lourd : 3 points au-dessus des axes, valeur en kg', await p.$$eval('#graphe .hors-axes', t => t.map(g => g.textContent.replace(/[\u202f\u00a0]/g, ' '))), ['▲ D/L 37 730 kg', '▲ ATT 36 230 kg', '▲ ZFW 34 730 kg']); // v1.26 : lest MILAN 80 Fret 100 kg (−120)
   vrai('Fret très lourd : bandeau sur une ligne par point', await p.evaluate(() => [...document.querySelectorAll('.ko div')].every(d => d.getBoundingClientRect().height < 16 && /max \d/.test(d.textContent))));
 
   console.log('— C112 : immatriculation sous M80, sans MR / MRE');
@@ -101,12 +101,12 @@ const AVION119 = { pax: 250.5, abe: 250.5, fret: 250.5 }; // hauteur du dessin d
   verif('toucher l\'onglet lui-même, 2 px sous son bord haut / au-dessus de son bord bas : la version change', [await dedans('Fret', true), await dedans('Pax', false)], ['Fret', 'Pax']);
   vrai('zone de toucher = rectangle visible (aucun ::after, pas de marge invisible)', await p.evaluate(() => { const c = document.querySelector('.ligne-vol .chips'), s = getComputedStyle(c); return parseFloat(s.paddingTop) === 0 && parseFloat(s.paddingBottom) === 0 && getComputedStyle(document.querySelector('.ligne-vol .chip'), '::after').content === 'none'; }));
 
-  console.log('— Lest du MILAN 80 en Fret : 220 kg (les autres inchangés)');
+  console.log('— Lest du MILAN 80 en Fret : 100 kg (v1.26 : valeur du tableur ; les autres inchangés)');
   const lests = await p.evaluate(async () => { const { VALEURS } = await import('./js/donnees.js'); return Object.fromEntries(Object.entries(VALEURS).filter(([k]) => k.startsWith('Valeurs')).map(([k, v]) => [k, v.E17])); });
-  verif('Fret : MILAN 80 = 220', lests['Valeurs Fret'], { 'MILAN 73': 170, 'MILAN 74': 170, 'MILAN 75': 220, 'MILAN 76': 210, 'MILAN 77': 220, 'MILAN 78': 220, 'MILAN 79': 220, 'MILAN 80': 220 });
+  verif('Fret : MILAN 80 = 100 (v1.26)', lests['Valeurs Fret'], { 'MILAN 73': 170, 'MILAN 74': 170, 'MILAN 75': 220, 'MILAN 76': 210, 'MILAN 77': 220, 'MILAN 78': 220, 'MILAN 79': 220, 'MILAN 80': 100 });
   verif('autres versions inchangées', ['Valeurs Pax', 'Valeurs Combi', 'Valeurs Combi +Tank', 'Valeurs ECA', 'Valeurs ABE'].map(f => lests[f]['MILAN 80'] + '/' + lests[f]['MILAN 73']), ['220/170', '220/170', '220/170', '220/0', '220/170']);
   await charger(etape('Fret', 'MILAN 80', { S84: 500 }));
-  verif('écran Fret M80 : Masse de Base avec lest 220', (await p.textContent('#masse-base .l2')).replace(/\s/g, ' '), 'Vide 16 920 kg + PNT 180 kg + Penderie 30 kg + Lest 220 kg');
+  verif('écran Fret M80 : Masse de Base avec lest 100 (v1.26)', (await p.textContent('#masse-base .l2')).replace(/\s/g, ' '), 'Vide 16 920 kg + PNT 180 kg + Penderie 30 kg + Lest 100 kg');
 
   console.log('— Règle absolue : 7 versions + MR, pire cas, avion inchangé');
   for (const [nom, e] of [['pax', etape('Pax', 'MILAN 80', PAX)], ['abe', etape('ABE', 'MILAN 73', ABE_HORS)]]) {

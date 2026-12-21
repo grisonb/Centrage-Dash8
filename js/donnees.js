@@ -859,7 +859,7 @@ export const VALEURS = {
    "MILAN 77": 220,
    "MILAN 78": 220,
    "MILAN 79": 220,
-   "MILAN 80": 220
+   "MILAN 80": 100
   },
   "E31": {
    "MILAN 73": 28123,
