@@ -45,10 +45,13 @@ if (!Missions.lireMission(Missions.missionDe(E))) { // étape ouverte sans missi
  *  n'a aucune donnée alors qu'une autre en a (onglet touché ensuite sans rien taper), elle s'ouvre sur la version qui a
  *  des données, la dernière modifiée (date notée par version dans modifVersion). */
 const aDesDonnees = (e, v) => Object.values((e.charges || {})[v] || {}).some(x => Number(x));
+/** v1.27 (C137) : la version existe-t-elle pour cet avion ? Comme Pax+Tank, ECA n'existe pas sur les Q400 MR (MILAN 73
+ *  et 74, MANEX B § B1.2). Écran seulement : les données de calcul ne changent pas. */
+function versionExiste(v, a) { return versionDisponible(v, a) && !(v === 'ECA' && mrMre(a) === 'MR'); } // déclarée en fonction : utilisable dès le démarrage
 function surSaVersion(x) {
   if (!x || aDesDonnees(x, x.version)) return x;
   const q = x.modifVersion || {};
-  const t = VERSIONS.filter(v => v !== x.version && aDesDonnees(x, v) && versionDisponible(v, x.indicatif)).sort((a, b) => (q[b] || 0) - (q[a] || 0));
+  const t = VERSIONS.filter(v => v !== x.version && aDesDonnees(x, v) && versionExiste(v, x.indicatif)).sort((a, b) => (q[b] || 0) - (q[a] || 0));
   if (t.length) x.version = t[0];
   return x;
 }
@@ -59,7 +62,7 @@ function plusRecente(sauf = null) { return Missions.toutes().filter(m => m.id !=
 /** Étape vide d'une mission (étape 1/1) : avion et version de l'étape donnée, le reste vide. */
 function etapeVide(m, modele = E) {
   const x = nouvelEtat(modele.indicatif);
-  if (versionDisponible(modele.version, modele.indicatif)) x.version = modele.version;
+  if (versionExiste(modele.version, modele.indicatif)) x.version = modele.version;
   x.mission = m.id; if (m.fdm) x.fdm = m.fdm;
   return x;
 }
@@ -91,6 +94,9 @@ function sansCDM(e) {
 }
 function calculerTout() {
   const v = E.version, e = sansCDM(E);
+  // v1.27 (C137) : version qui n'existe pas sur cet avion (ex. ancienne étape en ECA sur un MILAN 73 / 74) : ouverte sans
+  // calcul, avec un message clair
+  if (!versionExiste(v, E.indicatif)) return { ok: false, complet: true, message: `La version ${NOM_VERSION[v]} n'existe pas sur le ${E.indicatif} : choisis un autre avion ou une autre version.` };
   const res = calculer(v, saisiesMoteur(e));
   if (!res.ok) return { ok: false, message: res.message };
   const lire = lecteurFeuille(v, saisiesFeuille(e), res.c, E.indicatif);
@@ -101,7 +107,7 @@ function calculerTout() {
 // ------------------------------------------------------------ affichage
 function rendreVersions() {
   $('#versions').innerHTML = VERSIONS.map(v => {
-    const dispo = versionDisponible(v, E.indicatif);
+    const dispo = versionExiste(v, E.indicatif);
     // v1.21 (C114) : data-l = même texte, réservé en gras (invisible) : l'onglet ouvert, écrit en gras, garde la même
     // largeur ; les onglets ont ainsi la même taille et la même place dans les 7 versions.
     const txt = NOM_VERSION[v].replace(' + ', '+');
@@ -282,6 +288,12 @@ function rendre() {
   // v1.20 (C112) : bouton « M80 » ; la liste de choix montre aussi l'immatriculation et MR / MRE ; sous le bouton,
   // l'immatriculation seule (« F-ZBMM »).
   if (!sel.options.length) sel.innerHTML = AVIONS.map(a => `<option value="${a}">${a.replace(/^MILAN\s*/, 'M')} · ${immatTiret(a)} · ${mrMre(a)}</option>`).join('');
+  // v1.27 (C137) : avions où la version ouverte n'existe pas (Pax+Tank ou ECA sur MR) : grisés dans la liste, plus proposés
+  for (const o of sel.options) {
+    const non = !versionExiste(E.version, o.value);
+    o.disabled = non && o.value !== E.indicatif;
+    o.textContent = `${o.value.replace(/^MILAN\s*/, 'M')} · ${immatTiret(o.value)} · ${mrMre(o.value)}${non ? ` · pas en ${NOM_VERSION[E.version]}` : ''}`;
+  }
   sel.value = E.indicatif;
   $('#sel-txt').textContent = E.indicatif.replace(/^MILAN\s*/, 'M');
   $('#immat').textContent = immatTiret(E.indicatif);
@@ -293,7 +305,7 @@ function rendre() {
   $('#indispo').hidden = R.ok;
   $('#principal').hidden = !R.ok;
   if (!R.ok) {
-    $('#indispo').textContent = `${R.message} Choisis une autre version ou un autre avion.`;
+    $('#indispo').textContent = R.complet ? R.message : `${R.message} Choisis une autre version ou un autre avion.`;
     $('#cabine').innerHTML = ''; $('#resume').innerHTML = '';
     return;
   }
@@ -306,7 +318,8 @@ function rendre() {
 
   // carburant et max du jour
   const m = maxJour(E);
-  const champ = (id, val, rouge) => { const b = $('#v-' + id); b.innerHTML = avecKg(val); b.classList.toggle('rouge', !!rouge); };
+  // v1.27 (C135) : case max du jour rouge (au-dessus de la max structurale) : elle clignote aussi, comme les autres alertes
+  const champ = (id, val, rouge) => { const b = $('#v-' + id); b.innerHTML = avecKg(val); b.classList.toggle('rouge', !!rouge); b.classList.toggle('alerte', !!rouge); };
   champ('dl', E.carbu.dl); champ('etape', E.carbu.etape);
   $('#v-dl').classList.toggle('clignote', E.clignote && (E.carbu.dl === null || E.carbu.dl === ''));
   $('#v-etape').classList.toggle('clignote', E.clignote && (E.carbu.etape === null || E.carbu.etape === ''));
@@ -1116,8 +1129,9 @@ function ouvrirMission(id) {
   if (!m) return;
   sauver();
   const t = Missions.etapesDe(id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
+  const quittee = M().id;
   E = surSaVersion(t[0] || etapeVide(m));
-  sauver(); rendre(); montrerNouvelle(); // le bandeau ne concerne que la mission ouverte
+  sauver(); oublierSiVide(quittee); rendre(); montrerNouvelle(); // le bandeau ne concerne que la mission ouverte
   setTimeout(verifierAutres, 0);
   toast(`Mission ouverte : ${Missions.nomAffiche(m)}.`);
 }
@@ -1178,6 +1192,7 @@ ${m.fdm ? `<p class="note-mission">Elle reste affichée « FDM ${echap(m.fdm)} �
     const nom = f.querySelector('#mr-nom').value.trim();
     if (!nom && !m.fdm) { f.querySelector('#mr-msg').textContent = 'Tape un nom.'; return; }
     Missions.modifier(id, x => { x.nom = nom; });
+    try { Doc.renommer(id, nom); } catch (_) { /* rien */ } // v1.27 : Renommer (Charger Mission) renomme aussi la mission sauvegardée
     fenetreMissions();
   };
   f.querySelector('#mr-ok').onclick = ok;
@@ -1210,15 +1225,17 @@ function fenetreNouvelleMission() {
       return;
     }
     sauver(); // l'étape quittée reste telle quelle dans sa mission
+    const quittee = M().id;
     const m = Missions.creer({ nom, fdm: fd });
     E = etapeVide(m); // étape 1/1 : avion et version de la mission précédente, le reste vide
     sauver(); try { Doc.sauvegarder(m.id); } catch (_) { /* rien */ } // v1.25 (C131) : nouvelle mission = sauvegardée (vide)
+    oublierSiVide(quittee);
     fermer(); rendre(); majPastille();
     toast(`Nouvelle mission : ${Missions.nomAffiche(m)}.`);
   };
 }
 // ------------------------------------------------------------ v1.25 (C131) : mission « comme un document »
-/** Sauvegarde Locale Mission (l'étape ouverte est enregistrée d'abord). Faux si la mémoire de l'iPad est pleine. */
+/** Sauvegarde Mission (l'étape ouverte est enregistrée d'abord). Faux si la mémoire de l'iPad est pleine. */
 function sauvegarderMission(avecMessage = true) {
   sauver();
   try { Doc.sauvegarder(M().id); } catch (_) { toast('Mémoire de l\'iPad pleine : mission non sauvegardée. Supprime une ancienne mission (Charger Mission).', 8000); return false; }
@@ -1317,12 +1334,12 @@ function fenetreCorbeille() {
 <div class="choix-corbeille">
 <button class="act vider" id="cb-charge"><b>Réinitialiser Chargement</b><span>rangs, sièges, JS, PSC, soutes, palettes · penderie à 30 kg · carburant, max du jour, trajet, vol, date, équipage, avion et version ne bougent pas</span></button>
 <button class="act vider" id="cb-etape"><b>Supprimer cette Étape</b><span>${t.length > 1 ? 'les étapes suivantes sont renumérotées ; tu arrives sur l\'étape précédente' : 'c\'est la seule étape : elle est remise à vide'}</span></button>
-<button class="act vider" id="cb-tout"><b>Supprimer toutes les Étapes</b><span>toute la mission ${echap(Missions.nomAffiche(m))} sur cet iPad (étapes, nom, FDM) · rien n'est effacé sur le NAS</span></button>
+<button class="act vider" id="cb-tout"><b>Effacer toutes les Étapes</b><span>page blanche, comme Nouvelle Mission · la mission ${echap(Missions.nomAffiche(m))} sauvegardée reste dans Charger Mission</span></button>
 <button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
   f.querySelector('#cb-charge').onclick = () => { fermer(); reinitialiserChargement(); toast('Chargement réinitialisé.'); };
   f.querySelector('#cb-etape').onclick = () => { fermer(); supprimerCetteEtape(); };
-  f.querySelector('#cb-tout').onclick = () => confirmerSupprimerMission(t.length);
+  f.querySelector('#cb-tout').onclick = () => { fermer(); avantDeQuitter(pageBlanche); };
 }
 /** Chargement de l'étape ouverte remis à zéro (même étape) : le carburant, le vol, l'avion… ne changent pas. */
 function reinitialiserChargement() {
@@ -1346,33 +1363,24 @@ function supprimerCetteEtape() {
   E = surSaVersion(Stock.lire(cible.id) || cible); sauver(); majPastille(); rendre();
   toast('Étape supprimée.');
 }
-/** 2e confirmation (rouge) puis suppression de toute la mission ouverte, sur cet iPad seulement. */
-function confirmerSupprimerMission(nb) {
-  const m = M();
-  const f = ouvrir(`<div class="entete-f"><h2>Supprimer toutes les étapes ?</h2></div>
-<p class="msg-mission" id="cb2-texte">Supprimer la mission ${echap(Missions.nomAffiche(m))} et ${nb > 1 ? `ses ${nb} étapes` : 'son étape'} ?</p>
-<p class="note">Sur cet iPad seulement : rien n'est effacé sur le NAS.</p>
-<div class="actions"><button class="act annuler" id="cb2-oui">Supprimer</button><button class="act neutre" id="cb2-non">Annuler</button></div>`);
-  f.querySelector('#cb2-non').onclick = fermer;
-  f.querySelector('#cb2-oui').onclick = () => {
-    fermer();
-    const garde = E;
-    Sync.oublierMission(m.fdm);
-    for (const x of Missions.etapesDe(m.id)) Stock.supprimer(x.id);
-    Stock.supprimer(garde.id);
-    Missions.supprimer(m.id); Doc.oublier(m.id);
-    const autre = plusRecente(m.id);
-    if (autre) {
-      const t = Missions.etapesDe(autre.id).sort((a, b) => (b.modifie || 0) - (a.modifie || 0));
-      E = surSaVersion(t[0] || etapeVide(autre, garde));
-    } else {
-      const nv = Missions.creer({ nom: '' });
-      E = etapeVide(nv, garde);
-    }
-    sauver(); if (!autre) try { Doc.sauvegarder(M().id); } catch (_) { /* rien */ }
-    rendre(); montrerNouvelle();
-    toast(autre ? `Mission supprimée de cet iPad. Mission ouverte : ${Missions.nomAffiche(autre)}.` : 'Mission supprimée de cet iPad. Nouvelle mission vide.');
-  };
+/** v1.27 (C138) : « Effacer toutes les Étapes » : page blanche, comme Nouvelle Mission (nouvelle mission vide, sans nom).
+ *  La mission quittée reste telle qu'à sa dernière sauvegarde dans Charger Mission (avec son nom) : avantDeQuitter() a
+ *  d'abord proposé Sauvegarder / Ne pas sauvegarder / Annuler s'il y avait des modifications. Rien n'est effacé sur le NAS. */
+function pageBlanche() {
+  sauver();
+  const quittee = M(), garde = E;
+  const nv = Missions.creer({ nom: '' });
+  E = etapeVide(nv, garde);
+  sauver(); try { Doc.sauvegarder(nv.id); } catch (_) { /* rien */ }
+  oublierSiVide(quittee.id);
+  rendre(); majPastille(); montrerNouvelle();
+  toast(Missions.lireMission(quittee.id) ? `Page blanche. « ${Missions.nomAffiche(quittee)} » reste dans Charger Mission.` : 'Page blanche.', 4000);
+}
+/** Une page blanche quittée sans rien y taper (pas de nom, pas de n° de FDM, étapes vides) ne reste pas dans la liste. */
+function oublierSiVide(id) {
+  const m = Missions.lireMission(id);
+  if (!m || id === M().id || m.nom || m.fdm || Missions.etapesDe(id).some(e => !Sync.estVide(e))) return;
+  Missions.supprimer(id); Doc.oublier(id);
 }
 
 // ------------------------------------------------------------ étape suivante
@@ -1401,7 +1409,7 @@ $('#versions').addEventListener('click', ev => {
   const b = ev.target.closest('[data-version]'); // v1.20 (C113) : zone de toucher = l'onglet visible, rien autour
   if (!b) return;
   const v = b.dataset.version;
-  if (!versionDisponible(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas pour ${E.indicatif} dans le tableur.`); return; }
+  if (!versionExiste(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas sur le ${E.indicatif}.`); return; }
   // v1.7 : Pax ↔ Pax + Tank et Combi ↔ Combi + Tank reprennent le chargement (le reste ne change pas)
   let nonRepris = [];
   const de = E.version;

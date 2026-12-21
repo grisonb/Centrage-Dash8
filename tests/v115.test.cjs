@@ -256,7 +256,7 @@ function etape(id, vol, charges, extra = {}) {
   await charger(trois(), 'e-2');
   await p.click('#btn-corbeille');
   verif('en-tête « M78 · Pax · étape 6 »', await p.textContent('#cb-entete'), 'M78 · Pax · étape 6');
-  verif('3 boutons + Annuler rouge', [await p.$$eval('#fenetre .choix-corbeille button b', t => t.map(x => x.textContent)), await fond('#cb-annuler')], [['Réinitialiser Chargement', 'Supprimer cette Étape', 'Supprimer toutes les Étapes'], 'rgb(211, 47, 47)']);
+  verif('3 boutons + Annuler rouge', [await p.$$eval('#fenetre .choix-corbeille button b', t => t.map(x => x.textContent)), await fond('#cb-annuler')], [['Réinitialiser Chargement', 'Supprimer cette Étape', 'Effacer toutes les Étapes'], 'rgb(211, 47, 47)']); // v1.27 (C138)
   await p.screenshot({ path: 'tests/sorties/v115-poubelle.png' });
   await p.click('#cb-charge');
   verif('Réinitialiser : carburant, vol, trajet gardés ; chargement vide', [(await etat()).carbu, (await etat()).vol, (await etat()).trajet, (await etat()).charges], [{ dl: 3000, etape: 1500 }, '6', 'LFAA-LFBB', { Pax: {} }]);
@@ -282,16 +282,15 @@ function etape(id, vol, charges, extra = {}) {
     const t = JSON.parse(localStorage.getItem('centrage-dash8.centrages')); t.push({ ...t[0], id: 'x-1', mission: 'm-autre', fdm: '', vol: '1', modifie: 10 }); localStorage.setItem('centrage-dash8.centrages', JSON.stringify(t)); });
   await p.reload(); await p.waitForFunction(() => window.__app);
   const avantNas = JSON.stringify(nas());
+  // v1.27 (C138) : « Effacer toutes les Étapes » : page blanche ; la mission sauvegardée reste (rien n'est supprimé)
   await p.click('#btn-corbeille'); await p.click('#cb-tout');
-  verif('2e confirmation rouge : « Supprimer la mission FDM 041/2030 et ses 2 étapes ? »', [await p.textContent('#cb2-texte'), await fond('#cb2-oui')], ['Supprimer la mission FDM 041/2030 et ses 2 étapes ?', 'rgb(211, 47, 47)']);
-  await p.click('#cb2-non');
-  verif('Annuler : rien n\'est supprimé', (await vols()).length, 2);
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
-  verif('mission supprimée de l\'iPad, la plus récente restante s\'ouvre', [await vols(), (await etat()).mission, (await etat()).id], [[], 'm-autre', 'x-1']);
+  if (await p.locator('#sv-annuler').count()) { await p.click('#sv-annuler'); verif('Annuler : rien ne change', [(await vols()).length, (await etat()).mission], [2, MID]); await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#sv-oui'); }
+  verif('page blanche : la mission et ses 2 étapes restent sur l\'iPad', [await vols(), (await etat()).mission !== MID && (await etat()).mission !== 'm-autre', await p.textContent('#btn-liste')], [['e-1:5', 'e-3:6'], true, 'Étape 1 / 1']);
   verif('rien n\'est effacé sur le NAS', JSON.stringify(nas()), avantNas);
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
+  const blanche = (await etat()).mission;
+  await p.click('#btn-corbeille'); await p.click('#cb-tout');
   const ms = await p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.missions')));
-  verif('plus aucune mission : nouvelle mission vide (étape 1/1, sans nom ni FDM)', [ms.length, ms[0].nom, ms[0].fdm, await p.textContent('#btn-liste'), (await etat()).mission], [1, '', '', 'Étape 1 / 1', ms[0].id]);
+  verif('page blanche effacée : nouvelle page blanche (sans nom ni FDM), l\'ancienne vide n\'est pas gardée', [ms.length, ms.some(m => m.id === blanche), ms.map(m => m.id).includes(MID), ms.map(m => m.id).includes('m-autre'), await p.textContent('#btn-liste')], [3, false, true, true, 'Étape 1 / 1']);
 
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}`);

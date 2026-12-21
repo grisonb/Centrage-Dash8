@@ -25,7 +25,7 @@ const { webkit, demarrerServeur, IPAD, RACINE, protegerNas } = require('./commun
     await p.click('button.v[data-champ="etape"]'); await pave(et); await p.click('#pv-ok');
   };
   const nouveau = async (avion, version) => {
-    await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#cb2-oui');
+    await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
     await p.selectOption('#indicatif', avion); await p.click(`#versions [data-version="${version}"]`);
   };
   const cas = [];

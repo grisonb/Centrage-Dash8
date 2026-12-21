@@ -489,3 +489,24 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   atterrissage 240 kg plus basses (le lest est aussi compté dans le CPT 4) ; centrage plus avant. Feuille imprimée :
   seules les valeurs qui dépendent de ce lest changent.
 - Rien d'autre ne change. Rien côté NAS.
+
+## 21/12/2026 — version 1.27
+
+- Sauvegarde des missions sur l'iPad : seul « Sauvegarde Mission » écrit la sauvegarde d'une mission (et aussi Exporter,
+  qui sauvegarde d'abord, l'import et la création d'une mission) ; chaque mission a la sienne.
+- Poubelle : « Effacer toutes les Étapes » (avant : « Supprimer toutes les Étapes ») efface tout ce qui est à l'écran et
+  ouvre une page blanche, comme Nouvelle Mission. La mission sauvegardée reste dans « Charger Mission », avec son nom.
+  S'il y a des modifications non sauvegardées : « Sauvegarder la mission en cours sur l'iPad ? » d'abord. Une page
+  blanche quittée sans rien y taper n'est pas gardée dans la liste.
+- Supprimer une mission de l'iPad : seulement depuis la liste de « Charger Mission », avec confirmation.
+- « Renommer » (Charger Mission) renomme aussi la mission sauvegardée.
+- Menu ☰ : « Sauvegarde Locale Mission » devient « Sauvegarde Mission » ; les 3 boutons en couleur, pleins, texte blanc
+  gras : Nouvelle Mission vert, Sauvegarde Mission bleu marine, Charger Mission orange.
+- Importer : la version importée devient la sauvegarde de la mission (pas de « non sauvegardé ») ; les autres missions
+  ne bougent pas.
+- Pastille ☰ : verte après « Importer » depuis le bandeau « Nouvelle version exportée par… » (elle restait orange).
+- ECA n'existe pas sur les MILAN 73 et 74 (Q400 MR), comme Pax+Tank : dans la liste des avions, les avions où la
+  version ouverte n'existe pas sont grisés (« pas en ECA »). Une étape dans une version qui n'existe pas sur son avion
+  s'ouvre avec un message clair, sans l'ancien écran dessous.
+- Case « Max conditions du jour » en rouge (au-dessus de la max structurale) : elle clignote, comme les autres alertes.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

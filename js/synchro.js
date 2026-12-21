@@ -58,14 +58,18 @@ const stable = v => (Array.isArray(v) ? `[${v.map(stable).join(',')}]`
   : v && typeof v === 'object' ? `{${Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
     : JSON.stringify(v === undefined ? null : v));
 const contenu = e => { const c = {}; for (const k of Object.keys(e)) if (!HORS.has(k)) c[k] = e[k]; return c; };
+// v1.27 (C134) : la signature (locale, jamais envoyée) ignore aussi modifVersion : date de la dernière version vue, notée
+// par l'écran en s'affichant (par exemple juste après un import) ; ce n'est pas une modification à exporter. Les données
+// envoyées ne changent pas (modifVersion reste dedans). Signatures notées avant la 1.27 : encore reconnues (ancienne).
+const hacher = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0; return `${h.toString(36)}.${t.length}`; };
 export function signature(e) {
-  const t = stable(contenu(e));
-  let h = 5381;
-  for (let i = 0; i < t.length; i++) h = (Math.imul(h, 33) ^ t.charCodeAt(i)) >>> 0;
-  return `${h.toString(36)}.${t.length}`;
+  const c = contenu(e);
+  delete c.modifVersion;
+  return hacher(stable(c));
 }
+const signatureAncienne = e => hacher(stable(contenu(e)));
 /** Vrai si l'étape a des modifications pas encore envoyées (ou n'a jamais été envoyée). */
-export const modifiee = e => !e.sync || e.sync.signe !== signature(e);
+export const modifiee = e => !e.sync || (e.sync.signe !== signature(e) && e.sync.signe !== signatureAncienne(e));
 /** Étapes de la mission (sur cet iPad) rattachées à son n° de FDM. */
 export const etapesMission = m => (m && m.fdm ? Stock.tous().filter(e => e.fdm === m.fdm && missionDe(e) === m.id) : []);
 export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM pour exporter ou importer';
@@ -79,6 +83,9 @@ const HACHE = t => { let h = 5381; for (let i = 0; i < t.length; i++) h = (Math.
 export const etapesDeLaMission = m => (m ? Stock.tous().filter(e => missionDe(e) === m.id) : []);
 /** Signature de toute la mission (nom + contenu de chaque étape) : sert à savoir si elle a changé depuis l'export / import. */
 export const signatureMission = m => HACHE(`${(m && m.nom) || ''}#${etapesDeLaMission(m).map(e => `${e.id}:${signature(e)}`).sort().join('|')}`);
+const signatureMissionAncienne = m => HACHE(`${(m && m.nom) || ''}#${etapesDeLaMission(m).map(e => `${e.id}:${signatureAncienne(e)}`).sort().join('|')}`);
+/** La mission est-elle telle qu'à son dernier export / import (signature notée x.signe, en 1.27 ou avant) ? */
+const inchangee = (x, m) => x.signe === signatureMission(m) || x.signe === signatureMissionAncienne(m);
 /** Dernier export / import de cette mission sur cet iPad (null : jamais, ou pas pour son n° de FDM actuel). */
 export function etatExport(m, r = reglages()) {
   const x = m && (r.exp || {})[m.id];
@@ -87,14 +94,14 @@ export function etatExport(m, r = reglages()) {
 /** Vrai si la mission a des modifications pas encore exportées (anciennes données : toujours « non exportée »). */
 export function nonExportee(m) {
   const x = etatExport(m);
-  return !x || x.signe !== signatureMission(m);
+  return !x || !inchangee(x, m);
 }
 
 /** Importer ferait-il perdre quelque chose ? (changé depuis le dernier export / import ; jamais exporté ni importé : une
  * étape remplie — la page vierge du démarrage n'a rien à perdre) */
 export function aPerdre(m) {
   const x = etatExport(m);
-  return x ? x.signe !== signatureMission(m) : etapesDeLaMission(m).some(e => !estVide(e));
+  return x ? !inchangee(x, m) : etapesDeLaMission(m).some(e => !estVide(e));
 }
 
 /** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernier échange en échec), 'orange' (non exporté), 'vert'. */

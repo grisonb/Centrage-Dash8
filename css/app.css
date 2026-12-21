@@ -646,3 +646,17 @@ table.t .rose { background: #ff99cc; color: #800080; }
 /* C129 : « Sans Carburant » (C majuscule) est un peu plus large : sur iPad, lettres des noms des barres très
    légèrement resserrées pour que la ligne finisse toujours au bout de la barre (C133, v1.24) */
 @media (max-width: 1100px) { #jauges .gl .nom { letter-spacing: -0.2px; } }
+
+/* ------------------------------------------------------------ v1.27 (C139) : 3 boutons de la mission en couleur,
+   pleins, texte blanc gras (taille inchangée) ; couleurs assez foncées pour un texte blanc lisible sur iPad */
+.m-doc .btn2 { color: #fff; font-weight: 800; border: 1.5px solid transparent; }
+.m-doc #m-nouvelle { background: #15803d; border-color: #15803d; }
+.m-doc #m-sauver { background: #13294b; border-color: #13294b; }
+.m-doc #m-charger { background: #b45309; border-color: #b45309; }
+.m-doc .btn2:active { filter: brightness(0.9); }
+/* v1.27 (C135) : case « Max conditions du jour » rouge (max du jour au-dessus de la max structurale) : clignote lentement
+   comme les autres alertes (C126), écran seulement */
+@keyframes alerte-case { from { background-color: #ff99cc; } to { background-color: #ffe3f1; } }
+.v.rouge.alerte { animation: alerte-case 1s ease-in-out infinite alternate; }
+/* v1.27 (C137) : version qui n'existe pas sur l'avion : seul le message s'affiche (l'ancien écran ne reste pas dessous) */
+.main[hidden] { display: none; }

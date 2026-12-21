@@ -182,7 +182,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   verif('mise à jour 1.24 → 1.25 : étapes et missions conservées telles quelles', [sansDates(apres.e) === sansDates(E24), JSON.stringify(apres.m) === JSON.stringify(M24)], [true, true]);
   verif('mise à jour : chaque mission considérée comme sauvegardée (sauvegarde créée, 3 et 2 étapes), pas de message de reprise', [Object.keys(apres.s).sort(), apres.s['m-a'].etapes.length, apres.s['m-b'].etapes.length, apres.toast], [['m-a', 'm-b'], 3, 2, '']);
   await p.click('#btn-menu'); await p.waitForTimeout(250);
-  verif('menu : 3 boutons, pas de « ● non sauvegardé »', [await p.$$eval('#sec-mission .m-doc button', t => t.map(x => x.textContent)), await p.isVisible('#m-nonsauve'), await p.$('#m-changer-mission')], [['Nouvelle Mission', 'Sauvegarde Locale Mission', 'Charger Mission'], false, null]);
+  verif('menu : 3 boutons, pas de « ● non sauvegardé »', [await p.$$eval('#sec-mission .m-doc button', t => t.map(x => x.textContent)), await p.isVisible('#m-nonsauve'), await p.$('#m-changer-mission')], [['Nouvelle Mission', 'Sauvegarde Mission' /* v1.27 (C139) */, 'Charger Mission'], false, null]);
   await p.click('#m-fermer');
   // une modification : siège du rang 3 touché
   const siege = '[data-k="siege:0:0"]';

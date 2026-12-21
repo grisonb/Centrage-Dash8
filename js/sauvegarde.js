@@ -1,11 +1,14 @@
 // v1.25 (C131) : la mission se sauvegarde sur l'iPad « comme un document ».
 // - Les étapes restent enregistrées EN CONTINU comme avant (stockage.js) : c'est le BROUILLON ; rien n'est perdu si
 //   l'appli se ferme.
-// - « Sauvegarde Locale Mission » garde une copie de la mission (nom, n° de FDM, étapes) : la DERNIÈRE SAUVEGARDE.
+// - « Sauvegarde Mission » (1.25 : « Sauvegarde Locale Mission ») garde une copie de la mission (nom, n° de FDM, étapes) : la DERNIÈRE SAUVEGARDE.
 // - « non sauvegardé » : le brouillon diffère de la dernière sauvegarde (contenu des étapes, nom, n° de FDM ; les dates
 //   d'enregistrement et l'état de synchro ne comptent pas).
 // - « Ne pas sauvegarder » : le brouillon revient à la dernière sauvegarde.
 // - Passage en 1.25 : chaque mission déjà sur l'iPad est gardée telle quelle et devient sa propre sauvegarde.
+// - v1.27 (C138, C140) : seuls « Sauvegarde Mission » (et Exporter, qui sauvegarde d'abord), l'import et la création
+//   d'une mission écrivent une sauvegarde ; « Renommer » (Charger Mission) n'en change que le nom ; seule la suppression
+//   depuis Charger Mission l'efface. Chaque mission a sa propre sauvegarde.
 import * as Stock from './stockage.js';
 import * as Missions from './missions.js';
 
@@ -37,7 +40,7 @@ const photo = m => ({ quand: Date.now(), mission: { nom: m.nom || '', fdm: m.fdm
 /** Dernière sauvegarde d'une mission (null : aucune). */
 export const derniere = id => lireTout()[id] || null;
 
-/** Sauvegarde Locale : l'état actuel de la mission devient sa dernière sauvegarde. */
+/** Sauvegarde Mission : l'état actuel de la mission devient sa dernière sauvegarde. */
 export function sauvegarder(id) {
   const m = Missions.lireMission(id);
   if (!m) return false;
@@ -66,7 +69,15 @@ export function revenir(id) {
   return true;
 }
 
-/** Mission supprimée de l'iPad : sa sauvegarde aussi. */
+/** v1.27 : « Renommer » depuis Charger Mission : la mission sauvegardée prend aussi ce nom (rien d'autre ne change). */
+export function renommer(id, nom) {
+  const t = lireTout();
+  if (!t[id]) return;
+  t[id].mission.nom = nom;
+  ecrireTout(t);
+}
+
+/** Mission supprimée de l'iPad (Charger Mission, avec confirmation) : sa sauvegarde aussi. */
 export function oublier(id) {
   const t = lireTout();
   if (!t[id]) return;
