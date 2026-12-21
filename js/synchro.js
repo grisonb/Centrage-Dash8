@@ -49,6 +49,36 @@ function modifierReglages(f) { const r = reglages(); f(r); ecrireJson(CLE, r); r
 export const changerReglage = (k, v) => modifierReglages(r => { r[k] = v; });
 export const trigrammeValide = t => /^[A-Z]{3}$/.test(t || '');
 export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
+// ---------- v1.28 (C145) : partage par n° de FDM OU par nom de mission ----------
+// Le NAS (centrage-sync.php, inchangé) n'accepte qu'une clé « 023/2026 » (son dossier est fait de ces chiffres). Un nom
+// de mission est donc ramené à une clé de même forme, d'« année » 5000 à 9999 (jamais celle d'une vraie FDM) : nom mis
+// en forme (majuscules, accents, espaces en trop ignorés), puis haché. Ce nom mis en forme est aussi écrit dans chaque
+// étape envoyée (« partage ») : si deux noms différents tombaient sur la même clé, l'appli refuse au lieu de mélanger.
+// Un n° de FDM est envoyé tel quel, comme avant.
+export const NOM_MAX = 30;
+export const normaliserNom = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const nomPartageValide = t => { const n = normaliserNom(t); return n.length > 0 && n.length <= NOM_MAX && /^[a-z0-9 -]+$/.test(n) && /[a-z]/.test(n); };
+/** N° de FDM ou nom de mission valable pour exporter / importer. */
+export const partageValide = f => fdmValide(f) || nomPartageValide(f);
+const parNom = f => !fdmValide(f) && nomPartageValide(f);
+/** Même mission partagée ? (même n° de FDM, ou même nom aux majuscules, accents et espaces près) */
+export const memePartage = (a, b) => (fdmValide(a) ? a === b : parNom(a) && parNom(b) && normaliserNom(a) === normaliserNom(b));
+/** Clé envoyée au NAS : le n° de FDM tel quel, ou le nom ramené à « 000/5000 » … « 999/9999 ». */
+export function cleNas(f) {
+  if (fdmValide(f)) return f;
+  let h = 0x811c9dc5;
+  for (const ch of normaliserNom(f)) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  const n = h % 5000000;
+  return `${String(n % 1000).padStart(3, '0')}/${5000 + Math.floor(n / 1000)}`;
+}
+export const MESSAGE_NOM_PRIS = 'Ce nom de mission est déjà utilisé sur le NAS par une autre mission : choisis un autre nom (ou un n° de FDM).';
+/** Réponse du NAS pour un nom : chaque étape reçue doit porter ce même nom (sinon autre nom tombé sur la même clé). */
+const autreNom = (f, rep) => parNom(f) && Object.values((rep && rep.etapes) || {}).some(et => {
+  if (!et || typeof et.donnees !== 'string') return false;
+  let d = null;
+  try { d = JSON.parse(et.donnees); } catch (_) { return false; }
+  return !!d && typeof d === 'object' && d.partage !== normaliserNom(f);
+});
 /** « Oublier sur cet iPad » : efface le mot de passe gardé. */
 export const oublierMdp = () => modifierReglages(r => { delete r.mdp; delete r.refusMdp; });
 
@@ -72,7 +102,7 @@ const signatureAncienne = e => hacher(stable(contenu(e)));
 export const modifiee = e => !e.sync || (e.sync.signe !== signature(e) && e.sync.signe !== signatureAncienne(e));
 /** Étapes de la mission (sur cet iPad) rattachées à son n° de FDM. */
 export const etapesMission = m => (m && m.fdm ? Stock.tous().filter(e => e.fdm === m.fdm && missionDe(e) === m.id) : []);
-export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM pour exporter ou importer';
+export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM ou un nom de mission pour exporter ou importer';
 /** Étape vide (écran ouvert au démarrage, rien de tapé) : jamais envoyée tant qu'elle reste vide. */
 export const estVide = e => !e.trajet && !e.vol && !e.equipage && !(e.carbu && (e.carbu.dl || e.carbu.etape))
   && !Object.values(e.charges || {}).some(c => Object.values(c || {}).some(v => Number(v)));
@@ -107,7 +137,7 @@ export function aPerdre(m) {
 /** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernier échange en échec), 'orange' (non exporté), 'vert'. */
 export function etatSynchro(m) {
   const r = reglages(), f = m && m.fdm;
-  if (!fdmValide(f)) return null;
+  if (!partageValide(f)) return null;
   if (r.echec[f]) return 'rouge';
   return nonExportee(m) ? 'orange' : 'vert';
 }
@@ -184,7 +214,7 @@ const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
 /** Contrôles avant un échange ; renvoie le mot de passe à envoyer (null : NAS en version 1, sans mot de passe). */
 async function preparer(mission, quoi) {
   const r = reglages();
-  if (!mission || !fdmValide(mission.fdm)) throw new ErreurSynchro(`Saisis un n° de FDM avant d'${quoi === 'Importer' ? 'importer' : 'exporter'} : rien n'est envoyé ni reçu.`);
+  if (!mission || !partageValide(mission.fdm)) throw new ErreurSynchro(`Saisis un n° de FDM ou un nom de mission avant d'${quoi === 'Importer' ? 'importer' : 'exporter'} : rien n'est envoyé ni reçu.`);
   if (!trigrammeValide(r.tri)) throw new ErreurSynchro(`Tape ton trigramme (3 lettres) avant ${quoi}.`);
   const fdm = mission.fdm;
   try {
@@ -200,7 +230,7 @@ async function preparer(mission, quoi) {
     throw err;
   }
 }
-const lire = (fdm, tri, connus, mdp) => appeler('maj', { fdm, tri, envois: [], connus, revenir: null }, mdp);
+const lire = (fdm, tri, connus, mdp) => appeler('maj', { fdm: cleNas(fdm), tri, envois: [], connus, revenir: null }, mdp);
 /** Dernier export d'une réponse du NAS : la version la plus récente (étapes supprimées comprises). */
 function dernierExport(rep) {
   let d = null;
@@ -334,6 +364,7 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
   const r = reglages(), fdm = mission.fdm, x = etatExport(mission, r);
   try {
     const lu = await lire(fdm, r.tri, {}, mdp);
+    if (autreNom(fdm, lu)) throw new ErreurSynchro(MESSAGE_NOM_PRIS);
     const autre = changementDepuis(lu, x);
     if (autre && !(await confirmer(autre))) return { annule: true, envoyees: 0, supprimees: 0 };
     // chaque étape porte le n° de FDM de la mission (avant les signatures : sinon la mission paraîtrait changée)
@@ -345,7 +376,7 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
       let res = {};
       try { res = resume(e) || {}; } catch (_) { /* rien */ }
       const et = (lu.etapes || {})[e.id];
-      return { id: e.id, base: et && et.dernier ? Number(et.dernier.n) : 0, donnees: { ...contenu(e), fdm, nomMission: mission.nom || '' }, pax: res.pax ?? null, dl: res.dl ?? null };
+      return { id: e.id, base: et && et.dernier ? Number(et.dernier.n) : 0, donnees: { ...contenu(e), fdm, nomMission: mission.nom || '', ...(parNom(fdm) ? { partage: normaliserNom(fdm) } : {}) }, pax: res.pax ?? null, dl: res.dl ?? null };
     });
     let supprimees = 0;
     for (const [id, et] of Object.entries(lu.etapes || {})) {
@@ -354,7 +385,7 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
     }
     const connus = {};
     for (const [id, et] of Object.entries(lu.etapes || {})) if (et && et.dernier && !ids.has(id)) connus[id] = Number(et.dernier.n);
-    const rep = await appeler('maj', { fdm, tri: r.tri, envois, connus, revenir: null }, mdp);
+    const rep = await appeler('maj', { fdm: cleNas(fdm), tri: r.tri, envois, connus, revenir: null }, mdp);
     // n° de version reçus : chaque étape envoyée est « à jour » (signature au moment de l'envoi)
     for (const e of locales) {
       const et = (rep.etapes || {})[e.id];
@@ -383,6 +414,7 @@ export async function importer({ mission, confirmerPerte = async () => false } =
   const r = reglages(), fdm = mission.fdm;
   try {
     const rep = await lire(fdm, r.tri, {}, mdp);
+    if (autreNom(fdm, rep)) throw new ErreurSynchro(MESSAGE_NOM_PRIS);
     garderCopies(fdm, copiesDe(rep), rep.maintenant);
     const recues = [];
     let nom = null;
@@ -392,7 +424,7 @@ export async function importer({ mission, confirmerPerte = async () => false } =
       try { d = JSON.parse(et.donnees); } catch (_) { d = null; }
       if (!d || typeof d !== 'object' || Array.isArray(d)) continue;
       if (typeof d.nomMission === 'string' && nom === null) nom = d.nomMission;
-      delete d.nomMission;
+      delete d.nomMission; delete d.partage;
       recues.push({ id, d, v: et.dernier });
     }
     if (!recues.length) return { rien: true, etapes: [] };
@@ -420,7 +452,7 @@ export async function importer({ mission, confirmerPerte = async () => false } =
  * premier export ou import de la mission déjà fait : sinon rien à surveiller, et aucune demande ne crée de dossier vide) */
 export function verificationPossible(mission) {
   const r = reglages();
-  return !!(mission && fdmValide(mission.fdm) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && etatExport(mission, r));
+  return !!(mission && partageValide(mission.fdm) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && etatExport(mission, r));
 }
 /**
  * C79 / C88 : vérification légère (lecture seule : demande « maj » sans envoi, le NAS n'écrit rien). Renvoie {tri, quand}
@@ -431,6 +463,7 @@ export async function verifier(mission) {
   if (!verificationPossible(mission)) return null;
   const r = reglages(), x = etatExport(mission, r);
   const rep = await lire(mission.fdm, r.tri, x.connus || {}, String(r.mdp).trim());
+  if (autreNom(mission.fdm, rep)) return null; // v1.28 : autre nom sur la même clé : rien à signaler
   // v1.16 (C94) : dans la MÊME réponse, le NAS envoie les données des étapes changées depuis mes n° connus : l'iPad en
   // garde une copie en silence (rien n'est appliqué, rien n'est écrit sur le NAS) et met l'historique à jour
   garderCopies(mission.fdm, copiesDe(rep), rep.maintenant);

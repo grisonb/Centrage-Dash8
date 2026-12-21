@@ -407,7 +407,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(reajusterA
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
 // v1.15 (C82) : une étape d'avant la 1.15 est convertie au nouvel ordre des sièges avant sa première modification
 function changer(fn) { migrerSieges(E); fn(); rattacher(E); sauver(); rendre(); }
-function rattacher(e) { const f = M().fdm; if (!e.fdm && Sync.fdmValide(f)) e.fdm = f; } // v1.13 : FDM de la mission ouverte
+function rattacher(e) { const f = M().fdm; if (!e.fdm && Sync.partageValide(f)) e.fdm = f; } // v1.13 : FDM de la mission ouverte
 
 // ------------------------------------------------------------ fenêtres
 function ouvrir(html, large = false) {
@@ -564,7 +564,9 @@ function fenetreRang(i) {
       const on = st[type === 'g' ? 'n' : type] === k;
       return `<button class="nbt${on ? ' ' + type : ''}" data-${type}="${k}"${dis ? ' disabled' : ''}>${k}</button>`;
     };
-    const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
+    // v1.28 (C144) : le rang zone hélice (encadré en rouge sur le dessin) a sa pastille entourée de pointillés rouges
+    const hel = j => (j === d.helice ? ' helice' : '');
+    const chips = d.rangs.map((_, j) => j === i ? `<span class="ch cur${hel(j)}">${nom(j)}</span>` : `<button class="ch${st.repro.has(j) ? ' sel' : ''}${hel(j)}" data-j="${j}">${st.repro.has(j) ? '✓ ' : ''}${nom(j)}</button>`).join('');
     const choisis = [...st.repro].sort((x, y) => x - y).map(nom);
     const bagT = st.n * (Number(st.p) || 0);
     const quoi = st.mode === 'pax' ? `${pluriel(st.a, 'adulte')} et ${pluriel(st.e, 'enfant')}${st.n ? ` (${st.n} × ${kg(Number(st.p) || 0)} kg de bagages)` : ''}` : `${st.b || 0} kg sur ${pluriel(st.nc, 'siège')}`;
@@ -914,7 +916,7 @@ $('#ba-fermer').addEventListener('click', () => { const v = nouvelleIci(); if (v
 function fenetreConfirmer({ titre, texte, oui, note = '' }) {
   return new Promise(res => {
     const f = ouvrir(`<div class="entete-f"><h2>${echap(titre)}</h2></div>
-<p class="conflit-txt" id="cf-texte">${echap(texte)}</p>${note ? `<p class="note-copie">${echap(note)}</p>` : ''}
+${texte ? `<p class="conflit-txt" id="cf-texte">${echap(texte)}</p>` : ''}${note ? `<p class="note-copie">${echap(note)}</p>` : ''}
 <div class="actions"><button class="act neutre" id="cf-non">Annuler</button><button class="act annuler" id="cf-oui">${echap(oui)}</button></div>`, 'centree');
     f.classList.add('devant'); $('#voile').classList.add('devant');
     let choix = false;
@@ -937,31 +939,32 @@ function rendreMenu() {
   const mo = M();
   if (document.activeElement !== $('#m-fdm')) $('#m-fdm').value = mo.fdm || ''; // v1.13 : FDM de la mission ouverte
   noteMdp(); // v1.12 (C65) : le mot de passe enregistré n'est jamais remis dans la case
-  $('#m-mission').textContent = Missions.nomAffiche(mo);
+  // v1.28 (C142) : le nom de la mission est une zone de saisie (vide : « Mission sans nom » en gris)
+  if (document.activeElement !== $('#m-mission')) { $('#m-mission').value = mo.nom || ''; $('#m-mission').placeholder = mo.nom || !mo.fdm ? 'Mission sans nom' : Missions.nomAffiche(mo); }
   $('#m-nonsauve').hidden = !Doc.nonSauvegardee(mo.id); // v1.25 (C131) : « ● non sauvegardé »
-  $('#m-mission-nom').textContent = mo.fdm && mo.nom ? mo.nom : ''; // ancien nom, en petit, sous le nom FDM
+  $('#m-mission-nom').textContent = ''; // v1.28 : le nom est dans la zone de saisie
   const rm = resumeMission(mo); // v1.14 (maquette) : « 4 étapes · LFTW → LFTW · 17/12/26 »
   $('#m-mission-info').textContent = `${rm.et.length} étape${rm.et.length > 1 ? 's' : ''} · ${rm.trajet} · ${rm.date}`;
   // v1.15 (C88) : « Dernier export 17:21 par ABC » ou « Rien d'exporté pour cette FDM » ; « ● non exporté »
   const z = $('#m-etat'), f = mo.fdm, x = Sync.etatExport(mo, r);
   let h = '';
-  if (!Sync.fdmValide(f)) h += `<div class="att">${Sync.MESSAGE_SANS_FDM}</div>`;
+  if (!Sync.partageValide(f)) h += `<div class="att">${Sync.MESSAGE_SANS_FDM}</div>`;
   else {
     if (r.echec[f]) h += `<div class="ko">● ${echap(r.echec[f])}</div>`;
-    h += x && x.dernier ? `<div class="ok" id="m-dernier">Dernier export ${heure(x.dernier.quand)} par ${echap(x.dernier.tri)}</div>` : '<div class="att" id="m-dernier">Rien d\'exporté pour cette FDM</div>';
+    h += x && x.dernier ? `<div class="ok" id="m-dernier">Dernier export ${heure(x.dernier.quand)} par ${echap(x.dernier.tri)}</div>` : `<div class="att" id="m-dernier">Rien d'exporté pour ${Sync.fdmValide(f) ? 'cette FDM' : 'ce nom'}</div>`;
     if (Sync.nonExportee(mo)) h += '<div class="non-exp" id="m-nonexp"><i></i>non exporté</div>';
   }
   z.innerHTML = h;
   // v1.16 (C94) : historique de la MISSION (un export = une ligne, NAS 7 jours) ; toucher une ligne : aperçu + Reprendre
-  $('#m-h-fdm').textContent = mo.fdm ? `(FDM ${mo.fdm})` : '';
-  histoAffiche = Sync.fdmValide(f) ? Sync.historiqueMission(mo) : [];
+  $('#m-h-fdm').textContent = Sync.fdmValide(mo.fdm) ? `(FDM ${mo.fdm})` : ''; // v1.28 : un nom est déjà dans sa case juste au-dessus
+  histoAffiche = Sync.partageValide(f) ? Sync.historiqueMission(mo) : [];
   let lh = '';
   if (histoAffiche.length && Sync.nonExportee(mo)) {
     const t = Missions.etapesDe(mo.id), pax = t.reduce((a, e) => a + resumeEtape(e).pax, 0);
     lh += `<div class="locale"><span class="q">Sur cet iPad · non exporté · ${pluriel(t.length, 'étape')} · ${pax} pax</span></div>`;
   }
   lh += histoAffiche.map((v, k) => `<button class="ligne-h${v.actuelle ? ' actuelle' : ''}${v.dispo ? '' : ' absente'}" data-h="${k}"><span class="q">${ligneMission(v)}</span>${v.actuelle ? '<b class="marque">actuelle</b>' : '<span class="fl">›</span>'}</button>`).join('');
-  $('#m-hist').innerHTML = lh || `<div class="vide">${mo.fdm ? 'Aucune version exportée : touche Exporter.' : 'Pas encore de n° de FDM : tape-le dans « N° de FDM ».'}</div>`;
+  $('#m-hist').innerHTML = lh || `<div class="vide">${mo.fdm ? 'Aucune version exportée : touche Exporter.' : 'Pas encore de n° de FDM ni de nom : tape-le dans « N° de FDM ou Nom Mission ».'}</div>`;
 }
 let histoAffiche = [];
 const paxVersion = v => v.etapes.reduce((a, e) => a + (Number(e.pax) || 0), 0);
@@ -1027,7 +1030,7 @@ async function lancerExport() {
   if (echange) return;
   const mission = M();
   if (!sauvegarderMission(false)) return; // v1.25 (C131) : Exporter sauvegarde d'abord la mission sur l'iPad
-  if (!Sync.fdmValide(mission.fdm)) { toast('Saisis un n° de FDM avant d\'exporter : rien n\'est envoyé.', 5000); rendreMenu(); return; }
+  if (!Sync.partageValide(mission.fdm)) { toast('Saisis un n° de FDM ou un nom de mission avant d\'exporter : rien n\'est envoyé.', 5000); rendreMenu(); return; }
   debutEchange('Export en cours…');
   try {
     sauver();
@@ -1048,7 +1051,7 @@ async function lancerExport() {
 async function lancerImport() {
   if (echange) return;
   const mission = M();
-  if (!Sync.fdmValide(mission.fdm)) { toast('Saisis un n° de FDM avant d\'importer : rien ne change.', 5000); rendreMenu(); return; }
+  if (!Sync.partageValide(mission.fdm)) { toast('Saisis un n° de FDM ou un nom de mission avant d\'importer : rien ne change.', 5000); rendreMenu(); return; }
   if (!$('#fenetre').hidden) fermer();
   debutEchange('Import en cours…');
   try {
@@ -1058,7 +1061,7 @@ async function lancerImport() {
     // la confirmation ci-dessous les couvre (rien à perdre : pas de question)
     const res = await Sync.importer({ mission, confirmerPerte: () => fenetreConfirmer({
       titre: 'Importer ?', texte: 'Tes modifications depuis ton dernier export seront perdues. Importer quand même ?', oui: 'Importer quand même' }) });
-    if (res.rien) { toast(`Rien n'a encore été exporté pour la FDM ${mission.fdm} : rien ne change.`, 5000); return; }
+    if (res.rien) { toast(`Rien n'a encore été exporté pour ${Sync.fdmValide(mission.fdm) ? `la FDM ${mission.fdm}` : `« ${mission.fdm} »`} : rien ne change.`, 5000); return; }
     if (res.annule) { toast('Import annulé : rien n\'a changé.'); return; }
     oublierNouvelle();
     try { Doc.sauvegarder(mission.id); } catch (_) { /* rien */ } // v1.25 (C131) : mission importée = sauvegardée
@@ -1082,17 +1085,32 @@ $('#m-tri').addEventListener('input', ev => {
   if (el.value !== r.texte) el.value = r.texte;
   Sync.changerReglage('tri', r.texte); majPastille();
 });
+// v1.28 (C145) : que des chiffres → n° de FDM mis en forme comme avant ; sinon nom libre (lettres, chiffres, espaces, tiret)
+const tapeFdm = t => /^[\d/\s]*$/.test(t);
 $('#m-fdm').addEventListener('input', ev => {
-  const el = ev.target, r = formater('fdm', el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
-  if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (_) { /* rien */ } }
+  const el = ev.target;
+  if (tapeFdm(el.value)) {
+    const r = formater('fdm', el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
+    if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (_) { /* rien */ } }
+  } else {
+    const t = el.value.replace(/[^\p{L}\p{N} -]/gu, '').slice(0, Sync.NOM_MAX);
+    if (t !== el.value) el.value = t;
+  }
   el.classList.remove('faux');
 });
+$('#m-fdm').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
 // fin de la saisie du n° de FDM : complété (023/2026) ; l'étape ouverte et celles du même jour rejoignent la mission
 // (aussi celles rattachées au n° précédent mais jamais envoyées : correction d'une faute de frappe)
 // v1.13 (C69) : c'est le n° de FDM de la MISSION ouverte ; deux missions de l'iPad n'ont jamais le même n°
 function validerFdm() {
-  const el = $('#m-fdm'), f = completerFdm(el.value), mo = M(), avant = mo.fdm || '';
-  if (f === avant) { el.value = f; return; }
+  const el = $('#m-fdm'), mo = M(), avant = mo.fdm || '';
+  const f = tapeFdm(el.value) ? completerFdm(el.value) : el.value.replace(/\s+/g, ' ').trim();
+  if (f === avant || (avant && Sync.memePartage(avant, f))) { el.value = avant; return; } // même nom aux majuscules près : rien ne change
+  if (f && !Sync.partageValide(f)) {
+    el.value = avant;
+    toast(`Nom de mission : lettres, chiffres, espaces et tiret, ${Sync.NOM_MAX} caractères au plus, avec au moins une lettre.`, 5000);
+    return;
+  }
   const autre = Missions.avecFdm(f, mo.id);
   if (autre) {
     el.value = avant;
@@ -1115,7 +1133,7 @@ function validerFdm() {
 function fenetreFdmPris(f, autre) {
   fermerMenu();
   const fe = ouvrir(`<div class="entete-f"><h2>N° de FDM déjà utilisé</h2></div>
-<p class="msg-mission">Le n° de FDM ${echap(f)} est déjà celui d'une autre mission de cet iPad : « ${echap(Missions.nomAffiche(autre))} ». Deux missions ne peuvent pas avoir le même n° de FDM.</p>
+<p class="msg-mission">${Sync.fdmValide(f) ? `Le n° de FDM ${echap(f)}` : `Le nom de partage « ${echap(f)} »`} est déjà celui d'une autre mission de cet iPad : « ${echap(Missions.nomAffiche(autre))} ». Deux missions ne peuvent pas avoir le même n° de FDM ou nom de partage.</p>
 <div class="actions"><button class="act ok" id="fp-ouvrir">Ouvrir cette mission</button><button class="act annuler" id="fp-f">Fermer</button></div>`);
   fe.querySelector('#fp-f').onclick = fermer;
   fe.querySelector('#fp-ouvrir').onclick = () => { fermer(); avantDeQuitter(() => ouvrirMission(autre.id)); };
@@ -1179,6 +1197,11 @@ function fenetreSupprimerMission(id) {
   f.querySelector('#ms-non').onclick = fenetreMissions;
   f.querySelector('#ms-oui').onclick = () => { Sync.oublierMission(m.fdm); Missions.supprimer(id); Doc.oublier(id); toast('Mission supprimée de cet iPad.'); fenetreMissions(); };
 }
+// v1.27 : renommer change aussi le nom de la mission sauvegardée (v1.28 : aussi depuis la zone de saisie du menu)
+function renommerMission(id, nom) {
+  Missions.modifier(id, x => { x.nom = nom; });
+  try { Doc.renommer(id, nom); } catch (_) { /* rien */ }
+}
 function fenetreRenommer(id) {
   const m = Missions.lireMission(id);
   if (!m) return;
@@ -1191,8 +1214,7 @@ ${m.fdm ? `<p class="note-mission">Elle reste affichée « FDM ${echap(m.fdm)} �
   const ok = () => {
     const nom = f.querySelector('#mr-nom').value.trim();
     if (!nom && !m.fdm) { f.querySelector('#mr-msg').textContent = 'Tape un nom.'; return; }
-    Missions.modifier(id, x => { x.nom = nom; });
-    try { Doc.renommer(id, nom); } catch (_) { /* rien */ } // v1.27 : Renommer (Charger Mission) renomme aussi la mission sauvegardée
+    renommerMission(id, nom);
     fenetreMissions();
   };
   f.querySelector('#mr-ok').onclick = ok;
@@ -1269,6 +1291,16 @@ $('#m-nouvelle').addEventListener('click', () => avantDeQuitter(fenetreNouvelleM
 $('#m-sauver').addEventListener('click', () => sauvegarderMission());
 $('#m-charger').addEventListener('click', () => avantDeQuitter(fenetreMissions));
 $('#m-fdm').addEventListener('change', validerFdm);
+// v1.28 (C142) : nom de la mission tapé directement ; validé en quittant la case ou par Entrée ; même effet que « Renommer »
+function validerNomMission() {
+  const el = $('#m-mission'), mo = M(), nom = el.value.replace(/\s+/g, ' ').trim();
+  if (nom === (mo.nom || '')) { el.value = nom; return; }
+  renommerMission(mo.id, nom);
+  rendreMenu(); majPastille();
+}
+$('#m-mission').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
+$('#m-mission').addEventListener('change', validerNomMission);
+$('#m-mission').addEventListener('blur', validerNomMission);
 $('#m-fdm').addEventListener('blur', validerFdm);
 // v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
 // dans une adresse) ; œil pour vérifier ce qui est tapé ; « Oublier sur cet iPad » l'efface.
@@ -1327,7 +1359,7 @@ $('#m-oublier').addEventListener('click', () => {
 // ------------------------------------------------------------ corbeille
 // Les centrages enregistrés ne sont jamais modifiés : l'effacement crée un nouveau centrage (nouvel id),
 // l'ancien reste tel quel dans la liste « Centrages ».
-// v1.15 (C83) : poubelle : « Réinitialiser Chargement », « Supprimer cette Étape », « Supprimer toutes les Étapes », Annuler
+// v1.15 (C83) : poubelle : « Réinitialiser Chargement », « Supprimer cette Étape », « Effacer toutes les Étapes » (v1.27), Annuler
 function fenetreCorbeille() {
   const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id), n = nEtape(E, t, i), m = M();
   const f = ouvrir(`<div class="entete-f"><h2>Poubelle</h2><span class="note" id="cb-entete">${echap(indicatifCourt(E.indicatif))} · ${NOM_VERSION[E.version]} · étape ${n}</span></div>
@@ -1337,9 +1369,17 @@ function fenetreCorbeille() {
 <button class="act vider" id="cb-tout"><b>Effacer toutes les Étapes</b><span>page blanche, comme Nouvelle Mission · la mission ${echap(Missions.nomAffiche(m))} sauvegardée reste dans Charger Mission</span></button>
 <button class="act annuler" id="cb-annuler">Annuler</button></div>`);
   f.querySelector('#cb-annuler').onclick = fermer;
-  f.querySelector('#cb-charge').onclick = () => { fermer(); reinitialiserChargement(); toast('Chargement réinitialisé.'); };
-  f.querySelector('#cb-etape').onclick = () => { fermer(); supprimerCetteEtape(); };
-  f.querySelector('#cb-tout').onclick = () => { fermer(); avantDeQuitter(pageBlanche); };
+  // v1.28 (C141) : chaque action de la Poubelle demande TOUJOURS confirmation (bouton rouge pour agir, Annuler : rien ne change)
+  const confirmer = async (titre, oui, action) => { fermer(); if (await fenetreConfirmer({ titre, texte: '', oui })) action(); };
+  f.querySelector('#cb-charge').onclick = () => confirmer(`Réinitialiser le chargement de l'étape ${n} ?`, 'Réinitialiser',
+    () => { reinitialiserChargement(); toast('Chargement réinitialisé.'); });
+  f.querySelector('#cb-etape').onclick = () => confirmer(`Supprimer l'étape ${n} ?`, 'Supprimer', supprimerCetteEtape);
+  // modifications non sauvegardées : la fenêtre Sauvegarder / Ne pas sauvegarder / Annuler sert de confirmation (jamais deux fenêtres)
+  f.querySelector('#cb-tout').onclick = () => {
+    sauver();
+    if (Doc.nonSauvegardee(M().id)) { fermer(); avantDeQuitter(pageBlanche); return; }
+    confirmer('Effacer toutes les étapes ?', 'Effacer', () => avantDeQuitter(pageBlanche));
+  };
 }
 /** Chargement de l'étape ouverte remis à zéro (même étape) : le carburant, le vol, l'avion… ne changent pas. */
 function reinitialiserChargement() {

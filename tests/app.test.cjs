@@ -302,12 +302,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C83 plus de « Tout effacer » ni de « liste Centrages »', !/Tout effacer|liste « Centrages »|Centrages/.test(await p.textContent('#fenetre')));
   await p.click('#cb-annuler');
   verif('Annuler : rien ne change', JSON.stringify(await etat()), JSON.stringify(av0));
-  await p.click('#btn-corbeille'); await p.click('#cb-charge');
+  await p.click('#btn-corbeille'); await p.click('#cb-charge'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   let e2 = await etat(); let c2 = (await calc()).c;
   verif('Réinitialiser Chargement : sièges, soutes vides, penderie 30', [Object.values(e2.charges).flatMap(Object.keys).length, c2.S98], [0, 30]);
   verif('Réinitialiser Chargement : le reste ne bouge pas', [e2.trajet, e2.vol, e2.date, e2.equipage, e2.carbu, e2.maxJour, e2.cdm, e2.indicatif, e2.version], [av0.trajet, av0.vol, av0.date, av0.equipage, av0.carbu, av0.maxJour, av0.cdm, av0.indicatif, av0.version]);
   verif('Réinitialiser Chargement : même étape (pas de nouvelle étape)', e2.id, av0.id);
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   // v1.27 (C138) : modifications non sauvegardées : « Sauvegarder la mission en cours sur l'iPad ? » d'abord
   verif('C138 modifications non sauvegardées : la question d\'abord', await p.textContent('#fenetre h2'), 'Sauvegarder la mission en cours sur l\'iPad ?');
   await p.click('#sv-non');
@@ -321,7 +321,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // ---------------------------------------------------------------- v1.4 : C13 à C20
   console.log('— Version 1.4');
   await p.selectOption('#indicatif', 'MILAN 78'); await p.click('#versions [data-version="Pax"]');
-  await p.click('#btn-corbeille'); await p.click('#cb-charge');
+  await p.click('#btn-corbeille'); await p.click('#cb-charge'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   // C13 : cases ajustées au contenu
   for (const [id, t] of [['trajet', 'lfthlfkb'], ['vol', '12'], ['date', '171226'], ['equipage', 'aaabbbcccddd']]) {
     await p.fill('#' + id, ''); await p.type('#' + id, t);
@@ -431,7 +431,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     ['rgb(238, 241, 245)', 'rgb(159, 176, 198)', 'rgb(11, 37, 69)']);
   vrai('C27 titre ≥ 20 px et ≥ « Charge disponible »', await p.evaluate(() => { const t = parseFloat(getComputedStyle(document.querySelector('#masse-base .l1 b')).fontSize), d = parseFloat(getComputedStyle(document.querySelector('#dispo b')).fontSize); return t >= 20 && t >= d; }));
   // C28 : barres depuis la masse de base
-  await p.click('#btn-corbeille'); await p.click('#cb-charge');
+  await p.click('#btn-corbeille'); await p.click('#cb-charge'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   c = (await calc()).c;
   const largeur = nom => p.$eval(`[data-jauge="${nom}"] .fill`, f => parseFloat(f.style.width));
   const attendu = (m, max) => Math.max(0, Math.min(100, (m - c.H11) / (max - c.H11) * 100));
@@ -490,7 +490,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     const [bas, vue, doc] = await p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollHeight]);
     vrai(`C30 ${nom} : écran entier, sans défilement`, bas <= vue && doc <= vue, `bas ${Math.round(bas)} / ${vue}, page ${doc}`);
   };
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
   await ecranEntier('avion vide');
   const uneLigne = async (nom, mini = 9.5) => {
     const [h, sw, cw, fs] = await p.$eval('#resume', r => [r.getBoundingClientRect().height, r.scrollWidth, r.clientWidth, parseFloat(r.style.fontSize || getComputedStyle(r).fontSize)]);
@@ -537,7 +537,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const ouverte = () => p.evaluate(() => !document.querySelector('#fenetre').hidden);
   // Hauteur de page (règle absolue) : à 1080 × 810 (barre d'état ôtée), l'écran tient sans défiler (v1.8 : plus de gros bouton en bas)
   await p.setViewportSize({ width: 1080, height: 810 - 24 });
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
   const basBouton = () => p.evaluate(() => [document.querySelector('#principal').getBoundingClientRect().bottom, document.documentElement.scrollHeight, innerHeight]);
   let [bas17, doc17, vue17] = await basBouton();
   vrai('hauteur : avion vide, écran entier sans défilement', bas17 <= vue17 && doc17 <= vue17, `${bas17.toFixed(1)} / ${vue17}`);
@@ -640,7 +640,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C47 textes plus gros (nom ≈ n° de rang)', await p.evaluate(() => { const n = parseFloat(document.querySelector('[data-k="soute:galley"] text').getAttribute('font-size')); return n >= 22 && n <= 28 && document.querySelector('[data-k="rang:0"] text').getAttribute('font-size') === '24'; }));
   await p.click('[data-k="soute:galley"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case Galley se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
   await p.click('[data-k="soute:pend"]', { position: { x: 4, y: 4 } }); vrai('C47 toute la case P se touche (coin)', await p.locator('#fenetre').isVisible()); await p.click('#pv-a');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */ // rangs vides
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */ // rangs vides
   const allee = await p.evaluate(() => {
     const R = e => e.getBoundingClientRect(), mi = r => (r.top + r.bottom) / 2;
     const h = R(document.querySelector('[data-k="siege:5:1"] rect:not([fill="transparent"])')).bottom, b = R(document.querySelector('[data-k="siege:5:2"] rect:not([fill="transparent"])')).top;
@@ -772,7 +772,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.keyboard.press('Escape');
   verif('C56 aucun défilement de côté ni zoom', await p.evaluate(() => [scrollX, document.documentElement.scrollWidth <= innerWidth, getComputedStyle(document.querySelector('.main')).touchAction]), [0, true, 'pan-y']);
   await capture('20-v111-ecran');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
   // ---------------------------------------------------------------- v1.12 : C62 à C64 (écran seulement)
   console.log('— Version 1.12 (dessin)');
   const cargoRang = async (i, kgs) => { await p.click(`[data-k="rang:${i}"]`); await p.click('#fenetre [data-mode="cargo"]'); await pave(kgs); await p.click('#rg-ok'); };
@@ -800,7 +800,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   });
   vrai('C62 masses du rang hélice et des voisins + « zone hélice » : aucun chevauchement, tout au-dessus du fuselage', chev.n === 4 && !chev.pb.length, JSON.stringify(chev));
   await capture('21-v112-masses');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
   // C63 : PSC Avt., PSC Arr. et JS exactement de la taille des sièges passagers
   const siegeTaille = sel => p.$eval(sel, g => { const r = g.querySelector('rect:not([fill="transparent"])').getBoundingClientRect(); return [r.width, r.height]; });
   const tp = await siegeTaille('[data-k="siege:5:0"]'), tav = await siegeTaille('[data-k="steward:P78"]'), tar = await siegeTaille('[data-k="steward:P79"]'), tjs = await siegeTaille('[data-k="co"]');
@@ -931,7 +931,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#versions [data-version="Combi"]');
   verif('C34 Combi + Tank → Combi : aller-retour sans perte', [trie((await etat()).charges.Combi), await dessinT()], [trie(combi.charges.Combi), dessinC]);
   await p.selectOption('#indicatif', 'MILAN 78'); await p.click('#versions [data-version="Pax"]');
-  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
   await p.setViewportSize({ width: 1180, height: 820 });
 
   console.log('— Feuille de centrage');

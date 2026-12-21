@@ -651,7 +651,7 @@ table.t .rose { background: #ff99cc; color: #800080; }
    pleins, texte blanc gras (taille inchangée) ; couleurs assez foncées pour un texte blanc lisible sur iPad */
 .m-doc .btn2 { color: #fff; font-weight: 800; border: 1.5px solid transparent; }
 .m-doc #m-nouvelle { background: #15803d; border-color: #15803d; }
-.m-doc #m-sauver { background: #13294b; border-color: #13294b; }
+.m-doc #m-sauver { background: #1e6fd9; border-color: #1e6fd9; } /* v1.28 (C143) : bleu vif, contraste 4,85 */
 .m-doc #m-charger { background: #b45309; border-color: #b45309; }
 .m-doc .btn2:active { filter: brightness(0.9); }
 /* v1.27 (C135) : case « Max conditions du jour » rouge (max du jour au-dessus de la max structurale) : clignote lentement
@@ -660,3 +660,15 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .v.rouge.alerte { animation: alerte-case 1s ease-in-out infinite alternate; }
 /* v1.27 (C137) : version qui n'existe pas sur l'avion : seul le message s'affiche (l'ancien écran ne reste pas dessous) */
 .main[hidden] { display: none; }
+
+/* ---------- v1.28 ---------- */
+/* C142 : nom de la mission = zone de saisie (même cadre que les autres champs), texte gros comme avant */
+.m-champ.m-nom-mission { width: auto; flex: 1 1 220px; min-width: 0; text-align: left; font-size: 22px; font-weight: 800; padding: 0 10px; line-height: 1.25; }
+.m-champ.m-nom-mission::placeholder { color: #a7b1bf; font-weight: 700; opacity: 1; }
+/* C145 : « N° de FDM ou Nom Mission » : case élargie pour un nom d'une vingtaine de caractères */
+.m-ligne-fdm .m-champ { width: 268px; }
+.m-ligne-fdm > span { line-height: 1.1; }
+.m-echange .m-etat { line-height: 1.2; } /* message sur 4 lignes au plus haut : le menu ne défile pas à 786 */
+.m-champ::placeholder { color: #a7b1bf; font-weight: 600; opacity: 1; }
+/* C144 : pastille du rang zone hélice (fenêtre du rang) : pointillés rouges, aussi sélectionnée ou rang en cours */
+.ch.helice, .ch.sel.helice, .ch.cur.helice { border: 2px dashed #d11; }

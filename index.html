@@ -73,12 +73,13 @@
   <!-- v1.13 (C69) : mission ouverte (plusieurs missions sur l'iPad) ; v1.25 (C130) : nouveaux titres ; (C131) mission
        « comme un document » : Nouvelle Mission, Sauvegarde Mission (v1.27), Charger Mission, « ● non sauvegardé » -->
   <section class="m-sec" id="sec-mission"><h4>Masse et Centrage Missions</h4>
-  <div class="m-mission"><div class="m-mission-txt"><span class="m-nom-ligne"><b id="m-mission"></b><span id="m-nonsauve" class="non-sauve" hidden><i></i>non sauvegardé</span></span><span id="m-mission-nom" class="note"></span><span id="m-mission-info" class="m-mission-info"></span></div>
+  <div class="m-mission"><div class="m-mission-txt"><span class="m-nom-ligne"><input id="m-mission" class="m-champ m-nom-mission" maxlength="40" placeholder="Mission sans nom" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Nom de la mission"><span id="m-nonsauve" class="non-sauve" hidden><i></i>non sauvegardé</span></span><span id="m-mission-nom" class="note"></span><span id="m-mission-info" class="m-mission-info"></span></div>
   <div class="m-doc"><button id="m-nouvelle" class="btn2" type="button">Nouvelle Mission</button><button id="m-sauver" class="btn2" type="button">Sauvegarde Mission</button><button id="m-charger" class="btn2" type="button">Charger Mission</button></div></div>
   </section>
   <section class="m-sec" id="sec-connexion"><h4>Partage Masse et Centrage Mission</h4>
   <label class="m-ligne"><span>Mon Trigramme</span><input id="m-tri" class="m-champ" maxlength="3" placeholder="ABC" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"></label>
-  <label class="m-ligne"><span>N° de FDM</span><input id="m-fdm" class="m-champ" maxlength="8" placeholder="000/2026" inputmode="numeric" pattern="[0-9]*" autocomplete="off"></label>
+  <!-- v1.28 (C145) : n° de FDM OU nom de mission ; titre sur sa ligne, case sur toute la largeur -->
+  <label class="m-ligne m-ligne-fdm"><span>N° de FDM ou Nom Mission</span><input id="m-fdm" class="m-champ" maxlength="30" placeholder="000/2026 ou nom" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
   <!-- v1.15 (C88) : plus de MAJ : « Exporter » (vert, flèche vers le haut) et « Importer » (bleu, flèche vers le bas),
        côte à côte ; à gauche, le dernier export (heure de Paris, trigramme) et « non exporté » -->
   <div class="m-maj m-echange"><div id="m-etat" class="m-etat"></div>

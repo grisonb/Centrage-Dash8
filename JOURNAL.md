@@ -510,3 +510,20 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   s'ouvre avec un message clair, sans l'ancien écran dessous.
 - Case « Max conditions du jour » en rouge (au-dessus de la max structurale) : elle clignote, comme les autres alertes.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.28
+
+- Poubelle : chacune des 3 actions demande confirmation (« Réinitialiser le chargement de l'étape N ? »,
+  « Supprimer l'étape N ? », « Effacer toutes les étapes ? »), bouton rouge pour agir, « Annuler » ne change rien.
+  Avec des modifications non sauvegardées, « Effacer toutes les étapes » ouvre seulement la fenêtre
+  « Sauvegarder la mission en cours sur l'iPad ? » (jamais deux fenêtres de suite).
+- Menu ☰ : le nom de la mission est une zone de saisie (vide : « Mission sans nom » en gris) ; validé en quittant la
+  case ou par Entrée ; renomme aussi la mission sauvegardée, comme « Renommer ».
+- « Sauvegarde Mission » en bleu vif (#1E6FD9), plus le bleu marine des bandeaux.
+- Partage : « N° de FDM ou Nom Mission ». Une mission s'exporte / s'importe avec un n° de FDM (comme avant) ou avec un
+  nom (lettres, chiffres, espaces, tiret, 30 caractères au plus) ; majuscules, accents et espaces en trop ne comptent
+  pas. Le NAS n'accepte qu'une clé au format d'un n° de FDM : un nom y est ramené par l'appli à une clé de même forme,
+  d'« année » 5000 à 9999 (jamais une vraie FDM). Les missions déjà exportées par n° de FDM ne changent pas.
+- Fenêtre du rang : dans « Reproduire ce chargement aux rangs », la pastille du rang zone hélice est entourée de
+  pointillés rouges (aussi sélectionnée, ou rang en cours).
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

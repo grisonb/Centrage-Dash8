@@ -80,7 +80,7 @@ const vrai = (nom, c, detail = '') => { if (c) ok++; else { ko++; console.log(`K
     await p.selectOption('#indicatif', ind);
     for (const v of versions) {
       await p.click(`#versions [data-version="${v}"]`);
-      await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
+      await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; if (await p.locator('#sv-non').count()) await p.click('#sv-non'); /* v1.27 (C138) : page blanche */
       await controler(`${ind} ${v} vide`);
       const mv = await mesures();
       if (mv.siege) {

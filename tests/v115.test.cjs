@@ -258,13 +258,13 @@ function etape(id, vol, charges, extra = {}) {
   verif('en-tête « M78 · Pax · étape 6 »', await p.textContent('#cb-entete'), 'M78 · Pax · étape 6');
   verif('3 boutons + Annuler rouge', [await p.$$eval('#fenetre .choix-corbeille button b', t => t.map(x => x.textContent)), await fond('#cb-annuler')], [['Réinitialiser Chargement', 'Supprimer cette Étape', 'Effacer toutes les Étapes'], 'rgb(211, 47, 47)']); // v1.27 (C138)
   await p.screenshot({ path: 'tests/sorties/v115-poubelle.png' });
-  await p.click('#cb-charge');
+  await p.click('#cb-charge'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   verif('Réinitialiser : carburant, vol, trajet gardés ; chargement vide', [(await etat()).carbu, (await etat()).vol, (await etat()).trajet, (await etat()).charges], [{ dl: 3000, etape: 1500 }, '6', 'LFAA-LFBB', { Pax: {} }]);
-  await p.click('#btn-corbeille'); await p.click('#cb-etape');
+  await p.click('#btn-corbeille'); await p.click('#cb-etape'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   verif('Supprimer cette Étape (6) : la 7 devient 6, on arrive sur la précédente (5)', [await vols(), (await etat()).id, await p.textContent('#btn-liste')], [['e-1:5', 'e-3:6'], 'e-1', 'Étape 5 / 6']);
-  await p.click('#btn-corbeille'); await p.click('#cb-etape');
+  await p.click('#btn-corbeille'); await p.click('#cb-etape'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   verif('Supprimer la 1re étape : les suivantes renumérotées, on arrive sur la suivante', [await vols(), (await etat()).id], [['e-3:5'], 'e-3']);
-  await p.click('#btn-corbeille'); await p.click('#cb-etape');
+  await p.click('#btn-corbeille'); await p.click('#cb-etape'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   verif('Supprimer la seule étape : remise à vide (étape 1 / 1)', [(await etat()).id !== 'e-3', (await etat()).vol, (await etat()).carbu.dl, (await etat()).mission, await p.textContent('#btn-liste')], [true, '', null, MID, 'Étape 1 / 1']);
   // étape supprimée bien envoyée au prochain Exporter ; « toutes les étapes » : rien d'effacé sur le NAS
   await charger(trois(), 'e-2');
@@ -273,7 +273,7 @@ function etape(id, vol, charges, extra = {}) {
   const nas = () => s.etat.nas.missions[FDM].etapes;
   const supprimee = id => !!(nas()[id] && nas()[id].versions.at(-1).supprime);
   verif('export : 3 étapes sur le faux NAS', ['e-1', 'e-2', 'e-3'].map(supprimee), [false, false, false]);
-  await p.click('#btn-corbeille'); await p.click('#cb-etape');
+  await p.click('#btn-corbeille'); await p.click('#cb-etape'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   verif('suppression sur l\'iPad : rien n\'est encore changé sur le NAS', supprimee('e-2'), false);
   await exporter();
   verif('au prochain Exporter : l\'étape supprimée disparaît du NAS, la renumérotée suit', [supprimee('e-2'), JSON.parse(nas()['e-3'].versions.at(-1).dj).vol], [true, '6']);
@@ -283,12 +283,12 @@ function etape(id, vol, charges, extra = {}) {
   await p.reload(); await p.waitForFunction(() => window.__app);
   const avantNas = JSON.stringify(nas());
   // v1.27 (C138) : « Effacer toutes les Étapes » : page blanche ; la mission sauvegardée reste (rien n'est supprimé)
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
-  if (await p.locator('#sv-annuler').count()) { await p.click('#sv-annuler'); verif('Annuler : rien ne change', [(await vols()).length, (await etat()).mission], [2, MID]); await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.click('#sv-oui'); }
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
+  if (await p.locator('#sv-annuler').count()) { await p.click('#sv-annuler'); verif('Annuler : rien ne change', [(await vols()).length, (await etat()).mission], [2, MID]); await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; await p.click('#sv-oui'); }
   verif('page blanche : la mission et ses 2 étapes restent sur l\'iPad', [await vols(), (await etat()).mission !== MID && (await etat()).mission !== 'm-autre', await p.textContent('#btn-liste')], [['e-1:5', 'e-3:6'], true, 'Étape 1 / 1']);
   verif('rien n\'est effacé sur le NAS', JSON.stringify(nas()), avantNas);
   const blanche = (await etat()).mission;
-  await p.click('#btn-corbeille'); await p.click('#cb-tout');
+  await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */;
   const ms = await p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.missions')));
   verif('page blanche effacée : nouvelle page blanche (sans nom ni FDM), l\'ancienne vide n\'est pas gardée', [ms.length, ms.some(m => m.id === blanche), ms.map(m => m.id).includes(MID), ms.map(m => m.id).includes('m-autre'), await p.textContent('#btn-liste')], [3, false, true, true, 'Étape 1 / 1']);
 

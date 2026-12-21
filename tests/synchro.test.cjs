@@ -94,7 +94,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
     const rl = lab.getBoundingClientRect(), rc = champ.getBoundingClientRect();
     return { t: lab.textContent, f: parseFloat(getComputedStyle(lab).fontSize), fc: parseFloat(getComputedStyle(champ).fontSize), ecart: rc.left - rl.right };
   }));
-  vrai('C68 libellés plus gros (≈ +22 %, ≈ taille du texte des cases), juste devant leur case (10 à 12 pt)', lib.map(x => x.t).join('|') === 'Mon Trigramme|N° de FDM|Mot de Passe' && lib.every(x => x.f >= 19 && x.f <= 20.5 && x.f >= x.fc && x.ecart >= 10 && x.ecart <= 12), JSON.stringify(lib));
+  vrai('C68 libellés plus gros (≈ +22 %, ≈ taille du texte des cases), juste devant leur case (10 à 12 pt)', lib.map(x => x.t).join('|') === 'Mon Trigramme|N° de FDM ou Nom Mission|Mot de Passe' /* v1.28 (C145) */ && lib.every(x => x.f >= 19 && x.f <= 20.5 && x.f >= x.fc && x.ecart >= 10 && x.ecart <= 12), JSON.stringify(lib));
   vrai('menu par-dessus l\'écran, depuis la droite, page pas plus haute', await A.evaluate(() => { const m = document.querySelector('#menu').getBoundingClientRect(); return getComputedStyle(document.querySelector('#menu')).position === 'fixed' && Math.abs(m.right - innerWidth) < 1 && document.documentElement.scrollHeight <= innerHeight; }));
   await saisir(A, '#m-tri', 'abc');
   verif('trigramme en majuscules, 3 lettres', await A.inputValue('#m-tri'), 'ABC');
@@ -104,7 +104,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('FDM « 023 » → 023/année', await A.inputValue('#m-fdm'), `023/${annee}`);
   await saisir(A, '#m-fdm', '0232030');
   verif('FDM « 0232030 » tapé en entier → 023/2030 (année modifiable)', await A.inputValue('#m-fdm'), '023/2030');
-  verif('FDM : clavier chiffres', await A.getAttribute('#m-fdm', 'inputmode'), 'numeric');
+  verif('FDM ou nom (v1.28, C145) : clavier normal (lettres et chiffres), 30 caractères', [await A.getAttribute('#m-fdm', 'inputmode'), await A.getAttribute('#m-fdm', 'maxlength')], [null, '30']);
   verif('pastille orange : mission pas encore exportée', await pastille(A), 'orange');
   verif('C88 « Rien d\'exporté pour cette FDM » et « non exporté »', [await A.textContent('#m-dernier'), await A.isVisible('#m-nonexp')], ['Rien d\'exporté pour cette FDM', true]);
   verif('C43 plus de case « Adresse du NAS » dans le menu', [await A.locator('#m-nas').count(), (await A.textContent('#menu')).includes('Adresse du NAS')], [0, false]);

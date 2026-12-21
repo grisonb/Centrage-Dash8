@@ -38,7 +38,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const etapes = () => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.centrages') || '[]'));
   const sansModif = t => t.map(e => { const c = { ...e }; delete c.modifie; return c; }).sort((x, y) => (x.id < y.id ? -1 : 1));
   const position = async () => p.textContent('#btn-liste');
-  const nomMission = async () => { await menu(); const t = [await p.textContent('#m-mission'), await p.textContent('#m-mission-nom')]; return t; };
+  const nomMission = async () => { await menu(); const t = [await p.$eval('#m-mission', x => x.value || x.placeholder), await p.textContent('#m-mission-nom')]; return t; }; // v1.28 (C142) : zone de saisie
   const recharger = async () => { await p.reload(); await p.waitForFunction(() => window.__app); };
   // anciennes données (format 1.12) : étapes sans champ « mission »
   const base = await etat();
@@ -141,7 +141,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await menu();
   verif('champ FDM remis à la valeur de la mission', await p.inputValue('#m-fdm'), '');
   await p.locator('#m-fdm').pressSequentially('025'); await p.$eval('#m-fdm', el => el.blur());
-  verif('FDM saisi plus tard : nom « FDM 025/année », ancien nom en petit dessous', await nomMission(), [`FDM 025/${annee}`, 'Préparation Corse']);
+  verif('FDM saisi plus tard : le nom reste dans la zone de saisie (v1.28)', await nomMission(), ['Préparation Corse', '']);
   await fermerMenu();
 
   console.log('— Changer de mission sans rien perdre');
@@ -200,12 +200,12 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // mission sans FDM : aucun appel
   await nouvelle({ nom: 'Sans numéro' });
   await menu();
-  verif('mission sans FDM : le menu dit « Saisis un n° de FDM pour exporter ou importer »', (await p.textContent('#m-etat')).includes('Saisis un n° de FDM pour exporter ou importer'), true);
+  verif('mission sans FDM : le menu dit « Saisis un n° de FDM ou un nom de mission pour exporter ou importer » (v1.28)', (await p.textContent('#m-etat')).includes('Saisis un n° de FDM ou un nom de mission pour exporter ou importer'), true);
   const appels1 = s.etat.appelsNas;
   await p.click('#m-exporter');
-  verif('mission sans FDM : Exporter sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM avant d\'exporter : rien n\'est envoyé.', 0]);
+  verif('mission sans FDM : Exporter sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM ou un nom de mission avant d\'exporter : rien n\'est envoyé.', 0]);
   await p.click('#m-importer');
-  verif('mission sans FDM : Importer sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM avant d\'importer : rien ne change.', 0]);
+  verif('mission sans FDM : Importer sans aucun appel au NAS, message clair', [await toast(), s.etat.appelsNas - appels1], ['Saisis un n° de FDM ou un nom de mission avant d\'importer : rien ne change.', 0]);
   verif('pas de pastille pour une mission sans FDM', await p.$eval('#pastille-sync', x => x.hidden), true);
   await fermerMenu();
 

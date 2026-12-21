@@ -45,7 +45,7 @@ const etape = (id, version, indicatif, ch, maxJour = {}, o = {}) => ({
   const sauvegardes = p => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.sauvegardes') || '{}'));
   const missions = p => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.missions') || '[]'));
   const nonSauve = async p => { await menu(p); const v = await p.isVisible('#m-nonsauve'); await fermerMenu(p); return v; };
-  const nomMenu = async p => { await menu(p); const t = await p.textContent('#m-mission'); await fermerMenu(p); return t; };
+  const nomMenu = async p => { await menu(p); const t = await p.$eval('#m-mission', x => x.value || x.placeholder); await fermerMenu(p); return t; }; // v1.28 : zone de saisie
   const siege = async (p, k) => { await fermerMenu(p); await p.click(`[data-k="${k}"]`); await p.waitForTimeout(60); };
   const nouvelle = async (p, { nom = '', fdm = '' }) => {
     await menu(p); await p.click('#m-nouvelle');
@@ -54,7 +54,7 @@ const etape = (id, version, indicatif, ch, maxJour = {}, o = {}) => ({
     if (nom) await p.fill('#nm-nom', nom);
     await p.click('#nm-ok'); await p.waitForTimeout(150);
   };
-  const effacer = async p => { await fermerMenu(p); await p.click('#btn-corbeille'); await p.click('#cb-tout'); await p.waitForTimeout(150); };
+  const effacer = async p => { await fermerMenu(p); await p.click('#btn-corbeille'); await p.click('#cb-tout'); if (await p.locator('#cf-oui').count()) await p.click('#cf-oui') /* v1.28 (C141) : confirmation */; await p.waitForTimeout(150); };
   const ouvrirListe = async p => { await menu(p); await p.click('#m-charger'); await p.waitForTimeout(150); };
   const liste = p => p.$$eval('#mi-liste [data-mission]', t => t.map(x => [x.dataset.mission, x.querySelector('.mi-nom').textContent]));
   const contenu = e => JSON.stringify([e.charges, e.sieges || {}]);
@@ -64,7 +64,7 @@ const etape = (id, version, indicatif, ch, maxJour = {}, o = {}) => ({
   const bt = await P.$$eval('#sec-mission .m-doc button', t => t.map(x => { const c = getComputedStyle(x), r = x.getBoundingClientRect(); return [x.textContent, c.backgroundColor, c.color, Number(c.fontWeight) >= 700, c.fontSize, Math.round(r.height)]; }));
   verif('3 boutons : libellés, couleur pleine, texte blanc gras, taille 13,5 px (inchangée)', bt.map(x => x.slice(0, 5)), [
     ['Nouvelle Mission', 'rgb(21, 128, 61)', 'rgb(255, 255, 255)', true, '13.5px'],
-    ['Sauvegarde Mission', 'rgb(19, 41, 75)', 'rgb(255, 255, 255)', true, '13.5px'],
+    ['Sauvegarde Mission', 'rgb(30, 111, 217)', 'rgb(255, 255, 255)', true, '13.5px'], // v1.28 (C143) : bleu vif
     ['Charger Mission', 'rgb(180, 83, 9)', 'rgb(255, 255, 255)', true, '13.5px']]);
   vrai('même hauteur pour les 3 boutons', new Set(bt.map(x => x[5])).size === 1, JSON.stringify(bt.map(x => x[5])));
   vrai('menu sans défilement', await P.$eval('#menu', m => m.scrollHeight <= m.clientHeight));
@@ -82,7 +82,7 @@ const etape = (id, version, indicatif, ch, maxJour = {}, o = {}) => ({
     const e = await etat(P);
     gardees[e.mission] = { nom: noms[i], contenu: contenu(e), trajet: e.trajet, n: (await sauvegardes(P))[e.mission].etapes.length };
     await effacer(P);
-    vrai(`${noms[i]} : « Effacer toutes les Étapes » sans modification → page blanche tout de suite (pas de question)`, !(await P.locator('#sv-oui').count()) && (await etat(P)).mission !== e.mission);
+    vrai(`${noms[i]} : « Effacer toutes les Étapes » sans modification → page blanche après la seule confirmation (v1.28), pas de question Sauvegarder`, !(await P.locator('#sv-oui').count()) && (await etat(P)).mission !== e.mission);
   }
   const ids = Object.keys(gardees);
   const e0 = await etat(P);

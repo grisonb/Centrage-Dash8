@@ -65,9 +65,12 @@ export const lireMission = id => (liste || demarrer()).find(m => m.id === id) ||
 /** Étapes d'une mission. */
 export const etapesDe = id => Stock.tous().filter(e => missionDe(e) === id);
 /** Nom affiché : « FDM 023/2026 » si un n° de FDM est saisi, sinon le nom tapé. */
-export const nomAffiche = m => (!m ? '' : m.fdm ? `FDM ${m.fdm}` : m.nom || 'Mission sans nom');
+export const nomAffiche = m => (!m ? '' : estFdm(m.fdm) ? `FDM ${m.fdm}` : m.nom || m.fdm || 'Mission sans nom');
 /** Mission qui a déjà ce n° de FDM (sauf « sauf »). */
-export const avecFdm = (fdm, sauf = null) => (fdm ? (liste || demarrer()).find(m => m.fdm === fdm && m.id !== sauf) || null : null);
+// v1.28 (C145) : la mission se partage par n° de FDM ou par nom (majuscules, accents, espaces en trop ignorés)
+const estFdm = f => /^\d{3}\/\d{4}$/.test(f || '');
+const clePartage = f => (estFdm(f) ? f : String(f || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim());
+export const avecFdm = (fdm, sauf = null) => (fdm ? (liste || demarrer()).find(m => m.fdm && clePartage(m.fdm) === clePartage(fdm) && m.id !== sauf) || null : null);
 
 /** Dernière modification : la plus récente de ses étapes (ou sa création). */
 export function derniereModif(m, etapes = etapesDe(m.id)) {
