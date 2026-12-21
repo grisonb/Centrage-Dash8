@@ -75,7 +75,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant']; // v1.25 (C129)
     vrai(`${v} ${av.replace('MILAN ', 'M')} : longueurs ∝ max structurales ${s3.join(' / ')}, textes entiers`, rr.every((x, i) => proche(x.long / pp, s3[i] / e3, 0.004)) && rr.every(x => x.entier), JSON.stringify(rr.map(x => Math.round(x.long))));
   }
 
-  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  verif('badge de version (v1.2x ou plus récente)', (await p.textContent('#rev-titre')).replace(/v1\.([2-9][0-9])/, (x, n) => (Number(n) >= 20 ? 'v1.2x' : x)), 'v1.2x · Rév. 34');
   vrai('version plus récente que 1.23', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.23')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);

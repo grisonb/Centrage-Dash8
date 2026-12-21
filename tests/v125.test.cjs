@@ -64,7 +64,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   await p.click('#v-dl'); for (const t of ['C', '4', '0', '0', '0']) await p.click(`#fenetre .kp button[data-t="${t}"]`); await p.click('#pv-ok'); await p.waitForTimeout(150);
   verif('alerte disparue (carburant 4 000) : plus aucun clignotement', [await p.evaluate(() => window.__app.calcul().c.H39), await anims()], [28640, []]);
   await charger(etape('e-1', 'Pax', 'MILAN 80', PAX_EX, { tow: 29000 }));
-  verif('exemple sans alerte (marge 0 kg, orange), « réduire les animations » simulé : aucun clignotement', await anims(), []);
+  verif('exemple sans alerte (marge 0 kg, vert), « réduire les animations » simulé : aucun clignotement', await anims(), []);
   await p.emulateMedia({ reducedMotion: 'no-preference' });
 
   console.log('— C127 : bandeau « Cases rouges du tableur » supprimé ; chaque alerte reste visible ailleurs');

@@ -533,3 +533,12 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Boutons sans « + » : « Nouvelle Étape » (fenêtre « Étapes de la mission ») et « Nouvelle Mission » (fenêtre
   « Charger Mission »), tous deux avec un contour noir fin. Les boutons ronds sous les rangs ne changent pas.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.30
+
+- Plus d'état orange « presque au max » : une valeur est verte si elle est inférieure ou égale à sa limite (même à 1 kg
+  près), rouge (clignotant) au-delà. Concerne les 3 barres Décollage, Atterrissage, Sans Carburant (barre, pastille kg,
+  « marge … ») et les petites barres des soutes dans leurs fenêtres. Les autres indicateurs étaient déjà vert / rouge.
+- Les oranges qui ne sont pas des alertes de limite ne changent pas (Charger Mission, pastille ☰ « à exporter »,
+  messages d'information, sièges Enfant).
+- Écran seulement : aucun calcul ne change, l'impression non plus. Rien côté NAS.

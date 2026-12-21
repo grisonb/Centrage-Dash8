@@ -72,7 +72,7 @@ const kgTxt = v => Math.round(v).toLocaleString('fr-FR').replace(/\s/g, ' ');
   vrai('positive : mêmes couleurs qu\'avant (fond vert pâle, chiffres noirs)', okCoul[0] !== rouge[1] && okCoul[1] === 'rgb(17, 17, 17)', JSON.stringify(okCoul));
   verif('Pax M80, max du jour décollage 28 000 : case −1 000 kg, en rouge', [rouge[0], rouge[2]], [true, '-1 000 kg']);
 
-  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  verif('badge de version (v1.2x ou plus récente)', (await p.textContent('#rev-titre')).replace(/v1\.([2-9][0-9])/, (x, n) => (Number(n) >= 20 ? 'v1.2x' : x)), 'v1.2x · Rév. 34');
   vrai('1.22 plus récente que 1.21', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const [a, c] = [n(VERSION), n('1.21')]; return (a[0] > c[0] || (a[0] === c[0] && a[1] > c[1])); }));
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);

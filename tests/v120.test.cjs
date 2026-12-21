@@ -143,7 +143,7 @@ const AVION119 = { pax: 250.5, abe: 250.5, fret: 250.5 }; // hauteur du dessin d
   const mr = await entier();
   vrai('Pax MR (M73) pire cas : rien de coupé, page sans défilement', !mr.deb.length && mr.page, JSON.stringify(mr.deb));
 
-  verif('badge de version (v1.2x)', (await p.textContent('#rev-titre')).replace(/v1\.2[0-9]/, 'v1.2x'), 'v1.2x · Rév. 34');
+  verif('badge de version (v1.2x ou plus récente)', (await p.textContent('#rev-titre')).replace(/v1\.([2-9][0-9])/, (x, n) => (Number(n) >= 20 ? 'v1.2x' : x)), 'v1.2x · Rév. 34');
   verif('aucune erreur JavaScript', erreurs, []);
   console.log(`\n${n - ko}/${n} vérifications réussies${ko ? `, ${ko} ÉCHEC(S).` : '.'}  (${Math.round((Date.now() - debut) / 1000)} s)`);
   await b.close(); s.srv.close();

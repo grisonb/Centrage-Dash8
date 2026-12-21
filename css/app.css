@@ -92,7 +92,6 @@ h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; color: #56657a
 .gl .m { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .pastille { font-size: 26px; font-weight: 800; line-height: 1.1; padding: 1px 9px; border-radius: 9px; border: 2px solid; }
 .pastille.ok { background: #e3f4e6; color: #0f6b2e; border-color: #1a9e4a; }
-.pastille.orange { background: #fff1dc; color: #9a5200; border-color: #e08600; }
 .pastille.rouge { background: #fde2e2; color: #b00000; border-color: #c4161c; }
 .gl .mx { color: #c4161c; font-weight: 800; font-size: 17px; }
 .masse-base { background: #e3f4e6; border: 1.5px solid #1a9e4a; color: #0f6b2e; border-radius: 10px; padding: 8px 14px; margin: 4px 0 10px; }
@@ -497,12 +496,12 @@ table.t .rose { background: #ff99cc; color: #800080; }
 .ligne-vol .chips { gap: 4px; align-items: center; flex-wrap: nowrap; }
 .ligne-vol .chip { height: 44px; box-sizing: border-box; margin: -5px 0; padding: 0 var(--pad-onglet, 9px); font-size: 15px; display: inline-flex; align-items: center; border-radius: 8px; }
 
-/* C107 : Masse de Base neutre (le vert est réservé aux valeurs qui peuvent passer orange / rouge) */
+/* C107 : Masse de Base neutre (le vert est réservé aux valeurs qui peuvent passer rouge) */
 .masse-base { background: #eef1f5; border-color: #9fb0c6; color: #0b2545; }
 .masse-base .l2 { color: #3d4a5c; }
 
 /* C110 : valeurs des masses et de la charge offerte restante en noir ; fond et bordure gardent la couleur d'état */
-.pastille.ok, .pastille.orange, .pastille.rouge { color: #111; }
+.pastille.ok, .pastille.rouge { color: #111; }
 .dispo b.gros, .dispo.neg b.gros { color: #111; }
 
 /* C111 : titres des cartes en bandeau bleu marine, texte blanc gras 15 px (la carte Masses reste sans titre) */

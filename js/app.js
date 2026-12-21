@@ -244,8 +244,9 @@ function chargeOfferteRestante(c) { return Math.min(c.D40 - c.H39, c.D44 - c.H43
 
 function jauge(nom, masse, max, rouge, echelle, struct = max, maxRouge = false) {
   const marge = max - masse;
-  const coul = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
-  const coulT = rouge || marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
+  // v1.30 (C147) : deux états seulement : vert si masse ≤ max (même à 1 kg près), rouge au-delà (plus d'orange)
+  const coul = rouge || marge < 0 ? '#c4161c' : '#16a34a';
+  const coulT = rouge || marge < 0 ? '#c4161c' : '#137a2f';
   // v1.23 (C125) : une seule échelle pour les 3 barres, de 0 kg (à gauche) à la plus grande des 3 max structurales ;
   // chaque barre s'arrête à SA max structurale. Dans la barre : remplissage = masse, trait rouge = max du jour, partie
   // hachurée claire au-delà ; au-delà de la max structurale, barre pleine rouge (le remplissage s'arrête au bout).
@@ -253,7 +254,7 @@ function jauge(nom, masse, max, rouge, echelle, struct = max, maxRouge = false) 
   const pc = m => (struct > 0 ? Math.max(0, Math.min(100, (m / struct) * 100)) : 100);
   const l = pc(masse), lt = pc(max);
   // maquette « masses max » v3 : masse en noir gras, « / max » en rouge
-  const etat = rouge || marge < 0 ? 'rouge' : marge < 0.02 * max ? 'orange' : 'ok';
+  const etat = rouge || marge < 0 ? 'rouge' : 'ok';
   // v1.24 : la ligne des masses finit au bout de SA barre (le « x » de « max » au niveau du bout de la barre)
   // v1.25 (C133) : la ligne « marge … · max structurale … » aussi
   // v1.25 (C126) : masse au-dessus de la max du jour (barre rouge) : barre et pastille clignotent lentement (classe alerte) ;
@@ -462,8 +463,9 @@ function barreSoute(nom, masse, max) {
     return `<div class="bsoute" data-max="aucun"><div class="gl"><span class="nom">${echap(nom)}</span><span class="m"><b>${kg(masse)} kg</b><span class="sansmax">pas de max</span></span></div></div>`;
   }
   const marge = max - masse;
-  const coul = marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#e08600' : '#16a34a';
-  const coulT = marge < 0 ? '#c4161c' : marge < 0.02 * max ? '#b86a00' : '#137a2f';
+  // v1.30 (C147) : vert si masse ≤ max, rouge au-delà (plus d'orange)
+  const coul = marge < 0 ? '#c4161c' : '#16a34a';
+  const coulT = marge < 0 ? '#c4161c' : '#137a2f';
   const l = Math.max(0, Math.min(100, (masse / max) * 100));
   return `<div class="bsoute" data-max="${max}"><div class="gl"><span class="nom">${echap(nom)}</span><span class="m"><b>${kg(masse)} kg</b><span class="mx">/ ${kg(max)} kg max</span></span></div>
 <div class="gb"><div class="fill" style="width:${l}%;background:${coul}"></div><span class="trait-max"></span></div>
