@@ -797,13 +797,13 @@ function supprimerEtape(id) {
 
 // v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par le bouton « Étape n / N ».
 // v1.14 (C73, C74, maquette « étapes copie v2 ») : « Étapes de la mission » : copie du chargement d'une autre étape,
-// « ⊕ Insérer une étape ici » avant la 1re, entre deux étapes et à la fin, Ouvrir / Supprimer, + Nouvelle étape, Fermer.
+// « ⊕ Insérer une étape ici » avant la 1re, entre deux étapes et à la fin, Ouvrir / Supprimer, Nouvelle Étape, Fermer.
 let copieDe = null;
 function fenetreListe() {
   copieDe = null;
   const f = ouvrir(`<div class="entete-f"><h2>Étapes de la mission</h2></div><p class="sous-titre" id="l-sous"></p>
 <div id="l-copie"></div><div id="l-liste" class="m-liste etapes-l defile"></div>
-<div class="actions"><button class="act neutre" id="l-n" style="flex:1">+ Nouvelle étape</button><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`, 'centree');
+<div class="actions"><button class="act neutre" id="l-n" style="flex:1">Nouvelle Étape</button><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#l-f').onclick = fermer;
   f.querySelector('#l-n').onclick = () => { const t = etapesDuJour(); fermer(); insererEtape(t.length); toast('Nouvelle étape.'); };
   rendreListe();
@@ -831,7 +831,7 @@ function rendreListe() {
     const r = resumeEtape(x), vide = Sync.estVide(x), ici = x.id === E.id;
     const detail = vide ? 'vide' : `${r.pax} pax${r.dl !== null ? ` · D/L ${kg(r.dl)} kg` : ''}`;
     return `<div data-id="${x.id}" class="etape-l${ici ? ' actuelle' : ''}"><b class="n-l">${nE(x, i)}</b><span class="q"><span class="t-l">${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')}</span> <span class="d-l">· ${detail}${ici ? ' · <b class="marque ouvert">ouverte</b>' : ''}</span><br><span class="note">${echap(x.date || 'sans date')} · ${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</span></span>`
-      // v1.25 (C132) : plus de « Insérer une étape ici » après la dernière étape (doublon de « + Nouvelle étape »)
+      // v1.25 (C132) : plus de « Insérer une étape ici » après la dernière étape (doublon de « Nouvelle Étape »)
       + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + (i < t.length - 1 ? ins(i + 1) : '');
   }).join('');
   z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = surSaVersion(x); sauver(); } fermer(); rendre(); });
@@ -1156,7 +1156,7 @@ function ouvrirMission(id) {
 function fenetreMissions() {
   fermerMenu();
   const f = ouvrir(`<div class="entete-f"><h2>Charger Mission</h2></div><div id="mi-liste" class="m-liste missions defile"></div>
-<div class="actions"><button class="act neutre" id="mi-n" style="flex:1">+ Nouvelle mission</button><button class="act annuler" id="mi-f" style="flex:1">Fermer</button></div>`, 'centree');
+<div class="actions"><button class="act neutre" id="mi-n" style="flex:1">Nouvelle Mission</button><button class="act annuler" id="mi-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#mi-f').onclick = fermer;
   f.querySelector('#mi-n').onclick = fenetreNouvelleMission;
   rendreMissions();

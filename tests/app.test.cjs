@@ -604,7 +604,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C46 bouton entre les deux flèches', await p.$$eval('#etapes > *', t => t.map(x => x.id).join()) === 'et-prec,btn-liste,et-suiv');
   await p.click('#btn-liste');
   verif('C46 le toucher ouvre UNIQUEMENT la liste (pas le menu ☰)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.textContent('#fenetre h2')], [true, false, 'Étapes de la mission']);
-  vrai('C46 liste : Ouvrir / Supprimer / + Nouvelle étape, Fermer rouge', await p.locator('#l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
+  vrai('C46 liste : Ouvrir / Supprimer / Nouvelle Étape, Fermer rouge', await p.locator('#l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
   await capture('17-v110-liste');
   await p.click('#l-f');
   vrai('C46 Fermer ferme la liste', await p.locator('#fenetre').isHidden());

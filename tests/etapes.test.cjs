@@ -75,7 +75,7 @@ function jeu() {
   verif('titre et sous-titre', [await p.textContent('#fenetre h2'), await p.textContent('#l-sous')], ['Étapes de la mission', 'FDM 031/2030 · étape ouverte : 3 · 1re étape = n° 2 (vol 2)']);
   verif('étapes dans l\'ordre, n° + trajet + vol', await p.$$eval('#l-liste .etape-l', t => t.map(x => x.querySelector('.n-l').textContent + ' ' + x.querySelector('.t-l').textContent)), ['2 LFAA-LFBB · vol 2', '3 LFBB-LFCC · vol 3', '4 LFCC-LFDD · vol 4']);
   verif('étape ouverte en vert, sans Ouvrir, Supprimer grisé', await p.$eval('#l-liste .etape-l.actuelle', x => [x.dataset.id, !!x.querySelector('[data-ouvrir]'), x.querySelector('[data-suppr]').disabled, getComputedStyle(x).backgroundColor]), ['e-2', false, true, 'rgb(227, 246, 232)']);
-  // v1.25 (C132) : plus de ligne « Insérer une étape ici » après la dernière étape (doublon de « + Nouvelle étape »)
+  // v1.25 (C132) : plus de ligne « Insérer une étape ici » après la dernière étape (doublon de « Nouvelle Étape »)
   verif('« ⊕ Insérer une étape ici » avant la 1re et entre les étapes (plus à la fin)', await p.locator('#l-liste [data-inserer]').count(), 3);
   verif('copie : une case par autre étape (n° + trajet), l\'étape ouverte en pointillés « ici » (pas choisissable)', await p.$$eval('#l-copie .copie-bt', t => t.map(x => [x.textContent, x.disabled, getComputedStyle(x).borderTopStyle])), [['2LFAA-LFBB', false, 'solid'], ['3ici', true, 'dashed'], ['4LFCC-LFDD', false, 'solid']]);
   verif('titre de la copie', await p.textContent('#l-copie .copie-titre'), 'Copier dans l\'étape 3 le chargement de l\'étape :');
@@ -135,7 +135,7 @@ function jeu() {
   e = await etat();
   verif('insérée au milieu : n° 4, les suivantes +1', await ordre(), ['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3']);
   verif('insérée au milieu : charge vide, trajet « ARR- » de la précédente', [Object.keys(e.charges.Pax || {}).length, e.trajet, e.vol], [0, 'LFBB-', '4']);
-  await fenetre(); await p.click('#l-n'); // v1.25 (C132) : plus de ligne « Insérer » à la fin : « + Nouvelle étape » insère à la fin
+  await fenetre(); await p.click('#l-n'); // v1.25 (C132) : plus de ligne « Insérer » à la fin : « Nouvelle Étape » insère à la fin
   verif('insérée à la fin : n° 7', [await ordre(), (await etat()).trajet, await position()], [['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3', '7:neuve'], 'LFDD-', 'Étape 7 / 7']);
   const envoyer = (await etapes()).filter(x => x.mission === MID && x.id.startsWith('e-')).every(x => x.modifie > 3000);
   vrai('les étapes renumérotées sont enregistrées comme modifiées (elles partiront à la MAJ)', envoyer);

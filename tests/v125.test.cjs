@@ -259,7 +259,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   await p.click('#btn-liste'); await p.waitForTimeout(200);
   const l = await p.$$eval('#l-liste > *', t => t.map(x => (x.classList.contains('inserer') ? 'insérer' : 'étape')));
   verif('« Insérer une étape ici » avant la 1re et entre les étapes, plus après la dernière', [l[0], l[l.length - 1], l.filter(x => x === 'insérer').length, l.filter(x => x === 'étape').length], ['insérer', 'étape', 4, 4]);
-  verif('« + Nouvelle étape » : contour noir fin (1,5 à 2 px)', await p.$eval('#l-n', x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; }), ['+ Nouvelle étape', true, 'solid', 'rgb(17, 17, 17)']);
+  verif('« Nouvelle Étape » : contour noir fin (1,5 à 2 px)', await p.$eval('#l-n', x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; }), ['Nouvelle Étape', true, 'solid', 'rgb(17, 17, 17)']);
   await p.click('#l-f');
 
   const VERSION_APPLI = await p.evaluate(async () => (await import('./js/version.js')).VERSION);

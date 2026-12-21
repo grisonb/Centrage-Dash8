@@ -527,3 +527,9 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Fenêtre du rang : dans « Reproduire ce chargement aux rangs », la pastille du rang zone hélice est entourée de
   pointillés rouges (aussi sélectionnée, ou rang en cours).
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 21/12/2026 — version 1.29
+
+- Boutons sans « + » : « Nouvelle Étape » (fenêtre « Étapes de la mission ») et « Nouvelle Mission » (fenêtre
+  « Charger Mission »), tous deux avec un contour noir fin. Les boutons ronds sous les rangs ne changent pas.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

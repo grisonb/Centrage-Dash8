@@ -635,8 +635,8 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #rg .cadre-kp .kp { grid-template-columns: repeat(6, 56px); }
 #rg .cadre-kp .kp button { width: 56px; }
 
-/* C132 : « + Nouvelle étape » avec un contour noir fin */
-#l-n { border: 1.75px solid #111; }
+/* C132, C146 : « Nouvelle Étape » et « Nouvelle Mission » avec un contour noir fin */
+#l-n, #mi-n { border: 1.75px solid #111; }
 /* C130, C131 : menu un peu plus haut (bandeaux, 3 boutons) : espaces entre sections resserrés (18 → 12 px) ; jamais de
    contenu tassé (s'il manque de la place, le menu défile) */
 .m-sec { margin-top: 12px; }
