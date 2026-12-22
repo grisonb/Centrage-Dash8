@@ -65,7 +65,7 @@ const nez = p => p.evaluate(() => {
     await p.goto(s.url); await p.waitForFunction(() => window.__app);
     const H = ap.ctx.viewport.height;
     await ouvrirCas(p, 'MILAN 79', 'Pax');
-    verif('badge v1.35', await p.evaluate(() => document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' ')), 'v1.35 · Rév. 34');
+    verif('badge ≥ v1.35', await p.evaluate(() => { const m = document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' ').match(/^v1\.(\d+) · Rév\. 34$/); return !!m && Number(m[1]) >= 35; }), true);
 
     // ligne du vol (C164)
     const v = await p.evaluate(() => {

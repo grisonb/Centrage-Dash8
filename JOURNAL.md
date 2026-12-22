@@ -610,3 +610,14 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   - correction : les fenêtres (rang, soutes, claviers, menu…) passaient sous la barre du haut collée ; elles s'ouvrent
     désormais entières, au-dessus de tout, et leurs boutons du bas restent visibles.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 22/12/2026 — version 1.36
+
+- Correction (tous supports) : dans une mission de plusieurs étapes, changer la date d'une étape la déplaçait (les étapes
+  étaient rangées par date) : la flèche › ou ‹ ne faisait plus rien, et après rechargement l'ordre était changé
+  (ex. 2, 3, 1). Défaut présent depuis la 1.13, sans lien avec la 1.34.
+- Les étapes restent désormais dans l'ordre de la mission : n° d'étape (case « vol ») si toutes les étapes en ont un,
+  sinon ordre de création (une étape insérée prend sa place). La date ne sert plus à ranger les étapes.
+- Vérifié : date de la 1re, du milieu, de la dernière étape (plus tôt, plus tard, incomplète, effacée), terrains, n° de vol,
+  mission avec et sans n° de vol, avant et après rechargement, sur iPad, PC et téléphone.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

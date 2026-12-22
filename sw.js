@@ -1,6 +1,6 @@
 // Service worker : tout le site est mis en cache pour fonctionner sans réseau.
 // Chaque fichier est téléchargé avec ?v=<version> pour ne jamais reprendre une ancienne copie.
-const VERSION = '1.35';
+const VERSION = '1.36';
 const CACHE = 'centrage-dash8-' + VERSION;
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'vendor/pdf-lib.min.js',

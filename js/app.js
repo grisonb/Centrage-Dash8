@@ -822,8 +822,14 @@ function trier(t) {
   const d = x => serieDate(x.date) ?? -Infinity;
   return [...t].sort((x, y) => d(y) - d(x) || parVol(x, y));
 }
-/** v1.13 (C69) : étapes de la MISSION ouverte (avant : centrages du même jour), par date puis n° de vol. */
-function trierEtapes(t) { const d = x => serieDate(x.date) ?? Infinity; return t.sort((x, y) => d(x) - d(y) || parVol(x, y)); }
+/** v1.13 (C69) : étapes de la MISSION ouverte (avant : centrages du même jour).
+ * v1.36 (C168) : ordre de la mission, jamais la date (changer la date d'une étape ne la déplace plus) : n° d'étape (case
+ * « vol ») si toutes les étapes ont un n° différent, sinon ordre de création (une étape insérée prend sa place, voir
+ * insererEtape). */
+function trierEtapes(t) {
+  const nums = t.map(numero), parNumero = nums.every(v => v !== null) && new Set(nums).size === nums.length;
+  return t.sort((x, y) => (parNumero ? numero(x) - numero(y) : 0) || (x.cree || 0) - (y.cree || 0));
+}
 function etapesDuJour() {
   const t = Missions.etapesDe(M().id);
   if (!t.some(x => x.id === E.id)) t.push(E);
@@ -873,6 +879,8 @@ function insererEtape(k, { modele = null, copier = false, depuis = null } = {}) 
   if (avant && dAv !== null && (dX === null || dX < dAv)) x.date = avant.date; // jamais avant l'étape précédente
   if (!avant && apres) x.date = apres.date; // insérée en tête : date de la suivante (l'ordre par date reste juste)
   x.mission = M().id;
+  // v1.36 (C168) : étapes sans n° : l'heure de création place l'étape insérée entre ses voisines (ordre de création)
+  if (n === null && apres) x.cree = avant ? ((avant.cree || 0) + (apres.cree || 0)) / 2 : (apres.cree || 0) - 1;
   t.splice(k, 0, x);
   x.vol = n === null ? '' : String(n); E = x; sauver();
   if (n !== null) renumeroter(t.slice(k), n);

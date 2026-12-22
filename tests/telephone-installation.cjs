@@ -59,7 +59,7 @@ const APPAREILS = [
       const m = []; for (const f of liste) if (!(await c.match(f, { ignoreSearch: true }))) m.push(f);
       return { m, nb: liste.length, tel: liste.includes('js/cabine-telephone.js'), cache: (await caches.keys()).join(',') };
     });
-    verif('cache hors ligne : tous les fichiers (dont le dessin du téléphone), cache de la 1.35', [manquants.m, manquants.tel, manquants.cache], [[], true, 'centrage-dash8-1.35']);
+    verif('cache hors ligne : tous les fichiers (dont le dessin du téléphone), cache de la 1.36', [manquants.m, manquants.tel, manquants.cache], [[], true, 'centrage-dash8-1.36']);
     await ctx.setOffline(true);
     await p.reload(); await p.waitForFunction(() => window.__app, null, { timeout: 30000 });
     await p.selectOption('#indicatif', 'MILAN 79');
