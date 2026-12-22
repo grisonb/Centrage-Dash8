@@ -795,3 +795,74 @@ html.tel .m-echange .m-etat { flex: 1 0 100%; text-align: left; }
 html.tel .m-echange .ech { flex: 1 1 0; }
 /* v1.32 : bouton « Nouvelle version prête » (n'existe que quand une nouvelle version attend) */
 .maj-prete { position: fixed; left: 12px; bottom: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 60; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 2px solid #1d5fd1; background: #fff; color: #1d5fd1; font-weight: 800; font-size: 15px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+
+/* ======================================================================================================================
+   v1.34 (C151 à C156) : page TÉLÉPHONE, de haut en bas : barre du haut (collée) ; vol + « Étape suivante » ; avion et
+   versions ; Carburant ; bandeau résultat (collé sous la barre) ; pastilles Pax / Cargo (collées sous le bandeau) ;
+   avion dessiné ; Max conditions du jour ; Masses ; Centrage. Les conteneurs de l'iPad sont « aplatis » (display:
+   contents) et les blocs rangés dans une grille. Toutes ces règles commencent par « html.tel » : iPad / PC inchangés.
+   ====================================================================================================================== */
+html.tel body { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; row-gap: 8px; column-gap: 6px; }
+html.tel body > * { grid-column: 1 / -1; min-width: 0; }
+html.tel .card.vol, html.tel .ligne-vol, html.tel .main, html.tel .col { display: contents; }
+html.tel .bar { order: 0; z-index: 30; }
+/* 2. vol (C156) : 2 lignes : date · terrains · vol n° / équipage + « Étape suivante » */
+html.tel #tel-vol { order: 1; margin: 0 6px; padding: 8px; display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px 5px; flex: none; }
+html.tel #tel-vol .vol-haut { display: contents; }
+html.tel #tel-vol .yv2 { height: 42px; font-size: 18px; min-width: 0; }
+html.tel #tel-vol #trajet { justify-self: start; max-width: 100%; }
+html.tel #tel-vol .sep:nth-of-type(3) { display: none; }   /* « · » devant l'équipage : l'équipage commence la 2e ligne */
+html.tel #tel-vol #equipage { grid-column: 1 / 4; width: 100% !important; box-sizing: border-box; }
+html.tel #tel-vol #btn-etape { grid-column: 4 / -1; min-height: 44px; margin: 0; padding: 0 10px; white-space: nowrap; font-size: 15px; }
+/* 3. avion à gauche sur 2 lignes, 7 versions en grille 4 × 2, cases toutes de la même taille (C155) */
+html.tel .ligne-vol .sel { order: 2; grid-column: 1; width: 84px; height: 89px; margin: 0 0 0 6px; }
+html.tel .ligne-vol .sel-txt { align-items: center; padding-top: 0; padding-bottom: 14px; }
+html.tel .ligne-vol #immat { bottom: 8px; }
+html.tel #versions { order: 2; grid-column: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 42px; gap: 5px; margin: 0 6px 0 0; }
+html.tel .ligne-vol .chip { height: 42px; width: 100%; min-width: 0; padding: 0 2px; font-size: 14px; line-height: 1.05; white-space: normal; text-align: center; box-sizing: border-box; }
+html.tel .ligne-vol .chip::before { display: none; }
+/* 4. Carburant */
+html.tel #principal .col > .k:first-child { order: 3; margin: 0 6px; }
+/* 5. bandeau résultat, collé sous la barre du haut */
+html.tel #bandeau-tel { order: 4; position: sticky; top: var(--h-barre, 50px); z-index: 20; flex: none; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 4px 6px 3px; background: #eef2f6; }
+html.tel .bt-m { padding: 0 2px 1px; }
+html.tel .bt-m b, html.tel .bt-mac b { font-size: 17px; line-height: 1.05; }
+html.tel .bt-m i, html.tel .bt-mac i { font-size: 9.5px; }
+html.tel .bt-m s { font-size: 10px; }
+html.tel .bt-env { font-size: 12px; }
+/* 6. pastilles Pax / Cargo, collées sous le bandeau ; compactes, détail sur une ligne */
+html.tel #resume { order: 5; position: sticky; top: calc(var(--h-barre, 50px) + var(--h-bandeau, 90px)); z-index: 19; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; margin: -8px 0 0; padding: 3px 6px 6px; background: #eef2f6; font-size: 15px; overflow: visible; }
+html.tel #resume .pst { height: auto; min-height: 0; margin: 0; padding: 2px 6px 3px; text-align: left; align-items: flex-start; line-height: 1.12; }
+html.tel #resume .pst > b { font-size: 15px; }
+html.tel #resume .det-tel { display: block; width: 100%; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+/* 7. avion dessiné, puis Max conditions du jour, Masses, Centrage */
+html.tel #indispo { order: 6; margin: 0 6px; }
+html.tel #cabine { order: 6; margin: 0 6px; padding: 8px 4px; background: #fff; border-radius: 10px; border: 1px solid #c9d1db; }
+html.tel #principal .col > .k.grand { order: 7; margin: 0 6px; }
+html.tel #masses { order: 8; margin: 0 6px; }
+html.tel #centrage { order: 9; margin: 0 6px; }
+html.tel body > :last-child { margin-bottom: 0; }
+@media (min-width: 600px) { /* téléphone tenu en paysage : contenu centré, bandeau sur une ligne */
+  html.tel body { padding-left: max(0px, calc((100vw - 760px) / 2)); padding-right: max(0px, calc((100vw - 760px) / 2)); }
+  html.tel .bar { margin-left: min(0px, calc((760px - 100vw) / 2)); margin-right: min(0px, calc((760px - 100vw) / 2)); }
+  html.tel #bandeau-tel { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+}
+html.tel #resume, html.tel #cabine, html.tel #indispo, html.tel #principal .col > .k, html.tel #masses, html.tel #centrage { grid-column: 1 / -1; min-width: 0; }
+html.tel #cabine { width: auto; box-sizing: border-box; justify-self: stretch; }
+html.tel .card.vol #cabine { margin: 0 6px; padding: 8px 4px; }
+/* ligne du vol (C156) : 2 lignes souples ; 1re ligne : date · terrains · vol n° ; 2e : équipage + « Étape suivante » */
+html.tel #tel-vol { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 5px; }
+html.tel #tel-vol::after { content: ''; flex: 0 0 100%; height: 0; order: 1; }
+html.tel #tel-vol .vol-haut > * { flex: none; order: 0; }
+html.tel #tel-vol #equipage { order: 2; flex: 1 1 0; width: auto !important; min-width: 0; }
+html.tel #tel-vol #btn-etape { order: 2; flex: none; }
+html.tel #tel-vol { flex-direction: row; }
+/* barre du haut sur une ligne même avec des n° de vol à 3 chiffres (« Étape 123 / 125 ») */
+html.tel .etapes .et-txt { font-size: 14px; padding: 0 5px; letter-spacing: -.01em; }
+@media (max-width: 379px) { html.tel .etapes .et-txt { font-size: 13.5px; padding: 0 4px; } }
+html.tel #resume { grid-template-columns: auto minmax(0, 1fr); }   /* Pax à sa largeur, le reste pour le détail Cargo */
+html.tel #bandeau-tel { gap: 2px; padding: 3px 6px 2px; }
+html.tel #resume { padding: 2px 6px 4px; }
+html.tel #resume .pst { padding: 1px 6px 2px; }
+html.tel #resume .pst > b { font-size: 14.5px; }
+html.tel .bt-m b, html.tel .bt-mac b { font-size: 16.5px; }

@@ -1,3 +1,5 @@
+// v1.34 : mise en page de la 1.34 (ligne du vol sur la page, bandeau résultat collé sous la barre) ; le détail de la
+// nouvelle page est contrôlé par v134.test.cjs.
 // v1.31 (C148) : présentation TÉLÉPHONE (iPhone ET Android). Même appli, même adresse, mêmes missions.
 // iPhone 390 × 844 (WebKit), Android 412 × 915 (Chromium), petit écran 360 × 740 (WebKit), téléphone en paysage 844 × 390.
 // Contrôles : pas de défilement horizontal ; barre fixe (version, étapes, poubelle, ☰ et bandeau résultat) visible en
@@ -71,7 +73,7 @@ const tientEnLargeur = p => p.evaluate(() => {
   const cI = await bI.newContext({ ...IPAD, viewport: { width: 1080, height: 810 } }); await protegerNas(cI);
   const I = await cI.newPage(); I.on('pageerror', e => erreurs.push(`iPad : ${e.message}`));
   await I.goto(s.url); await I.waitForFunction(() => window.__app);
-  verif('iPad : présentation iPad (pas de classe « tel », pas de bandeau téléphone)', await I.evaluate(() => [document.documentElement.classList.contains('tel'), !!document.querySelector('#bandeau-tel, #sec-vol-tel')]), [false, false]);
+  verif('iPad : présentation iPad (pas de classe « tel », pas de bandeau téléphone)', await I.evaluate(() => [document.documentElement.classList.contains('tel'), !!document.querySelector('#bandeau-tel, #sec-vol-tel, #tel-vol')]), [false, false]);
 
   for (const ap of APPAREILS) {
     console.log(`\n— ${ap.nom}`);
@@ -85,9 +87,9 @@ const tientEnLargeur = p => p.evaluate(() => {
     // barre fixe : badge, étapes, poubelle, ☰ ; bandeau : 3 masses, % MAC D/L, % MAC ATT, enveloppe
     const barre = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const b = r('.bar');
       return { h: Math.round(b.height * 10) / 10, ligne: ['#rev-titre', '#btn-liste', '#et-prec', '#et-suiv', '#btn-corbeille', '#btn-menu'].every(x => { const q = r(x); return q.width > 0 && q.top < b.top + 50 && q.right <= innerWidth + 0.5; }),
-        bandeau: [...document.querySelectorAll('#bandeau-tel .bt-m, #bandeau-tel .bt-mac, #bandeau-tel .bt-env')].length, cache: ['#vol-haut', '#btn-etape'].map(x => document.querySelector(x).closest('#menu') !== null) }; });
-    verif('barre du haut sur une ligne (badge, ‹ Étape ›, poubelle, ☰) ; bandeau de 6 cases ; ligne du vol et « Étape suivante » dans le menu', [barre.ligne, barre.bandeau, barre.cache], [true, 6, [true, true]]);
-    console.log(`    hauteur du bloc fixe (barre + bandeau) : ${barre.h} points`);
+        bandeau: [...document.querySelectorAll('#bandeau-tel .bt-m, #bandeau-tel .bt-mac, #bandeau-tel .bt-env')].length, cache: ['#vol-haut', '#btn-etape'].map(x => document.querySelector(x).closest('#tel-vol') !== null) }; });
+    verif('barre du haut sur une ligne (badge, ‹ Étape ›, poubelle, ☰) ; bandeau de 6 cases ; ligne du vol et « Étape suivante » sur la page (v1.34)', [barre.ligne, barre.bandeau, barre.cache], [true, 6, [true, true]]);
+    console.log(`    hauteur de la barre du haut : ${barre.h} points`);
 
     for (const [ind, v] of CAS) {
       await ouvrirCas(p, ind, v);
@@ -98,7 +100,7 @@ const tientEnLargeur = p => p.evaluate(() => {
         const sur = [];
         for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) { const a = t[i].r, c = t[j].r; if (Math.min(a.r, c.r) - Math.max(a.l, c.l) > 0.5 && Math.min(a.b, c.b) - Math.max(a.h, c.h) > 0.5) sur.push(`${t[i].t}/${t[j].t}`); }
         // zones de toucher des sièges, palettes, soutes (≥ 40 × 34 points) et taille des sièges dessinés
-        const zones = [...svg.querySelectorAll('[data-k^="siege:"] > rect[fill="transparent"], [data-k^="palette:"] > rect, [data-k^="soute:"] > rect, [data-k^="rang:"] > rect[fill="transparent"]')].map(x => x.getBoundingClientRect());
+        const zones = [...svg.querySelectorAll('[data-k^="siege:"] > rect[fill="transparent"], [data-k^="palette:"] > rect, [data-k^="soute:"] > rect, [data-k^="rang:"].plus > rect[fill="transparent"]')] /* v1.34 : rang touché par son ⊕ (n° dans l'allée étroite : en plus) */.map(x => x.getBoundingClientRect());
         const s1 = svg.querySelector('[data-k^="siege:"] rect:not([fill="transparent"])'), ts = s1 ? s1.getBoundingClientRect() : null;
         return { tel: svg.classList.contains('cabine-tel'), vertical: vb.height > vb.width * 1.5, hors, sur: sur.slice(0, 4), petit: zones.filter(r => r.width < 39.5 || r.height < 33.5).length,
           siege: ts ? [Math.round(ts.width * 10) / 10, Math.round(ts.height * 10) / 10] : null, page: document.documentElement.scrollWidth <= document.documentElement.clientWidth };
@@ -117,7 +119,7 @@ const tientEnLargeur = p => p.evaluate(() => {
     console.log('  barre fixe en défilant');
     await ouvrirCas(p, 'MILAN 79', 'Pax');
     await p.evaluate(() => window.scrollTo(0, 1600)); await p.waitForTimeout(150);
-    verif('après défilement : barre et bandeau toujours en haut, visibles ; pas de défilement horizontal', await p.evaluate(() => { const b = document.querySelector('.bar').getBoundingClientRect(); return [scrollY > 1000, Math.round(b.top), document.querySelector('#bandeau-tel').getBoundingClientRect().bottom <= b.bottom + 0.5, document.documentElement.scrollWidth <= innerWidth]; }), [true, 0, true, true]);
+    verif('après défilement : barre en haut, bandeau collé juste dessous, visibles ; pas de défilement horizontal', await p.evaluate(() => { const b = document.querySelector('.bar').getBoundingClientRect(); return [scrollY > 1000, Math.round(b.top), Math.abs(document.querySelector('#bandeau-tel').getBoundingClientRect().top - b.bottom) <= 1, document.documentElement.scrollWidth <= innerWidth]; }), [true, 0, true, true]);
     await p.evaluate(() => window.scrollTo(0, 0));
 
     console.log('  toucher = même résultat que sur l\'iPad');
@@ -172,14 +174,13 @@ const tientEnLargeur = p => p.evaluate(() => {
     vrai('fenêtres (rang PAX / CARGO + clavier, Reproduire, Poubelle et confirmation, étapes, pavés, menu, Charger Mission, Sauvegarder, feuille) : dans la largeur, boutons ≥ 40', !fen.length, fen.join(' | '));
     verif('feuille de centrage depuis le menu du téléphone : 4 pages', pages, 4);
 
-    console.log('  menu ☰ : ligne du vol');
-    await p.click('#btn-menu'); await p.waitForTimeout(200);
-    const menu = await p.evaluate(() => ({ premier: document.querySelector('#menu .m-sec').id, champs: ['#trajet', '#vol', '#date', '#equipage', '#btn-etape'].map(x => !!document.querySelector('#sec-vol-tel ' + x)),
+    console.log('  ligne du vol (sur la page, v1.34)');
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const menu = await p.evaluate(() => ({ menu: !!document.querySelector('#menu #vol-haut, #menu #btn-etape'), champs: ['#date', '#trajet', '#vol', '#equipage', '#btn-etape'].map(x => !!document.querySelector('#tel-vol ' + x)),
       clavier: ['#vol', '#date'].map(x => document.querySelector(x).getAttribute('inputmode')) }));
-    verif('ligne du vol en haut du menu (terrains, n° de vol, date, équipage, « Étape suivante ») ; clavier numérique pour n° et date', [menu.premier, menu.champs, menu.clavier], ['sec-vol-tel', [true, true, true, true, true], ['numeric', 'numeric']]);
-    await p.fill('#trajet', ''); await p.locator('#trajet').pressSequentially('LFKBLFOE'); await p.locator('#vol').pressSequentially('12');
-    verif('saisie dans le menu : enregistrée dans l\'étape (même mise en forme que sur iPad)', await p.evaluate(() => [window.__app.etat().trajet, window.__app.etat().vol]), ['LFKB-LFOE', '12']);
-    await p.click('#m-fermer');
+    verif('ligne du vol sur la page (date, terrains, n° de vol, équipage, « Étape suivante »), plus dans le menu ; clavier numérique pour n° et date', [menu.menu, menu.champs, menu.clavier], [false, [true, true, true, true, true], ['numeric', 'numeric']]);
+    await p.fill('#trajet', ''); await p.locator('#trajet').pressSequentially('LFKBLFOE'); await p.fill('#vol', ''); await p.locator('#vol').pressSequentially('12');
+    verif('saisie sur la page : enregistrée dans l\'étape (même mise en forme que sur iPad)', await p.evaluate(() => [window.__app.etat().trajet, window.__app.etat().vol]), ['LFKB-LFOE', '12']);
     verif('aucune erreur de page', erreurs.filter(e => e.startsWith(ap.nom)), []);
     await b.close();
   }
@@ -191,7 +192,7 @@ const tientEnLargeur = p => p.evaluate(() => {
     await p.goto(s.url); await p.waitForFunction(() => window.__app);
     await ouvrirCas(p, 'MILAN 79', 'Pax');
     const r = await p.evaluate(() => ({ tel: document.documentElement.classList.contains('tel'), h: Math.round(document.querySelector('.bar').getBoundingClientRect().height), large: document.documentElement.scrollWidth <= innerWidth,
-      coupe: [...document.querySelectorAll('.bar *, .card.vol *, #principal *')].filter(x => { const q = x.getBoundingClientRect(); return q.width && q.right > innerWidth + 0.5; }).length,
+      coupe: [...document.querySelectorAll('.bar *, #tel-vol *, .card.vol *, #principal *')].filter(x => { const q = x.getBoundingClientRect(); return q.width && q.right > innerWidth + 0.5; }).length,
       bandeau: new Set([...document.querySelectorAll('#bandeau-tel > .bt-l > *')].map(x => Math.round(x.getBoundingClientRect().top))).size }));
     verif('paysage : présentation téléphone gardée, rien de coupé, pas de défilement horizontal, bandeau sur une ligne', [r.tel, r.large, r.coupe, r.bandeau], [true, true, 0, 1]);
     console.log(`    hauteur du bloc fixe en paysage : ${r.h} points sur 390`);

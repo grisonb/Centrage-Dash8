@@ -2,14 +2,17 @@
 // page vide, menu ☰, fenêtre du rang) en iPad (WebKit 1080 × 810 et 1080 × 786) et PC (Chromium 1366 × 768 et
 // 1920 × 1080), dans un dossier PRIVÉ, puis comparaison pixel par pixel de deux dossiers.
 // Usage : outils/nodew.sh tests/images-ipad.cjs capturer <dossier>
-//         outils/nodew.sh tests/images-ipad.cjs comparer <dossier-avant> <dossier-après>
+//         outils/nodew.sh tests/images-ipad.cjs comparer <dossier-avant> <dossier-après> [--sauf-vol]
+// v1.34 (C157) : --sauf-vol : seule la ligne du vol peut changer (ordre de ses champs) ; son cadre (#vol-haut) doit garder
+// la même place et la même taille, et TOUT le reste (géométrie et pixels hors de ce cadre) doit être identique.
 // Aucun appel au vrai NAS (protegerNas). Horloge figée (aucune heure variable dans les captures).
 const fs = require('node:fs');
 const path = require('node:path');
 const { webkit, demarrerServeur, IPAD, protegerNas } = require('./commun.cjs');
 const PW = process.env.PW_CHEMIN || path.join(process.env.LOCALAPPDATA || '', 'Temp', 'npf-webkit', 'node_modules', 'playwright');
 const { chromium } = require(fs.existsSync(PW) ? PW : 'playwright');
-const [mode, d1, d2] = process.argv.slice(2);
+const [mode, d1, d2] = process.argv.slice(2).filter(a => !a.startsWith('--'));
+const SAUF_VOL = process.argv.includes('--sauf-vol');
 const PRIVE = path.join(__dirname, '..', 'donnees-privees');
 const dossier = d => { const p = path.resolve(PRIVE, d); if (!p.startsWith(PRIVE)) throw new Error('dossier hors de donnees-privees'); return p; };
 const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'ABE'];
@@ -80,19 +83,28 @@ async function comparer(a, b) {
   for (const f of fa.filter(x => fb.includes(x))) {
     const x = fs.readFileSync(path.join(a, f)), y = fs.readFileSync(path.join(b, f));
     // géométrie et textes : doivent être EXACTEMENT les mêmes
-    const ga = fs.readFileSync(path.join(a, f.replace('.png', '.txt')), 'utf8'), gb = fs.readFileSync(path.join(b, f.replace('.png', '.txt')), 'utf8');
+    let ga = fs.readFileSync(path.join(a, f.replace('.png', '.txt')), 'utf8'), gb = fs.readFileSync(path.join(b, f.replace('.png', '.txt')), 'utf8');
+    let cadre = null; // zone de la ligne du vol, exclue de la comparaison des pixels (--sauf-vol)
+    if (SAUF_VOL) {
+      const dedans = l => /^(INPUT#(date|trajet|vol|equipage)\.|SPAN#\.sep )/.test(l);
+      const va = ga.split('\n').find(l => l.startsWith('SPAN#vol-haut.')), vb = gb.split('\n').find(l => l.startsWith('SPAN#vol-haut.'));
+      if (va !== vb) { ko++; console.log(`KO  ${f} : le cadre de la ligne du vol a changé de place ou de taille :\n      ${va}\n      ${vb}`); continue; }
+      if (vb) cadre = vb.split(' ')[1].split(',').map(Number);
+      ga = ga.split('\n').filter(l => !dedans(l)).join('\n'); gb = gb.split('\n').filter(l => !dedans(l)).join('\n');
+    }
     if (ga !== gb) { ko++; const la = ga.split('\n'), lb = gb.split('\n'); const i = la.findIndex((l, k) => l !== lb[k]); console.log(`KO  ${f} : géométrie différente (${la.length} / ${lb.length} éléments) ; 1re différence :\n      ${la[i]}\n      ${lb[i]}`); continue; }
     if (x.equals(y)) { console.log(`OK  ${f} : identique (octet pour octet, géométrie identique)`); continue; }
-    const diff = await p.evaluate(async ([u, v]) => {
+    const diff = await p.evaluate(async ([u, v, cadre]) => {
       const img = async s => { const i = new Image(); i.src = 'data:image/png;base64,' + s; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d'); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height); };
       const A = await img(u), B = await img(v);
       if (A.width !== B.width || A.height !== B.height) return `tailles ${A.width}×${A.height} / ${B.width}×${B.height}`;
       let n = 0, mx = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
-      for (let k = 0; k < A.data.length; k++) if (A.data[k] !== B.data[k]) { n++; mx = Math.max(mx, Math.abs(A.data[k] - B.data[k])); const q = k >> 2, x = q % A.width, y = (q / A.width) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      const hors = (x, y) => !cadre || x < Math.floor(cadre[0]) || x > Math.ceil(cadre[0] + cadre[2]) || y < Math.floor(cadre[1]) || y > Math.ceil(cadre[1] + cadre[3]);
+      for (let k = 0; k < A.data.length; k++) if (A.data[k] !== B.data[k] && hors((k >> 2) % A.width, ((k >> 2) / A.width) | 0)) { n++; mx = Math.max(mx, Math.abs(A.data[k] - B.data[k])); const q = k >> 2, x = q % A.width, y = (q / A.width) | 0; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
       return n ? { n, mx, zone: `zone x ${x0}-${x1}, y ${y0}-${y1}` } : 0;
-    }, [x.toString('base64'), y.toString('base64')]);
+    }, [x.toString('base64'), y.toString('base64'), cadre]);
     // bruit de lissage du navigateur (mesuré entre deux séries « avant » identiques : ≤ 84 valeurs, écart ≤ 32) toléré
-    if (diff === 0) console.log(`OK  ${f} : identique (pixels, géométrie identique)`);
+    if (diff === 0) console.log(`OK  ${f} : identique (pixels, géométrie identique${cadre ? ', hors ligne du vol' : ''})`);
     else if (diff.n <= 200 && diff.mx <= 40) console.log(`OK  ${f} : géométrie identique ; bruit de lissage ${diff.n} valeurs, écart max ${diff.mx}`);
     else { ko++; console.log(`KO  ${f} : ${diff.n} valeurs, écart max ${diff.mx} (${diff.zone})`); }
   }

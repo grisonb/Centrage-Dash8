@@ -21,9 +21,9 @@
 <header class="bar">
   <span class="t"><span class="rev" id="rev-titre"></span></span>
   <span class="vol-haut" id="vol-haut">
-    <input id="trajet" class="yv2 trajet" placeholder="LFxx-LFxx" aria-label="Trajet" maxlength="9" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next">
+    <input id="date" class="yv2 date" placeholder="jj/mm/aa" aria-label="Date" maxlength="8" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
+    <span class="sep">·</span><input id="trajet" class="yv2 trajet" placeholder="LFxx-LFxx" aria-label="Trajet" maxlength="9" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next">
     <span class="sep">· vol</span><input id="vol" class="yv2 court" placeholder="n°" aria-label="Numéro de vol" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
-    <span class="sep">·</span><input id="date" class="yv2 date" placeholder="jj/mm/aa" aria-label="Date" maxlength="8" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
     <span class="sep">·</span><input id="equipage" class="yv2 equipage" placeholder="Équipage" aria-label="Équipage" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
   </span>
   <span class="etapes" id="etapes"><button class="fl" id="et-prec" aria-label="Étape précédente">‹</button><button class="et-txt" id="btn-liste">Étape 1 / 1</button><button class="fl" id="et-suiv" aria-label="Étape suivante">›</button></span>

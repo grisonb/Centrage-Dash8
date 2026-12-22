@@ -578,3 +578,19 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Nom court de l'appli installée (sous l'icône) et titre pour l'écran d'accueil Apple : « Weight & Bal », qui s'affiche
   en entier sous l'icône du téléphone (« Weight & Balance » était coupé : trop large). Le nom complet reste
   « Weight & Balance ». Rien d'autre ne change.
+
+## 22/12/2026 — version 1.34
+
+- Téléphone (iPad et PC inchangés) :
+  - avant de l'avion comme le dessin du tableur / de l'iPad tourné (nez pointu, pare-brise, chevrons du cockpit, double
+    cloison), JS au milieu dans l'axe ;
+  - avion plus étroit : mêmes sièges, allée réduite à la largeur du n° de rang ; ⊕ au bout de chaque rang, à gauche hors
+    du fuselage (même fenêtre qu'en touchant le rang) ; masses des rangs à droite ;
+  - avion à gauche sur 2 lignes, 7 versions en grille 4 × 2 de cases identiques (« Pax / + Tank », « Combi / + Tank ») ;
+  - la ligne du vol et « Étape suivante » reviennent sur la page (plus dans le menu ☰), sur 2 lignes ;
+  - ordre de la page : barre du haut, vol, avion et versions, Carburant, bandeau résultat, pastilles Pax / Cargo, avion
+    dessiné, Max conditions du jour, Masses, Centrage. En défilant, la barre, le bandeau résultat et les pastilles
+    restent collés en haut (environ 180 points, ≤ 25 % de l'écran) ; pastilles plus compactes (détail sur une ligne) ;
+  - barre du haut sur une ligne même avec des n° de vol à 3 chiffres.
+- Tous supports : dans la ligne du vol à l'écran, la date vient avant les aéroports. Impression inchangée.
+- Aucun calcul ne change. Rien côté NAS.

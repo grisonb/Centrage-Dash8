@@ -118,7 +118,9 @@ function rendreVersions() {
     // v1.21 (C114) : data-l = même texte, réservé en gras (invisible) : l'onglet ouvert, écrit en gras, garde la même
     // largeur ; les onglets ont ainsi la même taille et la même place dans les 7 versions.
     const txt = NOM_VERSION[v].replace(' + ', '+');
-    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}" data-l="${txt}">${txt}</button>`;
+    // v1.34 (C155) : téléphone : grille 4 × 2, libellés longs sur 2 lignes (« Pax / + Tank ») ; iPad / PC inchangés
+    const aff = tel() ? NOM_VERSION[v].replace(' + ', '<br>+ ') : txt;
+    return `<button class="chip${v === E.version ? ' on' : ''}${dispo ? '' : ' off'}" data-version="${v}" data-l="${txt}">${aff}</button>`;
   }).join('');
 }
 
@@ -242,6 +244,12 @@ const colonnes = l => l.map(([n, v]) => `<span class="col-d"><i>${n}</i><b>${kg(
 const detailPax = t => [[`${t.a} Ad`, t.a * 85], [`${t.e} Enf`, t.e * 35], ['Bag', t.bag]];
 function pastilles() {
   const d = DEF[E.version], t = totaux(d, charges(E));
+  if (tel()) { // v1.34 (C154) : téléphone : pastilles compactes, détail sur une ligne (« 21 Ad · 0 Enf · Bag 200 kg »)
+    const dc = detailCargo(d, t), txt = l => l.map(([n, v]) => `${nomCourt(n)} ${kg(v)}`).join(' · ');
+    const cg = txt(dc), court = dc.some(([, v]) => v) ? txt(dc.filter(([, v]) => v)) : cg; // court : sans les soutes vides
+    return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${kg(t.paxKg)} kg</b><span class="det det-tel">${t.a} Ad · ${t.e} Enf · Bag ${kg(t.bag)} kg</span></span>`
+      + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span class="det det-tel" data-court="${court}">${cg}</span></span>`;
+  }
   return `<span class="pst pax" id="pst-pax"><b>${t.a + t.e} pax ${kg(t.paxKg)} kg</b><span class="det">${colonnes(detailPax(t))}</span></span>`
     + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span class="det">${colonnes(detailCargo(d, t).map(([n, v]) => [nomCourt(n), v]))}</span></span>`;
 }
@@ -378,24 +386,36 @@ function rendreBandeauTel(c, rouges, hors) {
     + `<button type="button" id="bt-env" class="bt-env${hors.length ? ' hors alerte' : ''}">${hors.length ? '⚠ Hors enveloppe' : '✓ Dans l\'enveloppe'}</button></div>`;
   $('#bt-env').onclick = () => { if (hors.length) $('#verdict').click(); else $('#centrage').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 }
-// v1.31 (C148) : passage iPad ⇄ téléphone : la ligne du vol (terrains, n° de vol, date, équipage) et « Étape suivante »
-// passent en haut du menu ☰ ; le bandeau résultat s'ajoute dans la barre du haut. Rien n'est créé sur iPad / PC.
+// v1.31 (C148) : passage iPad ⇄ téléphone. v1.34 (C156) : la ligne du vol (date, terrains, n° de vol, équipage) et
+// « Étape suivante » sont SUR LA PAGE, dans un bloc à elles en haut (plus dans le menu ☰) ; le bandeau résultat est un
+// bloc de la page, collé sous la barre du haut en défilant (C151, C152, C154 : ordre et blocs collés : app.css).
+// Rien n'est créé ni déplacé sur iPad / PC.
 const PLACE_IPAD = { vol: [$('#vol-haut').parentNode, $('#vol-haut').nextSibling], etape: [$('#btn-etape').parentNode, $('#btn-etape').nextSibling] };
+let suiviHauteurs = null;
 function appliquerTel() {
   const t = tel();
   document.documentElement.classList.toggle('tel', t);
-  if (t && !$('#sec-vol-tel')) {
+  if (t && !$('#tel-vol')) {
     const sec = document.createElement('section');
-    sec.className = 'm-sec'; sec.id = 'sec-vol-tel';
-    sec.innerHTML = '<h4>Vol</h4><div id="tel-vol" class="tel-vol"></div>';
-    $('#menu').prepend(sec);
-    $('#tel-vol').append($('#vol-haut'), $('#btn-etape'));
+    sec.id = 'tel-vol'; sec.className = 'card tel-vol';
+    sec.append($('#vol-haut'), $('#btn-etape'));
+    $('.card.vol').before(sec);
     const bd = document.createElement('div'); bd.id = 'bandeau-tel'; bd.className = 'bandeau-tel';
-    $('header.bar').append(bd);
-  } else if (!t && $('#sec-vol-tel')) {
+    $('.card.vol').before(bd);
+    // hauteurs de la barre et du bandeau : les blocs collés se placent juste dessous
+    const hauteurs = () => {
+      const h = document.documentElement.style;
+      h.setProperty('--h-barre', $('header.bar').offsetHeight + 'px');
+      h.setProperty('--h-bandeau', ($('#bandeau-tel')?.offsetHeight || 0) + 'px');
+    };
+    if (window.ResizeObserver) { suiviHauteurs = new ResizeObserver(hauteurs); suiviHauteurs.observe($('header.bar')); suiviHauteurs.observe(bd); }
+    hauteurs();
+  } else if (!t && $('#tel-vol')) {
     PLACE_IPAD.vol[0].insertBefore($('#vol-haut'), PLACE_IPAD.vol[1]);
     PLACE_IPAD.etape[0].insertBefore($('#btn-etape'), PLACE_IPAD.etape[1]);
-    $('#sec-vol-tel').remove(); $('#bandeau-tel').remove();
+    $('#tel-vol').remove(); $('#bandeau-tel').remove();
+    if (suiviHauteurs) { suiviHauteurs.disconnect(); suiviHauteurs = null; }
+    document.documentElement.style.removeProperty('--h-barre'); document.documentElement.style.removeProperty('--h-bandeau');
     $('#resume').style.fontSize = '';
   }
 }
@@ -1518,7 +1538,17 @@ let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence �
 // s'adaptent : le détail rapetisse d'abord (12 px → 8 px), puis le gros chiffre (20 px → 13 px). Jamais de « … ».
 function ajusterResume() {
   const r = $('#resume'), gap = 5;
-  if (tel()) { r.style.fontSize = ''; r.style.removeProperty('--det'); return; } // v1.31 (C148) : tailles fixes (app.css)
+  if (tel()) { // v1.31 (C148) : tailles fixes (app.css) ; v1.34 (C154) : détail sur UNE ligne, rapetissé s'il le faut
+    r.style.fontSize = ''; r.style.removeProperty('--det');
+    for (const d of r.querySelectorAll('.det-tel')) {
+      d.style.fontSize = ''; d.style.whiteSpace = '';
+      const essayer = min => { for (let t = 11.5; t > min && d.scrollWidth > d.clientWidth + 0.5; t -= 0.5) d.style.fontSize = t - 0.5 + 'px'; };
+      essayer(9.5);
+      if (d.scrollWidth > d.clientWidth + 0.5 && d.dataset.court) { d.textContent = d.dataset.court; d.style.fontSize = ''; essayer(8.5); } // soutes vides retirées
+      if (d.scrollWidth > d.clientWidth + 0.5) d.style.whiteSpace = 'normal'; // jamais coupé : sur 2 lignes en dernier recours
+    }
+    return;
+  }
   // somme des largeurs (le débordement à gauche ne compte pas dans scrollWidth, la bande étant alignée à droite)
   const tient = () => [...r.children].reduce((t, x) => t + x.getBoundingClientRect().width + gap, -gap) <= r.clientWidth + 0.5;
   const det = d => r.style.setProperty('--det', d + 'px');
@@ -1593,7 +1623,9 @@ for (const t of ['contextmenu', 'selectstart']) $('#cabine').addEventListener(t,
 // Rien si une fenêtre, le menu ☰ ou la feuille est ouvert, ni pendant une saisie au clavier. Pas d'étape créée.
 const GLISSE_MIN = 80, GLISSE_SUIVI = 12;
 let glisse = null;
-const pagesGlisse = () => ['.card.vol', '#indispo', '#principal'].map(s => $(s));
+const pagesGlisse = () => (tel() // v1.34 : téléphone : conteneurs aplatis : on fait glisser les blocs qui défilent
+  ? ['#tel-vol', '.ligne-vol .sel', '#versions', '#cabine', '#indispo', '#principal .col > .k', '#masses', '#centrage']
+  : ['.card.vol', '#indispo', '#principal']).flatMap(s => [...document.querySelectorAll(s)]);
 function decaler(x, duree = 0, opacite = 1, courbe = 'ease-out') {
   for (const el of pagesGlisse()) {
     el.style.transition = duree ? `transform ${duree}ms ${courbe}, opacity ${duree}ms ${courbe}` : 'none';
