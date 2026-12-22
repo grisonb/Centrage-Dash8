@@ -58,7 +58,7 @@ const positions = p => p.evaluate(B => B.map(([nom, s]) => { const r = document.
     const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(`${ap.nom} : ${e.message}`));
     await p.goto(s.url); await p.waitForFunction(() => window.__app);
     const H = ap.ctx.viewport.height, Lg = ap.ctx.viewport.width;
-    verif('présentation téléphone, badge v1.34', await p.evaluate(() => [document.documentElement.classList.contains('tel'), document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' ')]), [true, 'v1.34 · Rév. 34']);
+    verif('présentation téléphone, badge ≥ v1.34', await p.evaluate(() => { const m = document.querySelector('#rev-titre').textContent.replace(/\s+/g, ' ').match(/^v1\.(\d+) · Rév\. 34$/); return [document.documentElement.classList.contains('tel'), !!m && Number(m[1]) >= 34]; }), [true, true]);
     await ouvrirCas(p, 'MILAN 79', 'Pax');
     if (CAPT && ap.court === '390') await p.screenshot({ path: path.join(CAPT, 'tel-390-ouverture.png') });
 
@@ -75,7 +75,7 @@ const positions = p => p.evaluate(B => B.map(([nom, s]) => { const r = document.
         dateAvant: l1[0].right <= l1[1].left, ligne1: l1.every(x => Math.abs(x.top - l1[0].top) < 2), ligne2: l2.every(x => Math.abs(x.top - l2[0].top) < 3) && l2[0].top > l1[0].bottom,
         coupe, haut: [...l1, ...l2].every(x => x.height >= 40), clavier: ['date', 'vol'].map(id => document.getElementById(id).inputMode) };
     });
-    verif('vol sur la page (pas dans le menu) ; date avant les aéroports ; 2 lignes ; rien de coupé ; cases ≥ 40 ; clavier numérique (date, n°)', [vol.surPage, vol.dateAvant, vol.ligne1, vol.ligne2, vol.coupe, vol.haut, vol.clavier], [true, true, true, true, [], true, ['numeric', 'numeric']]);
+    verif('vol sur la page (pas dans le menu) ; date avant les aéroports ; 2 lignes (étiquettes depuis la 1.35) ; rien de coupé ; cases ≥ 40 ; clavier numérique (date, n°)', [vol.surPage, vol.dateAvant, vol.ligne1, vol.ligne2, vol.coupe, vol.haut, vol.clavier], [true, true, true, true, [], true, ['numeric', 'numeric']]);
 
     // avion + versions (C155) : grille 4 × 2, cases identiques ; avion à gauche sur 2 lignes
     const gr = await p.evaluate(() => {
@@ -112,15 +112,15 @@ const positions = p => p.evaluate(B => B.map(([nom, s]) => { const r = document.
         const chevron = [...fusel.querySelectorAll('polyline')].map(l => l.getBoundingClientRect());
         const sieges = [...svg.querySelectorAll('[data-k^="siege:"] g')].map(x => x.getBoundingClientRect());
         return { rangs: aisle.length, plus: plus.length,
-          plusDehors: plus.every(g => g.querySelector('circle').getBoundingClientRect().right <= fus.left + 0.5),
+          plusDehors: plus.every(g => { const c = g.querySelector('circle').getBoundingClientRect(); return c.right <= fus.left + 0.5 || c.left >= fus.right - 0.5; }), // v1.35 (C165) : à droite
           plusTouche: plus.every(g => { const r = g.querySelector('rect').getBoundingClientRect(); return r.width >= 40 && r.height >= 34; }),
           plusAligne: plus.every((g, i) => { const c = g.querySelector('circle').getBoundingClientRect(), t = aisle[i].getBoundingClientRect(); return Math.abs((c.top + c.bottom) / 2 - (t.top + t.bottom) / 2) < 12; }),
           jsAxe: aisle.length ? Math.abs((seat.left + seat.right) / 2 - (aisle[0].getBoundingClientRect().left + aisle[0].getBoundingClientRect().right) / 2) < 1.5 : null,
-          jsEntre: seat.top > Math.max(...chevron.map(r => r.top)) && seat.bottom < lignes[0],
+          jsEntre: seat.top > Math.max(...chevron.map(r => r.top)) && seat.bottom < lignes[lignes.length - 2], // v1.35 : cloison = 2 traits du bas (radôme au-dessus)
           seatW: Math.round(sieges[0]?.width || 0), large: document.documentElement.scrollWidth <= innerWidth };
       });
       if (!d) { vrai(`${ind} ${v} : dessin vertical`, false); continue; }
-      verif(`${ind} ${v} : un ⊕ par rang, à gauche hors du fuselage, aligné sur son rang, zone ≥ 40 × 34 ; JS au milieu (axe), entre cockpit et cloison ; pas de défilement horizontal`,
+      verif(`${ind} ${v} : un ⊕ par rang, hors du fuselage (à droite depuis la 1.35), aligné sur son rang, zone ≥ 40 × 34 ; JS au milieu (axe), entre cockpit et cloison ; pas de défilement horizontal`,
         [d.plus === d.rangs, d.plusDehors, d.plusAligne, d.plusTouche, d.jsAxe ?? true, d.jsEntre, d.large], [true, true, true, true, true, true, true]);
       // ⊕ : même fenêtre que le toucher du rang (premier, zone hélice, dernier)
       const idx = [...new Set([0, Math.floor(d.rangs / 2), d.rangs - 1])].filter(i => i >= 0 && d.rangs);

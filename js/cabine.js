@@ -43,13 +43,54 @@ const H = h => r1(h * K);                           // hauteur étirée
 const P = d => d.replace(/(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/g, (_, x, y) => `${x},${Y(Number(y))}`); // tracé étiré
 let FH = Y(30), FB = Y(250);                        // haut et bas du fuselage (28 et 402)
 
+// v1.35 (C158 à C163) : nez d'après le tableur : ogive pointue, trait en travers près de la pointe (radôme), pare-brise
+// en V (chevron extérieur + chevron intérieur, trait au milieu et à chaque bout = 2 vitres), vitres latérales (2 traits
+// droits vers un petit rectangle contre la cloison), double cloison. Deux nez dans le dessin : court (iPad, maquette v5,
+// pointe à la même place qu'avant) et long (PC, maquette « nez long » v2) ; le long n'est montré que s'il tient dans la
+// place libre à gauche, sans réduire l'avion (voir app.js, allongerNez) : la cabine et le JS ne bougent pas.
+// Formes en coordonnées réduites : u = distance à la cloison, v = écart à l'axe, en demi-hauteurs de fuselage.
+const NEZ = {
+  court: { // maquette iPad v5
+    bord: [[0.778, -1], [1.481, -0.622], [1.676, 0]], radome: 1.384,
+    ext: [[0.649, -0.670], [1.168, 0]], int: [[0.432, -0.476], [0.8, 0]],
+    lat: [[0.195, -0.935], [0.195, -0.816]], rect: [0.195, -0.935, 0.076, 0.119] },
+  long: { // maquette PC « nez long » v2
+    bord: [[1.2, -1], [2.25, -0.62], [2.516, 0]], radome: 2.083,
+    ext: [[0.982, -0.668], [1.758, 0]], int: [[0.661, -0.477], [1.209, 0]],
+    lat: [[0.307, -0.935], [0.191, -0.820]], rect: [0.191, -0.935, 0.116, 0.115] },
+};
+export const NEZ_LONG_EN_PLUS = 192;               // unités ajoutées à gauche (et à droite, vide) pour le nez long
+function dessinNez(type) {
+  const f = NEZ[type], hh = (FB - FH) / 2, x0 = 290;
+  // nez court : pointe à x 12 comme avant (forme v5 tassée en longueur s'il le faut) ; nez long : pointe à x 12 - 192
+  const k = type === 'court' ? Math.min(1, (x0 - 12) / (f.bord[2][0] * hh)) : (x0 - 12 + NEZ_LONG_EN_PLUS) / (f.bord[2][0] * hh);
+  const X = u => r1(x0 - u * hh * k), Yv = v => r1(C + v * hh);
+  const pt = ([u, v], s = 1) => `${X(u)},${Yv(v * s)}`;
+  const [c1, c2, tip] = f.bord;
+  const contour = `M${x0},${FH} C${pt(c1)} ${pt(c2)} ${pt(tip)} C${pt(c2, -1)} ${pt(c1, -1)} ${x0},${FB} Z`;
+  // radôme : point du contour à u = radome (Bézier : recherche simple)
+  const bz = t => { const q = [[0, -1], c1, c2, tip], m = 1 - t; return [0, 1].map(i => m * m * m * q[0][i] + 3 * m * m * t * q[1][i] + 3 * m * t * t * q[2][i] + t * t * t * q[3][i]); };
+  let vr = -0.5, best = 9;
+  for (let i = 0; i <= 400; i++) { const [u, v] = bz(i / 400); if (Math.abs(u - f.radome) < best) { best = Math.abs(u - f.radome); vr = v; } }
+  let t = `<path d="${contour}" fill="#fff"/><line x1="${X(f.radome)}" y1="${Yv(vr)}" x2="${X(f.radome)}" y2="${Yv(-vr)}" stroke-width="1.5"/>`;
+  for (const [bout, pointe] of [f.ext, f.int]) t += `<polyline points="${pt(bout)} ${pt(pointe)} ${pt(bout, -1)}" stroke-width="2"/>`;
+  t += `<line x1="${X(f.ext[1][0])}" y1="${C}" x2="${X(f.int[1][0])}" y2="${C}" stroke-width="1.5"/>`;
+  for (const s of [1, -1]) {
+    t += `<line x1="${X(f.ext[0][0])}" y1="${Yv(f.ext[0][1] * s)}" x2="${X(f.int[0][0])}" y2="${Yv(f.int[0][1] * s)}" stroke-width="1.5"/>`;
+    t += `<line x1="${X(f.ext[0][0])}" y1="${Yv(f.ext[0][1] * s)}" x2="${X(f.lat[0][0])}" y2="${Yv(f.lat[0][1] * s)}" stroke-width="1.5"/>`;
+    t += `<line x1="${X(f.int[0][0])}" y1="${Yv(f.int[0][1] * s)}" x2="${X(f.lat[1][0])}" y2="${Yv(f.lat[1][1] * s)}" stroke-width="1.5"/>`;
+    const [ru, rv, rl, rh] = f.rect, ya = Yv(rv * s), yb = Yv((rv + rh) * s);
+    t += `<rect x="${X(ru)}" y="${Math.min(ya, yb)}" width="${r1(rl * hh * k)}" height="${r1(Math.abs(yb - ya))}" fill="#fff" stroke-width="1.4"/>`;
+  }
+  return `<g class="nez nez-${type}"${type === 'long' ? ' display="none"' : ''}>${t}</g>`;
+}
+
 function fuselage() {
   const ligne = (x, l) => `<line x1="${x}" y1="${FH}" x2="${x}" y2="${FB}"${l ? ` stroke-width="${l}"` : ''}/>`;
   return `<g fill="none" stroke="${L}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-<path d="${P('M290,30 L1930,30 C2010,34 2070,50 2095,80 C2112,110 2112,170 2095,200 C2070,230 2010,246 1930,250 L290,250 C190,250 70,215 12,140 C70,65 190,30 290,30 Z')}" fill="#fff"/>
+<path d="${P('M290,30 L1930,30 C2010,34 2070,50 2095,80 C2112,110 2112,170 2095,200 C2070,230 2010,246 1930,250 L290,250')}" fill="#fff"/>
+${dessinNez('court')}${dessinNez('long')}
 ${ligne(290)}${ligne(300, 1.5)}
-<path d="${P('M270,48 L205,62 L150,140 L205,218 L270,232')}"/><path d="${P('M285,60 L225,72 L180,140 L225,208 L285,220')}" stroke-width="1.5"/>
-<path d="${P('M60,140 C90,100 130,75 170,64')}" stroke-width="1.5"/><path d="${P('M60,140 C90,180 130,205 170,216')}" stroke-width="1.5"/>
 ${ligne(1795)}${ligne(1805, 1.5)}
 <path d="${P('M1810,48 L1930,48 L1930,232 L1810,232')}" stroke-width="1.5"/><path d="${P('M1930,62 L2050,88 L2050,192 L1930,218')}" stroke-width="1.5"/></g>`;
 }

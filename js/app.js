@@ -5,7 +5,7 @@ import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
-import { svgCabine, siegeMini, SERRE_MAX, hauteurVue } from './cabine.js';
+import { svgCabine, siegeMini, SERRE_MAX, hauteurVue, NEZ_LONG_EN_PLUS } from './cabine.js';
 import { svgCabineTelephone } from './cabine-telephone.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import {
@@ -398,8 +398,11 @@ function appliquerTel() {
   if (t && !$('#tel-vol')) {
     const sec = document.createElement('section');
     sec.id = 'tel-vol'; sec.className = 'card tel-vol';
+    // v1.35 (C164) : petites étiquettes au-dessus des cases (téléphone seulement)
+    sec.innerHTML = '<span class="tv-l tv-date">Date</span><span class="tv-l tv-trajet">Terrains</span><span class="tv-l tv-vol">N° vol</span><span class="tv-l tv-equipage">Équipage</span>';
     sec.append($('#vol-haut'), $('#btn-etape'));
     $('.card.vol').before(sec);
+    $('#equipage').dataset.ph = $('#equipage').placeholder; $('#equipage').placeholder = 'Trigrammes'; // v1.35 (C164)
     const bd = document.createElement('div'); bd.id = 'bandeau-tel'; bd.className = 'bandeau-tel';
     $('.card.vol').before(bd);
     // hauteurs de la barre et du bandeau : les blocs collés se placent juste dessous
@@ -414,6 +417,7 @@ function appliquerTel() {
     PLACE_IPAD.vol[0].insertBefore($('#vol-haut'), PLACE_IPAD.vol[1]);
     PLACE_IPAD.etape[0].insertBefore($('#btn-etape'), PLACE_IPAD.etape[1]);
     $('#tel-vol').remove(); $('#bandeau-tel').remove();
+    if ($('#equipage').dataset.ph) { $('#equipage').placeholder = $('#equipage').dataset.ph; delete $('#equipage').dataset.ph; }
     if (suiviHauteurs) { suiviHauteurs.disconnect(); suiviHauteurs = null; }
     document.documentElement.style.removeProperty('--h-barre'); document.documentElement.style.removeProperty('--h-bandeau');
     $('#resume').style.fontSize = '';
@@ -449,6 +453,7 @@ function ajusterAvion() {
   let svg = $('#cabine svg');
   if (!svg) return;
   if (tel()) { svg.style.maxHeight = ''; return; } // v1.31 (C148) : téléphone : la page défile, l'avion garde sa taille
+  allongerNez(svg, false); // v1.35 : mesures faites avec le nez court
   svg.style.maxHeight = '';
   const echelle = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width; // points par unité du dessin
   if (!(echelle > 0)) return;
@@ -460,6 +465,23 @@ function ajusterAvion() {
   if (serre !== serreAvion) { dessinerCabine(serre); svg = $('#cabine svg'); }
   const exces = excesPage();
   if (exces > 0) svg.style.maxHeight = Math.max(140, Math.floor(svg.getBoundingClientRect().height - exces)) + 'px';
+  allongerNez(svg, true);
+}
+// v1.35 (C161 à C163) : nez long (PC) seulement s'il tient dans la place libre à gauche du dessin, à la MÊME échelle :
+// le cadre du dessin est élargi des deux côtés d'autant (le dessin reste centré : la cabine et le JS ne bougent pas, la
+// hauteur ne change pas). Sinon (iPad 1080 × 810 : le dessin occupe déjà toute la largeur) : nez court.
+function allongerNez(svg, essayer) {
+  const vb = svg.viewBox.baseVal, N = NEZ_LONG_EN_PLUS;
+  if (svg.dataset.nez === 'long') { svg.setAttribute('viewBox', `${vb.x + N} ${vb.y} ${vb.width - 2 * N} ${vb.height}`); }
+  svg.dataset.nez = 'court';
+  const court = svg.querySelector('.nez-court'), long = svg.querySelector('.nez-long');
+  if (court) court.removeAttribute('display'); if (long) long.setAttribute('display', 'none');
+  if (!essayer || !court || !long) return;
+  const r = svg.getBoundingClientRect(), b = svg.viewBox.baseVal;
+  const echelle = Math.min(r.width / b.width, r.height / b.height);
+  if (!(echelle > 0) || r.width / echelle - b.width < 2 * N - 0.5) return; // pas assez de place libre
+  svg.setAttribute('viewBox', `${b.x - N} ${b.y} ${b.width + 2 * N} ${b.height}`);
+  svg.dataset.nez = 'long'; court.setAttribute('display', 'none'); long.removeAttribute('display');
 }
 let ajustement = 0;
 function reajusterAvion() { cancelAnimationFrame(ajustement); ajustement = requestAnimationFrame(() => { if (R && R.ok) ajusterAvion(); }); }

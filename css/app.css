@@ -866,3 +866,27 @@ html.tel #resume { padding: 2px 6px 4px; }
 html.tel #resume .pst { padding: 1px 6px 2px; }
 html.tel #resume .pst > b { font-size: 14.5px; }
 html.tel .bt-m b, html.tel .bt-mac b { font-size: 16.5px; }
+
+/* v1.35 (C166) : téléphone : les blocs collés (barre, résultat, pastilles) restent SOUS le voile et les fenêtres (voile 20,
+   fenêtre 21, menu 22) : une fenêtre s'ouvre toujours entière, titre visible ; trop haute, elle défile à l'intérieur et
+   ses boutons du bas (Vider le rang, Annuler, OK…) restent visibles. */
+html.tel .bar { z-index: 9; }
+html.tel #bandeau-tel { z-index: 8; }
+html.tel #resume { z-index: 7; }
+html.tel .fenetre .actions { position: sticky; bottom: -10px; z-index: 2; background: #fff; margin-bottom: -10px; padding-bottom: 10px; padding-top: 8px; }
+
+/* v1.35 (C164) : téléphone : ligne du vol avec une petite étiquette au-dessus de chaque case, sans « · » ni « vol » :
+   ligne 1 : Date | Terrains | N° vol (toute la largeur, Terrains la plus large) ; ligne 2 : Équipage + « Étape suivante »,
+   bords alignés sur la ligne 1. */
+html.tel #tel-vol { display: grid; grid-template-columns: 0.95fr 0.9fr 0.65fr 0.6fr; grid-template-rows: auto 42px auto 44px; gap: 2px 6px; align-items: end; padding: 6px 8px 8px; }
+html.tel #tel-vol::after { content: none; }
+html.tel #tel-vol .sep { display: none; }
+html.tel #tel-vol .tv-l { font-size: 11.5px; font-weight: 700; color: #56657a; padding: 0 0 1px 4px; white-space: nowrap; }
+html.tel #tel-vol .tv-date { grid-area: 1 / 1; } html.tel #tel-vol .tv-trajet { grid-area: 1 / 2 / 2 / 4; } html.tel #tel-vol .tv-vol { grid-area: 1 / 4; }
+html.tel #tel-vol .tv-equipage { grid-area: 3 / 1 / 4 / 3; padding-top: 4px; }
+html.tel #tel-vol #date { grid-area: 2 / 1; } html.tel #tel-vol #trajet { grid-area: 2 / 2 / 3 / 4; } html.tel #tel-vol #vol { grid-area: 2 / 4; }
+html.tel #tel-vol #equipage { grid-area: 4 / 1 / 5 / 3; } html.tel #tel-vol #btn-etape { grid-area: 4 / 3 / 5 / 5; }
+html.tel #tel-vol .yv2, html.tel #tel-vol #btn-etape { width: 100% !important; min-width: 0; height: 100%; box-sizing: border-box; margin: 0; justify-self: stretch; }
+html.tel #tel-vol #date, html.tel #tel-vol #trajet, html.tel #tel-vol #vol { text-align: center; padding-left: 2px; padding-right: 2px; }
+html.tel #tel-vol #equipage { padding-left: 10px; text-align: left; }
+html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 15px; }

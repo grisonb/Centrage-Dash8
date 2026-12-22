@@ -594,3 +594,18 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   - barre du haut sur une ligne même avec des n° de vol à 3 chiffres.
 - Tous supports : dans la ligne du vol à l'écran, la date vient avant les aéroports. Impression inchangée.
 - Aucun calcul ne change. Rien côté NAS.
+
+## 22/12/2026 — version 1.35
+
+- Nez de l'avion d'après le tableur, sur tous les supports : ogive pointue, trait en travers près de la pointe, pare-brise
+  en V (2 vitres), vitres latérales (traits droits vers un petit rectangle contre la cloison), double cloison.
+  - Téléphone : dessin v9 (vertical, nez en haut), JS au milieu.
+  - PC : nez long quand il tient dans la place libre à gauche du dessin, sans réduire l'avion ; sinon nez court.
+  - iPad : nez court (le dessin occupe déjà la largeur). La cabine et le JS ne bougent pas.
+- Téléphone :
+  - ligne du vol avec une petite étiquette au-dessus de chaque case (Date, Terrains, N° vol, Équipage), sans « · » ;
+    ligne 1 : Date | Terrains | N° vol ; ligne 2 : Équipage + « Étape suivante », bords alignés ;
+  - ⊕ à droite de chaque rang ; masses des rangs et « zone hélice » à gauche ;
+  - correction : les fenêtres (rang, soutes, claviers, menu…) passaient sous la barre du haut collée ; elles s'ouvrent
+    désormais entières, au-dessus de tout, et leurs boutons du bas restent visibles.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

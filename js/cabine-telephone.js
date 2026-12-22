@@ -7,6 +7,9 @@
 // v1.34 (C150, C153) : avant de l'avion comme le dessin du tableur / de l'iPad tourné (nez pointu, pare-brise, chevrons du
 // cockpit, double cloison), JS au milieu dans l'axe ; avion plus étroit : mêmes sièges, allée réduite (n° de rang) ;
 // ⊕ au bout de chaque rang, à gauche hors du fuselage (même effet qu'au toucher du ⊕ de l'iPad : fenêtre du rang).
+// v1.35 (C158 à C160) : nez du tableur (dessin v9) : ogive, radôme, pare-brise en V (2 vitres), vitres latérales en traits
+// droits vers un petit rectangle contre la cloison, double cloison ; JS au milieu dans l'axe.
+// v1.35 (C165) : ⊕ à DROITE de chaque rang (hors du fuselage) ; masses des rangs et « zone hélice » à GAUCHE.
 import { DEF } from './etat.js';
 
 const L = '#2b3440';
@@ -18,10 +21,13 @@ const SL = 50, SH = 40, PAS = 46;          // siège (dossier compris) ; pas ent
 // colonnes des sièges (bord gauche) : paire de gauche (= bas de l'iPad), allée, paire de droite (= haut de l'iPad)
 // v1.34 : allée de 38 (n° de rang), écart de 6 entre les deux sièges d'une paire ; ⊕ à gauche (0 à 48), masses à droite
 const ALLEE = 38, ECART = 6;
-const XG2 = 62, XG1 = XG2 + SL + ECART, AXE = XG1 + SL + ALLEE / 2, XD1 = AXE + ALLEE / 2, XD2 = XD1 + SL + ECART;
+const XG2 = 64, XG1 = XG2 + SL + ECART, AXE = XG1 + SL + ALLEE / 2, XD1 = AXE + ALLEE / 2, XD2 = XD1 + SL + ECART;
 const X0 = XG2 - 10, X1 = XD2 + SL + 10;    // parois du fuselage
-const PLUS_L = 48;                          // zone du ⊕ (de 0 à 48), centre à 24
-const T = v => AXE + v * (X1 - AXE) / 148;  // mise à l'échelle des formes du dessin de référence (demi-largeur 148)
+const PLUS_X = X1 + 2, PLUS_L = LARGEUR - PLUS_X; // v1.35 : zone du ⊕ à droite (326 à 380)
+const r1 = v => Math.round(v * 10) / 10;
+// v1.35 : points du nez du dessin v9 (v : écart à l'axe, u : profondeur depuis la pointe), mis à l'échelle du fuselage
+const NZS = (X1 - AXE) / 119;               // demi-largeur du fuselage du dessin v9 : 119
+const NZ = (v, u) => ({ x: r1(AXE + v * 0.517 * NZS), y: r1((6 + u * 0.45) * NZS) });
 // ordre des sièges d'un rang comme sur l'iPad (haut extérieur, haut intérieur, bas intérieur, bas extérieur)
 const COLS = { 4: [XD2, XD1, XG1, XG2], 2: [XG1, XG2], 1: [XG2] };
 
@@ -61,10 +67,10 @@ export function svgCabineTelephone(v, ch, c, rouges, sieges) {
   const g = [];
 
   // Cockpit et JS (CO) : près de l'axe, tourné vers l'avant
-  // v1.34 (C150) : JS au milieu, dans l'axe, entre le cockpit (chevrons) et la double cloison
-  const CK = 268;                                    // double cloison cockpit / cabine (traits à CK - 6 et CK)
+  // v1.34 (C150) : JS au milieu, dans l'axe ; v1.35 : nez du dessin v9 (cloison plus bas : CK)
+  const CK = Math.round(NZ(0, 608).y + 37);           // double cloison cockpit / cabine (traits à CK - 6 et CK)
   const co = val(d.co.A) ? 'A' : val(d.co.E) ? 'E' : 'v';
-  const yJS = 192;
+  const yJS = Math.round(NZ(0, 560).y - SH / 2);
   g.push(`<g data-k="co" class="touche" data-etat="${co}"><rect x="${AXE - 60}" y="${yJS - 8}" width="120" height="${CK - 6 - yJS + 6}" fill="transparent"/>${siege(AXE - SL / 2, yJS, co, false)}` +
     `<text x="${AXE}" y="${yJS + SH + 14}" font-size="12" text-anchor="middle" font-weight="800" fill="#1d3fa8">JS</text>${cadreRouge(rouge(d.co.A.slice(1)), AXE - SL / 2, yJS, SL, SH)}</g>`);
 
@@ -109,14 +115,15 @@ export function svgCabineTelephone(v, ch, c, rouges, sieges) {
       `<text x="${AXE}" y="${y0 + 29}" font-size="18" text-anchor="middle" font-weight="800" fill="${L}">${nom}</text></g>`;
     // v1.34 (C153) : ⊕ au bout du rang, à gauche hors du fuselage (iPad : ⊕ sous le rang) : même toucher (fenêtre du rang)
     const yc = y0 + PAS / 2;
-    s += `<g data-k="rang:${i}" class="touche plus"><rect x="0" y="${y0}" width="${PLUS_L}" height="${PAS}" fill="transparent"/>` +
-      `<circle cx="${PLUS_L / 2}" cy="${yc}" r="13" fill="#fff" stroke="#1d5fd1" stroke-width="2.4"/>` +
-      `<path d="M${PLUS_L / 2 - 7},${yc} h14 M${PLUS_L / 2},${yc - 7} v14" stroke="#1d5fd1" stroke-width="2.6" stroke-linecap="round"/></g>`;
+    const pc = PLUS_X + PLUS_L / 2;
+    s += `<g data-k="rang:${i}" class="touche plus"><rect x="${PLUS_X}" y="${y0}" width="${PLUS_L}" height="${PAS}" fill="transparent"/>` +
+      `<circle cx="${pc}" cy="${yc}" r="13" fill="#fff" stroke="#1d5fd1" stroke-width="2.4"/>` +
+      `<path d="M${pc - 7},${yc} h14 M${pc},${yc - 7} v14" stroke="#1d5fd1" stroke-width="2.6" stroke-linecap="round"/></g>`;
     const helice = d.helice === i;
     if (b > 0) {
       const t = `${kg(b)} kg`;
-      s += `<g data-k="rang:${i}" class="touche masse"><rect x="${X1 + 2}" y="${y0}" width="${LARGEUR - X1 - 2}" height="${PAS}" fill="transparent"/>` +
-        `<text ${cargo ? '' : `data-bagages="${b}" `}pointer-events="none" x="${X1 + 5}" y="${y0 + (helice ? 41 : 27)}" font-size="12" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
+      s += `<g data-k="rang:${i}" class="touche masse"><rect x="0" y="${y0}" width="${X0 - 2}" height="${PAS}" fill="transparent"/>` +
+        `<text ${cargo ? '' : `data-bagages="${b}" `}pointer-events="none" text-anchor="end" x="${X0 - 4}" y="${y0 + (helice ? 41 : 27)}" font-size="12" fill="#8a5a2b" font-weight="800">${t}</text></g>`;
     }
     if (rouge(rg.r)) s += `<rect x="${XG2 - 5}" y="${y0 + 0.5}" width="${XD2 + SL - XG2 + 10}" height="${PAS - 1}" rx="7" fill="none" stroke="#c4161c" stroke-width="4" pointer-events="none"/>`;
     g.push(s);
@@ -125,7 +132,7 @@ export function svgCabineTelephone(v, ch, c, rouges, sieges) {
   if (d.helice !== undefined && nR) {
     const y0 = yR + d.helice * PAS;
     for (const x of [XG2, XD1]) g.push(`<rect x="${x - 4}" y="${y0 + 0.5}" width="${XG1 - XG2 + SL + 8}" height="${PAS - 1}" rx="6" fill="none" stroke="#d11" stroke-width="2.2" stroke-dasharray="6 4" pointer-events="none"/>`);
-    g.push(`<text class="helice" x="${X1 + 5}" y="${y0 + 14}" font-size="11" fill="#d11" font-weight="800" pointer-events="none">zone</text><text class="helice" x="${X1 + 5}" y="${y0 + 27}" font-size="11" fill="#d11" font-weight="800" pointer-events="none">hélice</text>`);
+    g.push(`<text class="helice" text-anchor="end" x="${X0 - 4}" y="${y0 + 14}" font-size="11" fill="#d11" font-weight="800" pointer-events="none">zone</text><text class="helice" text-anchor="end" x="${X0 - 4}" y="${y0 + 27}" font-size="11" fill="#d11" font-weight="800" pointer-events="none">hélice</text>`);
   }
   y = yR + nR * PAS + (nR ? 6 : 0);
 
@@ -179,13 +186,24 @@ export function svgCabineTelephone(v, ch, c, rouges, sieges) {
 
   // Fuselage (dessiné en premier) : nez arrondi, côtés droits, queue qui se rétrécit après CPT 3
   const q = yC + 12 + h3 + 4;
-  // v1.34 (C150) : nez pointu (dessin du tableur / de l'iPad tourné) : pare-brise (trait fin), chevron épais puis chevron fin
-  // du cockpit, double cloison cockpit / cabine
+  // v1.35 (C158 à C160) : nez du dessin v9 (mis à l'échelle du fuselage) : ogive, radôme, pare-brise en V (2 vitres),
+  // vitres latérales en traits droits vers un petit rectangle contre la cloison, double cloison
+  const o = NZ(0, 0), b1 = [X0, NZ(0, 330).y], b2 = [r1(AXE - 58 * NZS), NZ(0, 40).y];
+  const pts = (...l) => l.map(p => `${p.x},${p.y}`).join(' ');
+  const ov = NZ(0, 255), ou = NZ(-160, 405), ol = NZ(160, 405), iv = NZ(0, 370), iu = NZ(-130, 495), il = NZ(130, 495);
+  const s1 = NZ(-214, 598), s2 = NZ(-178, 608), s3 = NZ(214, 598), s4 = NZ(178, 608);
+  // radôme : trait en travers à la hauteur NZ(0, 102) (d'après la Bézier du contour)
+  const yRad = NZ(0, 102).y; let xR = X0;
+  for (let i = 0; i <= 400; i++) { const t = i / 400, m = 1 - t, x = m * m * m * X0 + 3 * m * m * t * b1[0] + 3 * m * t * t * b2[0] + t * t * t * o.x, y = m * m * m * (CK - 6) + 3 * m * m * t * b1[1] + 3 * m * t * t * b2[1] + t * t * t * o.y; if (y <= yRad) { xR = x; break; } }
   const fus = `<g fill="none" stroke="${L}" stroke-width="2.5" stroke-linejoin="round">` +
-    `<path d="M${X0},${CK} C${X0},150 ${T(-75)},50 ${AXE},6 C${T(75)},50 ${X1},150 ${X1},${CK} L${X1},${q} L${XD2 + 6},${fin} L${XG1 - 6},${fin} L${X0},${q} Z" fill="#fff"/>` +
-    `<path d="M${T(-104)},146 Q${T(-70)},80 ${AXE},50 Q${T(70)},80 ${T(104)},146" stroke="#555" stroke-width="1.3"/>` +
-    `<polyline points="${T(-124)},238 ${T(-104)},178 ${AXE},134 ${T(104)},178 ${T(124)},238"/>` +
-    `<polyline points="${T(-96)},242 ${T(-88)},194 ${AXE},158 ${T(88)},194 ${T(96)},242" stroke="#555" stroke-width="1.3"/>` +
+    `<path d="M${X0},${CK - 6} C${b1[0]},${b1[1]} ${b2[0]},${b2[1]} ${o.x},${o.y} C${2 * AXE - b2[0]},${b2[1]} ${X1},${b1[1]} ${X1},${CK - 6} L${X1},${q} L${XD2 + 6},${fin} L${XG1 - 6},${fin} L${X0},${q} Z" fill="#fff"/>` +
+    `<line x1="${r1(xR)}" y1="${yRad}" x2="${r1(2 * AXE - xR)}" y2="${yRad}" stroke-width="1.5"/>` +
+    `<polyline points="${pts(ou, ov, ol)}" stroke-width="1.8"/><polyline points="${pts(iu, iv, il)}" stroke-width="1.8"/>` +
+    `<line x1="${ov.x}" y1="${ov.y}" x2="${iv.x}" y2="${iv.y}" stroke-width="1.5"/>` +
+    `<line x1="${ou.x}" y1="${ou.y}" x2="${iu.x}" y2="${iu.y}" stroke-width="1.5"/><line x1="${ol.x}" y1="${ol.y}" x2="${il.x}" y2="${il.y}" stroke-width="1.5"/>` +
+    `<line x1="${ou.x}" y1="${ou.y}" x2="${s1.x}" y2="${s1.y}" stroke-width="1.5"/><line x1="${iu.x}" y1="${iu.y}" x2="${s2.x}" y2="${s2.y}" stroke-width="1.5"/>` +
+    `<line x1="${ol.x}" y1="${ol.y}" x2="${s3.x}" y2="${s3.y}" stroke-width="1.5"/><line x1="${il.x}" y1="${il.y}" x2="${s4.x}" y2="${s4.y}" stroke-width="1.5"/>` +
+    `<rect x="${s1.x}" y="${s1.y}" width="${r1(s2.x - s1.x)}" height="${r1(7 * NZS)}" fill="#fff" stroke-width="1.3"/><rect x="${s4.x}" y="${s3.y}" width="${r1(s3.x - s4.x)}" height="${r1(7 * NZS)}" fill="#fff" stroke-width="1.3"/>` +
     `<line x1="${X0 + 1}" y1="${CK - 6}" x2="${X1 - 1}" y2="${CK - 6}" stroke-width="2"/><line x1="${X0 + 1}" y1="${CK}" x2="${X1 - 1}" y2="${CK}" stroke-width="1.3"/></g>`;
   return `<svg viewBox="0 0 ${LARGEUR} ${HAUT}" class="cabine cabine-tel" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Helvetica,Arial">${fus}${g.join('')}</svg>`;
 }
