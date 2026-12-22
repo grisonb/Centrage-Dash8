@@ -5,7 +5,7 @@ import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
 import { pageSVG, documentPDF, polices } from './rendu.js';
 import { dessinImage } from './dessins-avion.js';
-import { svgCabine, siegeMini, SERRE_MAX, hauteurVue, NEZ_LONG_EN_PLUS } from './cabine.js';
+import { svgCabine, siegeMini, SERRE_MAX, hauteurVue, NEZ_LONG_EN_PLUS, NEZ_LONG_MIN, nezLong } from './cabine.js';
 import { svgCabineTelephone } from './cabine-telephone.js';
 import { enveloppe, controleEnveloppe, svgEnveloppe } from './enveloppe.js';
 import {
@@ -467,21 +467,26 @@ function ajusterAvion() {
   if (exces > 0) svg.style.maxHeight = Math.max(140, Math.floor(svg.getBoundingClientRect().height - exces)) + 'px';
   allongerNez(svg, true);
 }
-// v1.35 (C161 à C163) : nez long (PC) seulement s'il tient dans la place libre à gauche du dessin, à la MÊME échelle :
-// le cadre du dessin est élargi des deux côtés d'autant (le dessin reste centré : la cabine et le JS ne bougent pas, la
-// hauteur ne change pas). Sinon (iPad 1080 × 810 : le dessin occupe déjà toute la largeur) : nez court.
+// v1.35 (C161 à C163, C167) : nez long (PC) dans la place libre à gauche du dessin, à la MÊME échelle : le cadre du dessin
+// est élargi d'autant des deux côtés (le dessin reste centré : la cabine et le JS ne bougent pas, la hauteur ne change pas).
+// Le nez s'allonge selon la place (jusqu'à NEZ_LONG_EN_PLUS) ; nez court sur écran tactile (iPad) et quand il n'y a pas
+// assez de place (PC dont la page est assez haute pour que l'avion remplisse toute la largeur).
 function allongerNez(svg, essayer) {
-  const vb = svg.viewBox.baseVal, N = NEZ_LONG_EN_PLUS;
-  if (svg.dataset.nez === 'long') { svg.setAttribute('viewBox', `${vb.x + N} ${vb.y} ${vb.width - 2 * N} ${vb.height}`); }
-  svg.dataset.nez = 'court';
+  const vb = svg.viewBox.baseVal, N = Number(svg.dataset.nezPlus) || 0;
+  if (N) svg.setAttribute('viewBox', `${vb.x + N} ${vb.y} ${vb.width - 2 * N} ${vb.height}`);
+  delete svg.dataset.nezPlus; svg.dataset.nez = 'court';
   const court = svg.querySelector('.nez-court'), long = svg.querySelector('.nez-long');
   if (court) court.removeAttribute('display'); if (long) long.setAttribute('display', 'none');
   if (!essayer || !court || !long) return;
+  if (matchMedia('(pointer: coarse)').matches) return; // écran tactile (iPad) : toujours le nez court
   const r = svg.getBoundingClientRect(), b = svg.viewBox.baseVal;
   const echelle = Math.min(r.width / b.width, r.height / b.height);
-  if (!(echelle > 0) || r.width / echelle - b.width < 2 * N - 0.5) return; // pas assez de place libre
-  svg.setAttribute('viewBox', `${b.x - N} ${b.y} ${b.width + 2 * N} ${b.height}`);
-  svg.dataset.nez = 'long'; court.setAttribute('display', 'none'); long.removeAttribute('display');
+  if (!(echelle > 0)) return;
+  const plus = Math.min(NEZ_LONG_EN_PLUS, Math.floor((r.width / echelle - b.width) / 2 - 1)); // place libre de chaque côté
+  if (plus < NEZ_LONG_MIN) return;
+  svg.setAttribute('viewBox', `${b.x - plus} ${b.y} ${b.width + 2 * plus} ${b.height}`);
+  if (long.dataset.plus !== String(plus)) { long.innerHTML = nezLong(plus); long.dataset.plus = plus; }
+  svg.dataset.nezPlus = plus; svg.dataset.nez = 'long'; court.setAttribute('display', 'none'); long.removeAttribute('display');
 }
 let ajustement = 0;
 function reajusterAvion() { cancelAnimationFrame(ajustement); ajustement = requestAnimationFrame(() => { if (R && R.ok) ajusterAvion(); }); }

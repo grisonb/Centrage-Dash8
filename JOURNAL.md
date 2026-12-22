@@ -600,7 +600,8 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Nez de l'avion d'après le tableur, sur tous les supports : ogive pointue, trait en travers près de la pointe, pare-brise
   en V (2 vitres), vitres latérales (traits droits vers un petit rectangle contre la cloison), double cloison.
   - Téléphone : dessin v9 (vertical, nez en haut), JS au milieu.
-  - PC : nez long quand il tient dans la place libre à gauche du dessin, sans réduire l'avion ; sinon nez court.
+  - PC : nez long dans la place libre à gauche du dessin, allongé selon la place (fenêtre Chrome agrandie : nez long
+    complet), sans réduire ni déplacer l'avion ; nez court s'il n'y a pas de place (plein écran 1920 × 1080).
   - iPad : nez court (le dessin occupe déjà la largeur). La cabine et le JS ne bougent pas.
 - Téléphone :
   - ligne du vol avec une petite étiquette au-dessus de chaque case (Date, Terrains, N° vol, Équipage), sans « · » ;

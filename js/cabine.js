@@ -59,11 +59,14 @@ const NEZ = {
     ext: [[0.982, -0.668], [1.758, 0]], int: [[0.661, -0.477], [1.209, 0]],
     lat: [[0.307, -0.935], [0.191, -0.820]], rect: [0.191, -0.935, 0.116, 0.115] },
 };
-export const NEZ_LONG_EN_PLUS = 192;               // unités ajoutées à gauche (et à droite, vide) pour le nez long
-function dessinNez(type) {
+export const NEZ_LONG_EN_PLUS = 192;               // unités ajoutées au plus à gauche (et à droite, vide) pour le nez long
+export const NEZ_LONG_MIN = 64;                    // en dessous : nez court
+// nez long allongé de « plus » unités (de NEZ_LONG_MIN à NEZ_LONG_EN_PLUS) selon la place libre : contenu du groupe
+export const nezLong = plus => dessinNez('long', plus).replace(/^<g[^>]*>|<\/g>$/g, '');
+function dessinNez(type, plus = NEZ_LONG_EN_PLUS) {
   const f = NEZ[type], hh = (FB - FH) / 2, x0 = 290;
   // nez court : pointe à x 12 comme avant (forme v5 tassée en longueur s'il le faut) ; nez long : pointe à x 12 - 192
-  const k = type === 'court' ? Math.min(1, (x0 - 12) / (f.bord[2][0] * hh)) : (x0 - 12 + NEZ_LONG_EN_PLUS) / (f.bord[2][0] * hh);
+  const k = type === 'court' ? Math.min(1, (x0 - 12) / (f.bord[2][0] * hh)) : (x0 - 12 + plus) / (f.bord[2][0] * hh);
   const X = u => r1(x0 - u * hh * k), Yv = v => r1(C + v * hh);
   const pt = ([u, v], s = 1) => `${X(u)},${Yv(v * s)}`;
   const [c1, c2, tip] = f.bord;

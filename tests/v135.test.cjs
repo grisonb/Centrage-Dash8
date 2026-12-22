@@ -137,7 +137,10 @@ const nez = p => p.evaluate(() => {
 
   // iPad et PC : nez court / long ; l'iPad ne défile pas
   for (const [nom, moteur, opt, attendu] of [['iPad 1080 × 810', webkit, IPAD, 'court'], ['iPad 1080 × 786', webkit, { ...IPAD, viewport: { width: 1080, height: 786 } }, 'court'],
-    ['PC 1366 × 768', chromium, { viewport: { width: 1366, height: 768 } }, 'long'], ['PC 1920 × 1080', chromium, { viewport: { width: 1920, height: 1080 } }, null]]) {
+    ['PC 1366 × 768', chromium, { viewport: { width: 1366, height: 768 } }, 'long'],
+    // v1.35 (C167) : Chrome agrandi 1917 × 1018 : la page sous les barres d'onglets et d'adresse fait environ 1917 × 889
+    ['PC 1917 × 889 (Chrome agrandi 1917 × 1018)', chromium, { viewport: { width: 1917, height: 889 } }, 'long'], ['PC 1917 × 931', chromium, { viewport: { width: 1917, height: 931 } }, 'long'],
+    ['PC 1920 × 1080 (plein écran)', chromium, { viewport: { width: 1920, height: 1080 } }, 'court']]) {
     console.log(`\n— ${nom}`);
     const b = await moteur.launch(); const ctx = await b.newContext(opt); await protegerNas(ctx);
     const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(`${nom} : ${e.message}`));
@@ -146,8 +149,15 @@ const nez = p => p.evaluate(() => {
     const pl = await p.evaluate(() => { const svg = document.querySelector('#cabine svg'), r = svg.getBoundingClientRect(), b = svg.viewBox.baseVal, e = Math.min(r.width / b.width, r.height / b.height);
       return { libre: Math.round(r.width - b.width * e), defile: document.documentElement.scrollHeight > innerHeight + 0.5 }; });
     console.log(`    nez ${z.type} ; place libre restante à côté du dessin : ${pl.libre} points`);
+    // la cabine ne bouge pas : position des sièges avec le nez long = position avec le nez court (cadre remis)
+    const fixe = await p.evaluate(() => { const svg = document.querySelector('#cabine svg'), q = () => [...svg.querySelectorAll('[data-k] rect')].slice(0, 40).map(e => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map(v => Math.round(v * 2) / 2).join(','); }).join(' ');
+      const avant = q(), plus = Number(svg.dataset.nezPlus) || 0; if (!plus) return true; const vb = svg.getAttribute('viewBox');
+      const b = svg.viewBox.baseVal; svg.setAttribute('viewBox', `${b.x + plus} ${b.y} ${b.width - 2 * plus} ${b.height}`); const apres = q(); svg.setAttribute('viewBox', vb); return avant === apres; });
+    vrai(`${nom} : cabine et JS au même endroit qu'avec le nez court`, fixe);
+    const haut = await p.evaluate(() => { const n = document.querySelector('#cabine svg .nez:not([display="none"])').getBoundingClientRect(), v = document.querySelector('#versions').getBoundingClientRect(), i = document.querySelector('#indicatif').closest('div,label,section').getBoundingClientRect(); return n.top >= Math.max(v.bottom, i.bottom) - 0.5 || n.top >= document.querySelector('#cabine svg').getBoundingClientRect().top - 0.5; });
+    vrai(`${nom} : le nez reste dans le cadre du dessin, sous les boutons Avion / Versions`, haut);
     verif(`${nom} : nez ${attendu || 'selon la place'} (2 chevrons, 2 rectangles, radôme et traits), la page ne défile pas`, [attendu ? z.type : (z.type === 'long' || z.type === 'court'), z.chevrons, z.rect, z.traits >= 8, pl.defile], [attendu || true, 2, 2, true, false]);
-    if (CAPT && nom !== 'iPad 1080 × 786') await p.screenshot({ path: path.join(CAPT, `apres-${nom.startsWith('iPad') ? 'ipad-1080' : 'pc-' + nom.slice(3, 7)}-nez.png`), clip: { x: 0, y: 0, width: nom.startsWith('PC 1920') ? 900 : 700, height: nom.startsWith('PC 1920') ? 650 : 400 } });
+    if (CAPT && nom !== 'iPad 1080 × 786') await p.screenshot({ path: path.join(CAPT, `apres-${nom.startsWith('iPad') ? 'ipad-1080' : 'pc-' + nom.slice(3, 14).replace(/[^0-9]+/g, 'x').replace(/x$/, '')}-nez.png`), ...(nom.startsWith('PC 1917 × 889') ? {} : { clip: { x: 0, y: 0, width: nom.startsWith('PC 19') ? 900 : 700, height: nom.startsWith('PC 19') ? 650 : 400 } }) });
     await b.close();
   }
 
