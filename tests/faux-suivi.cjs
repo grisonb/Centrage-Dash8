@@ -14,6 +14,6 @@ function fauxSuivi(fiches = [], { page = 300 } = {}) {
   };
   return o;
 }
-/** Fiche de Suivi inventée. */
-const fiche = (id, n, dep, arr, plus = {}) => ({ id, cree: 1000 + n, fdm: '912/2030', date: '05/03/2030', dep, arr, etape: String(n), etd: `0${n}00`, fuelTO: String(5000 + n), conso: String(1000 + n), pax: '12', paxBase: '2', fret: '40+250', carnet: { copi: 'DEF' }, notes: [], ...plus });
+/** Fiche de Suivi inventée (0 PSC : leur placement est vérifié dans v141). */
+const fiche = (id, n, dep, arr, plus = {}) => ({ id, cree: 1000 + n, fdm: '912/2030', date: '05/03/2030', dep, arr, etape: String(n), etd: `0${n}00`, fuelTO: String(5000 + n), conso: String(1000 + n), pax: '12', paxBase: '0', fret: '40+250', carnet: { copi: 'DEF' }, notes: [], ...plus });
 module.exports = { fauxSuivi, fiche, MDP_SUIVI };

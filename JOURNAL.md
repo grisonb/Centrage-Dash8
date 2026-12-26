@@ -661,3 +661,17 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - iPad et PC : dans la place libre sous la pastille Cargo, rien ne bouge ; téléphone : une ligne sous les pastilles.
 - Test général « app » remis à jour (ordre des étapes de la 1.36, couleurs de la 1.37) : il va de nouveau jusqu'au bout.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 26/12/2026 — version 1.41
+
+- C173 : « Importer depuis Suivi » place les PSC (« 2 + 14 » : 2 PSC + 14 passagers), annoncés dans le résumé avant tout
+  changement :
+  - Pax, Pax+Tank : avec passagers, 1 PSC au siège steward avant, 2 PSC avant et arrière ; sans passager, 1 PSC au jump
+    seat, 2 PSC au 1er rang de chaque côté de l'allée ;
+  - ECA, Combi, Combi+Tank : 1 PSC au plus (steward avant avec passagers, jump seat sans) ; Fret : 1 PSC au plus, toujours au
+    jump seat ; ABE : aucun. Suivi en annonce plus : seulement ce qui est permis, et le résumé le dit.
+- « 2 + » jamais modifié dans Suivi = 2 PSC (dit dans le résumé).
+- Siège occupé ou réglé à la main : rien n'y est placé, signalé. Les PSC posés par l'import suivent Suivi au réimport, jusqu'à
+  ce qu'un de ces sièges soit touché ici. « Réinitialiser Chargement » efface aussi ces repères.
+- PSC posés au jump seat ou au 1er rang : pas comptés comme passagers dans la comparaison de la ligne « Suivi ».
+- Mêmes cases et mêmes masses qu'au doigt : aucun calcul ne change, l'impression non plus. Rien côté NAS.

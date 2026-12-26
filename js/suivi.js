@@ -76,6 +76,8 @@ function infoDe(f) {
   const pax = entier(f.pax);
   return pax === null && fret === null ? null : { pax, fret };
 }
+// v1.41 (C173) : « 2 + 14 » : 2 PSC (0, 1 ou 2 ; « 2 » imprimé sur la fiche tant qu'il n'est pas modifié) + 14 passagers
+const pscDe = f => { const b = /^[012]$/.test(String(f.paxBase ?? '')); return { n: b ? Number(f.paxBase) : 2, base: !b, pax: entier(f.pax) || 0 }; };
 const cleInfo = i => (i ? `${i.pax ?? ''}|${i.fret ?? ''}` : '');
 /** Information à montrer sur l'étape (null : rien de renseigné, ou masquée pour ces valeurs-là). */
 export const infoVisible = e => { const s = e.suivi; return s && s.info && s.masque !== cleInfo(s.info) ? s.info : null; };
@@ -91,7 +93,7 @@ export function etapesDeFdm(fiches, fdm) {
   return [...parJour.keys()].sort().flatMap(j => {
     const l = parJour.get(j), nums = l.map(f => entier(f.etape)), parNumero = nums.every(n => n !== null) && new Set(nums).size === nums.length;
     return l.sort((a, b) => (parNumero ? entier(a.etape) - entier(b.etape) : 0) || etd(a).localeCompare(etd(b)) || (a.cree || 0) - (b.cree || 0));
-  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f) }));
+  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f), psc: pscDe(f) }));
 }
 
 // ---------- ce que l'import ferait ----------

@@ -18,6 +18,7 @@ import * as Doc from './sauvegarde.js';
 import { formater, completerFdm } from './saisie.js';
 import * as Sync from './synchro.js';
 import * as Suivi from './suivi.js';
+import * as Psc from './psc.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
@@ -52,7 +53,8 @@ if (!Missions.lireMission(Missions.missionDe(E))) { // étape ouverte sans missi
 /** v1.17 (C95) : une étape s'ouvre sur SA version (et son avion, enregistrés dans l'étape). Si la version enregistrée
  *  n'a aucune donnée alors qu'une autre en a (onglet touché ensuite sans rien taper), elle s'ouvre sur la version qui a
  *  des données, la dernière modifiée (date notée par version dans modifVersion). */
-const aDesDonnees = (e, v) => Object.values((e.charges || {})[v] || {}).some(x => Number(x));
+// v1.41 (C173) : les PSC posés par l'import ne comptent pas : une étape dont la version a été changée ensuite reste dans la nouvelle
+const aDesDonnees = (e, v) => { const psc = DEF[v] ? Psc.casesPsc(e, v, DEF[v]) : {}; return Object.entries((e.charges || {})[v] || {}).some(([k, x]) => Number(x) && Number(x) !== psc[k]); };
 /** v1.27 (C137) : la version existe-t-elle pour cet avion ? Comme Pax+Tank, ECA n'existe pas sur les Q400 MR (MILAN 73
  *  et 74, MANEX B § B1.2). Écran seulement : les données de calcul ne changent pas. */
 function versionExiste(v, a) { return versionDisponible(v, a) && !(v === 'ECA' && mrMre(a) === 'MR'); } // déclarée en fonction : utilisable dès le démarrage
@@ -261,7 +263,8 @@ function rendreSuivi() {
   const z = $('#suivi-info'), i = Suivi.infoVisible(E);
   z.hidden = !i;
   if (!i) { z.innerHTML = ''; return; }
-  const t = totaux(DEF[E.version], charges(E)), pax = t.a + t.e, abord = pax > 0 || t.cargo > 0;
+  // v1.41 (C173) : PSC posés par l'import au jump seat ou au 1er rang : pas des passagers de Suivi
+  const t = totaux(DEF[E.version], charges(E)), pax = t.a + t.e - Psc.pscEnPax(E).filter(etatPsc).length, abord = pax > 0 || t.cargo > 0;
   const part = (txt, ecart) => `<b${ecart ? ' class="ecart"' : ''}>${ecart ? '≠ ' : ''}${txt}</b>`;
   const l = [];
   if (i.pax !== null) l.push(part(`${i.pax} pax`, abord && i.pax !== pax));
@@ -517,7 +520,44 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(reajusterA
 
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
 // v1.15 (C82) : une étape d'avant la 1.15 est convertie au nouvel ordre des sièges avant sa première modification
-function changer(fn) { migrerSieges(E); fn(); rattacher(E); sauver(); rendre(); }
+// v1.41 (C173) : une place de PSC changée ici est réglée à la main : l'import ne la change plus (fn renvoie SANS_PSC : déjà noté)
+const SANS_PSC = Symbol('psc');
+function changer(fn) {
+  migrerSieges(E);
+  const v = E.version, avant = photoPsc();
+  if (fn() !== SANS_PSC && E.version === v) Psc.noterMain(E, avant, photoPsc());
+  rattacher(E); sauver(); rendre();
+}
+/** Occupant d'une place de PSC de l'étape E ('' : libre) ; 1er rang : bagages du rang compris dans la photo. */
+function etatPsc(x) {
+  const d = DEF[E.version], ch = charges(E), s = d.stewards.find(y => y.pos === x);
+  if (x === 'js') return Number(ch[d.co.A]) ? 'A' : Number(ch[d.co.E]) ? 'E' : '';
+  if (x === 'av' || x === 'arr') return s && Number(ch[s.cle]) ? 'S' : '';
+  if (!d.rangs.length) return '';
+  const r = lireSieges(d.rangs[0]);
+  return r.cargo ? 'C' : String(r.arr[x === 'r1h' ? 1 : 2] ?? ''); // rang cargo : pris en entier (le cargo n'est jamais touché)
+}
+function photoPsc() {
+  const d = DEF[E.version], b = d.rangs.length ? Number(charges(E)[d.rangs[0].B]) || 0 : 0;
+  return Object.fromEntries(Psc.placesDe(E.version).map(x => [x, etatPsc(x) + (x[0] === 'r' ? `|${b}` : '')]));
+}
+function mettrePsc(x, oui) {
+  const d = DEF[E.version], ch = charges(E);
+  if (x === 'r1h' || x === 'r1b') { const s = lireSieges(d.rangs[0]); s.arr[x === 'r1h' ? 1 : 2] = oui ? 'A' : ''; ecrireRang(d.rangs[0], s.arr); return; }
+  const k = x === 'js' ? d.co.A : d.stewards.find(y => y.pos === x).cle;
+  if (oui) ch[k] = 1; else delete ch[k];
+}
+/** Fait fn comme si l'étape x était ouverte. */
+function surEtape(x, fn) { const garde = E; E = x; try { return fn(); } finally { E = garde; } }
+const planPsc = (x, psc) => surEtape(x, () => Psc.preparerPsc(x, psc, etatPsc));
+function poserPsc(x, plan) {
+  surEtape(x, () => {
+    if (plan.poser.length || plan.retirer.length) migrerSieges(x);
+    plan.retirer.forEach(p => mettrePsc(p, false));
+    Psc.noterImport(x, plan, etatPsc);
+    plan.poser.forEach(p => mettrePsc(p, true));
+  });
+}
 function rattacher(e) { const f = M().fdm; if (!e.fdm && Sync.partageValide(f)) e.fdm = f; } // v1.13 : FDM de la mission ouverte
 
 // ------------------------------------------------------------ fenêtres
@@ -890,7 +930,7 @@ function insererEtape(k, { modele = null, copier = false, depuis = null } = {}) 
   const x = etapeSuivante(m);
   delete x.suivi; x.dateTapee = false; // v1.39 (C172) : pas la même fiche de Suivi ; date recopiée, pas tapée
   delete x.sync; // nouvelle étape : jamais envoyée (même mission)
-  if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
+  if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; delete x.psc; }
   const prec = depuis || avant, arr = ((prec && prec.trajet) || '').split('-')[1] || '';
   x.trajet = prec && arr.length === 4 ? arr + '-' : '';
   const dAv = avant ? serieDate(avant.date) : null, dX = serieDate(x.date);
@@ -981,7 +1021,7 @@ function confirmerCopie(src, nSrc, nDst) {
     let cS = null;
     try { const r = calculer(src.version, saisiesMoteur(sansCDM(src))); if (r.ok) cS = r.c; } catch (_) { /* version indisponible */ }
     const avecNoms = (v, c) => ({ ...DEF[v], rangs: DEF[v].rangs.map(r => ({ ...r, nom: c && c['I' + r.r] !== undefined ? c['I' + r.r] : undefined })) });
-    changer(() => { non = copierChargement(src, E, avecNoms(src.version, cS), avecNoms(E.version, R && R.ok ? R.c : null)); });
+    changer(() => { non = copierChargement(src, E, avecNoms(src.version, cS), avecNoms(E.version, R && R.ok ? R.c : null)); if (Psc.copierPsc(src, E)) return SANS_PSC; });
     fermer();
     toast(non.length ? `Chargement de l'étape ${nSrc} copié, sauf (n'existe pas en ${NOM_VERSION[E.version]}) : ${non.join(', ')}.` : `Chargement de l'étape ${nSrc} copié.`, non.length ? 8000 : 3000);
   };
@@ -1217,22 +1257,25 @@ function fenetreMdpSuivi(message = '') {
 }
 const valeurSuivi = (champ, v) => (champ === 'dl' || champ === 'etape' ? `${kg(v)} kg`.replace(/\s/g, '\u00a0') : String(v)); // jamais coupé en fin de ligne
 const texteInfo = i => [i.pax !== null ? `${i.pax} pax` : '', i.fret !== null ? `fret ${kg(i.fret)} kg`.replace(/\s/g, '\u00a0') : ''].filter(Boolean).join(' · ');
+const pscSuivi = p => (p && (p.texte || p.notes.length) ? `<span class="sv-psc">${echap([p.texte, ...p.notes].filter(Boolean).join(' · '))}</span>` : '');
 function ligneSuivi(l, i) {
   const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
   const manque = Object.keys(Suivi.NOMS).filter(c => l.v[c] === null || l.v[c] === '').map(c => Suivi.NOMS[c]);
   const absent = manque.length ? `<span class="sv-manque">Pas dans Suivi : ${manque.join(', ')}</span>` : '';
   if (l.conflit) return `<div class="sv-l conflit">${titre}<span>Terrains différents ici (${echap(l.e.trajet)}) : laissée telle quelle</span></div>`;
   const detail = l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`).join(' · ');
-  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${absent}</div>`;
+  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${absent}</div>`;
 }
+const pscChange = l => !!l.plan && l.plan.poser.length + l.plan.retirer.length > 0;
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
 function fenetreSuivi(fdm, plan) {
   return new Promise(res => {
     const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
     const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
-    const utile = creees + cases + infos > 0;
+    const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
+    const utile = creees + cases + infos + psc > 0;
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
-      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
 <p class="msg-mission" id="sv-tete">${tete}</p>
 <div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
@@ -1266,20 +1309,23 @@ async function lancerSuivi() {
     sauver();
     const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
     const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
+    for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); l.plan = planPsc(l.e || l.neuve, l.psc); }
     if (!await fenetreSuivi(fdm, plan) || !memeMission()) return;
-    let creees = 0, cases = 0, infos = 0;
+    let creees = 0, cases = 0, infos = 0, psc = 0;
     const maintenant = Date.now();
     plan.lignes.forEach((l, k) => {
       if (l.conflit) return;
-      const x = l.e || etapeVide(M());
+      const x = l.e || l.neuve;
       if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
-      if (!Suivi.appliquer(x, l)) return;
+      const bouge = pscChange(l);
+      if (bouge) { poserPsc(x, l.plan); if (l.e) psc++; }
+      if (!Suivi.appliquer(x, l) && !bouge) return;
       rattacher(x);
       if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
       if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
     });
     rendre(); fermerMenu();
-    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
   } catch (err) {
     toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
   } finally {
@@ -1597,7 +1643,7 @@ function fenetreCorbeille() {
 }
 /** Chargement de l'étape ouverte remis à zéro (même étape) : le carburant, le vol, l'avion… ne changent pas. */
 function reinitialiserChargement() {
-  changer(() => { E.charges = {}; E.bagages = {}; E.sieges = {}; }); // penderie : 30 kg de base, comme le tableur
+  changer(() => { E.charges = {}; E.bagages = {}; E.sieges = {}; delete E.psc; return SANS_PSC; }); // penderie : 30 kg de base, comme le tableur
 }
 /** Supprime l'étape ouverte (suivantes renumérotées −1) ; ouvre la précédente, ou la suivante si c'était la 1re. */
 function supprimerCetteEtape() {
@@ -1672,6 +1718,7 @@ $('#versions').addEventListener('click', ev => {
       const nomR = r => (R && R.ok && R.c['I' + r.r] !== undefined ? R.c['I' + r.r] : undefined);
       const dDe = { ...DEF[de], rangs: DEF[de].rangs.map(r => ({ ...r, nom: nomR(r) })) };
       nonRepris = reprendreChargement(E, de, v, dDe, DEF[v]);
+      Psc.suivreVersion(E, de, v);
     }
     E.version = v;
   });

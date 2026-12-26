@@ -57,7 +57,7 @@ function jeu() {
   const toast = () => p.textContent('#toast');
   const ordre = async () => (await etapes()).filter(x => x.mission === MID).sort((x, y) => Number(x.vol) - Number(y.vol)).map(x => `${x.vol}:${x.id.startsWith('e-') ? x.id : 'neuve'}`);
   const calc = () => p.evaluate(() => window.__app.calcul().c);
-  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'modifie', 'sync', 'ordreSieges', 'modifVersion']; // modifVersion (v1.17, C95) : date de modification, pas du contenu
+  const SANS_CHARGE = ['charges', 'bagages', 'sieges', 'psc', 'modifie', 'sync', 'ordreSieges', 'modifVersion']; // modifVersion (v1.17, C95) : date de modification, pas du contenu
   const trie = o => Object.fromEntries(Object.entries(o || {}).sort());
   const reste = x => { const c = { ...x }; for (const k of SANS_CHARGE) delete c[k]; return c; };
 
