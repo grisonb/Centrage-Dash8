@@ -627,4 +627,6 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Une couleur de fond par case (tous supports) : carburant turquoise ; max conditions du jour : Décollage vert,
   Atterrissage bleu, Sans Carburant violet. Case en dépassement toujours rouge clignotante, case de carburant à remplir
   toujours jaune clignotante.
+- iPad (1100 points de large ou moins) : le « kg » de la case max Sans Carburant ne touche plus le bord droit ; les trois
+  cases max ont la même largeur et la même marge (tailles des chiffres et hauteur de page inchangées).
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.

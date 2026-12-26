@@ -898,3 +898,10 @@ html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 1
 .inp .v:not(.rouge, .clignote)[data-champ="tow"] { background: #d5f2df; border-color: #6cc58b; }
 .inp .v:not(.rouge, .clignote)[data-champ="ldw"] { background: #d3e8fd; border-color: #6fb0ee; }
 .inp .v:not(.rouge, .clignote)[data-champ="zfw"] { background: #e6e0fb; border-color: #a99bea; }
+/* v1.37 (C170) : iPad (1100 points de large ou moins) : la case Sans Carburant était écrasée par son libellé (« kg » contre
+   le bord droit) : les cases gardent leur largeur, et ce libellé est légèrement resserré (mêmes tailles de caractères). */
+.inp .v { flex-shrink: 0; }
+@media (max-width: 1100px) {
+  html:not(.tel) .inp > span:has(+ #v-zfw) { letter-spacing: -0.6px; }
+  html:not(.tel) .inp > span:has(+ #v-zfw) .s { letter-spacing: normal; }
+}
