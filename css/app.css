@@ -905,3 +905,16 @@ html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 1
   html:not(.tel) .inp > span:has(+ #v-zfw) { letter-spacing: -0.6px; }
   html:not(.tel) .inp > span:has(+ #v-zfw) .s { letter-spacing: normal; }
 }
+
+/* v1.38 (C171) : menu ☰ : chaque partie dans sa carte (fond blanc, bord gris clair arrondi, ombre légère) sur fond gris,
+   12 points entre deux cartes ; le titre bleu marine forme le haut de la carte ; « Fermer » seul en bas. Marges intérieures
+   resserrées : le menu ne défile pas sur iPad (786 utiles), même « Mot de passe » ouvert ; boutons et textes inchangés. */
+.menu { background: #e4e9ef; gap: 12px; padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+.menu .m-sec { margin-top: 0; background: #fff; border: 1px solid #c9d2dd; border-radius: 10px; padding: 0 9px 5px; box-shadow: 0 1px 3px rgba(15, 25, 40, .14); }
+.menu .m-sec > h4 { margin: -1px -10px 6px; border-radius: 10px 10px 0 0; }
+.menu .m-sec.deroulant { margin-top: auto; padding: 0; }
+.menu .m-sec.deroulant .m-deroule { margin: -1px; width: calc(100% + 2px); border-radius: 10px; }
+.menu .m-sec.deroulant.ouvert .m-deroule { border-radius: 10px 10px 0 0; }
+.menu .m-deroule-corps { border: 0; padding: 6px 10px 4px; }
+.menu .m-fermer { margin-top: 0; }
+html.tel .menu { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }

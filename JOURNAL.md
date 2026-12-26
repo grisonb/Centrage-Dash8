@@ -630,3 +630,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - iPad (1100 points de large ou moins) : le « kg » de la case max Sans Carburant ne touche plus le bord droit ; les trois
   cases max ont la même largeur et la même marge (tailles des chiffres et hauteur de page inchangées).
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 26/12/2026 — version 1.38
+
+- Menu ☰ (tous supports) : chaque partie dans sa propre carte blanche (bord gris clair arrondi, ombre légère), 12 points
+  d'espace entre les cartes ; les bandeaux bleu foncé restent. « Fermer » seul, tout en bas.
+- Textes, boutons et comportements du menu inchangés. iPad et PC : le menu tient toujours sans défiler, mot de passe
+  fermé ; téléphone : comme avant.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.
