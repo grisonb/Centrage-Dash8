@@ -638,3 +638,16 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Textes, boutons et comportements du menu inchangés. iPad et PC : le menu tient toujours sans défiler, mot de passe
   fermé ; téléphone : comme avant.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 26/12/2026 — version 1.39
+
+- Menu ☰, carte « Partage » : bouton « Importer depuis Suivi » : lit les étapes de l'appli Fiche Suivi Vol qui ont le même
+  n° de FDM (un nom de mission ne suffit pas). Sens unique : rien n'est envoyé, modifié ni effacé dans Suivi.
+- Résumé avant d'importer (étapes à créer, cases à remplir, ancienne → nouvelle valeur), puis Importer ou Annuler.
+- Rempli : date, terrains, n° de vol (= n° d'étape), équipage, carburant décollage, carburant étape. Une valeur tapée n'est
+  jamais remplacée ; une valeur importée et pas retouchée suit les changements faits dans Suivi ; la date mise par l'appli
+  compte comme vide.
+- Étape supprimée dans Suivi : signalée, gardée. Terrains différents tapés ici : signalé, rien n'est posé sur l'étape.
+- Mot de passe du Carnet de vol demandé une fois, gardé sur l'appareil ; refusé : oublié, aucun nouvel essai automatique.
+- La carte « Partage » est un peu resserrée pour que le menu tienne toujours sur iPad.
+- Aucun calcul ne change, l'impression non plus. Rien à installer côté NAS.

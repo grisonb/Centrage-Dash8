@@ -84,7 +84,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const sec = await A.$$eval('#menu .m-sec:not(.deroulant)', t => t.map((x, i) => [i ? x.getBoundingClientRect().top - t[i - 1].getBoundingClientRect().bottom : 0, getComputedStyle(x.querySelector('h4')).borderTopStyle]));
   // v1.25 (C130) : le bandeau remplace le trait ; 12 pt entre les sections (menu un peu plus haut)
   vrai('C66/C130 12 pt entre les sections, titres en bandeau', sec.slice(1).every(([e]) => e >= 11.5 && e <= 12.5), JSON.stringify(sec));
-  verif('C66/C88 dans « Connexion mission » : Trigramme, FDM, Exporter, Importer', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-exporter', 'm-importer']);
+  verif('C66/C88 dans « Connexion mission » : Trigramme, FDM, Exporter, Importer', await A.$$eval('#sec-connexion input, #sec-connexion button', t => t.map(x => x.id)), ['m-tri', 'm-fdm', 'm-exporter', 'm-importer', 'm-suivi']);
   const lm = await A.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { etat: R('#m-etat'), maj: R('#m-exporter'), imp: R('#m-importer'), tri: R('#m-tri'), fdm: R('#m-fdm'), sec: R('#sec-connexion') }; });
   // v1.14 (C70), v1.15 (C88) : texte à gauche, aligné à droite contre les boutons ; Exporter et Importer côte à côte
   vrai('C70/C88 ligne Exporter / Importer : texte collé aux boutons (10 à 12 pt), boutons côte à côte, Importer sur le bord droit des cases', lm.maj.left - lm.etat.right >= 10 && lm.maj.left - lm.etat.right <= 12 && lm.imp.left > lm.maj.right && Math.abs(lm.imp.top - lm.maj.top) < 1 && Math.abs(lm.imp.right - lm.fdm.right) < 1, JSON.stringify(lm));

@@ -17,6 +17,7 @@ import * as Missions from './missions.js';
 import * as Doc from './sauvegarde.js';
 import { formater, completerFdm } from './saisie.js';
 import * as Sync from './synchro.js';
+import * as Suivi from './suivi.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
@@ -871,6 +872,7 @@ function insererEtape(k, { modele = null, copier = false, depuis = null } = {}) 
   // (anciennes étapes sans n° de vol : l'étape insérée n'a pas de n° non plus et rien n'est renuméroté, comme en 1.13)
   const n = avant ? (numero(avant) === null ? null : numero(avant) + 1) : numero(apres) ?? 1;
   const x = etapeSuivante(m);
+  delete x.suivi; x.dateTapee = false; // v1.39 (C172) : pas la même fiche de Suivi ; date recopiée, pas tapée
   delete x.sync; // nouvelle étape : jamais envoyée (même mission)
   if (!copier) { x.charges = {}; x.bagages = {}; x.sieges = {}; }
   const prec = depuis || avant, arr = ((prec && prec.trajet) || '').split('-')[1] || '';
@@ -1177,6 +1179,97 @@ async function lancerImport() {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
   } finally { finEchange(); }
 }
+// ------------------------------------------------------------ v1.39 (C172) : Importer depuis Suivi (lecture seule)
+// Mot de passe demandé si besoin → lecture → résumé de ce qui changerait → Importer ou Annuler. Rien n'est envoyé à Suivi.
+const devant = f => { f.classList.add('devant'); $('#voile').classList.add('devant'); return f; };
+function fenetreMdpSuivi(message = '') {
+  return new Promise(res => {
+    let choix = null;
+    const f = devant(ouvrir(`<div class="entete-f"><h2>Importer depuis Suivi</h2></div>
+<label class="champ-plein"><span>Mot de passe du Carnet de vol (le même que dans Suivi)</span><input id="sv-mdp" type="password" maxlength="200" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+<p class="note-mission">Demandé une seule fois, gardé sur cet appareil. Ce n'est pas le mot de passe de l'équipe.</p>
+<div id="sv-msg" class="m-mdp-msg ko">${echap(message)}</div>
+<div class="actions"><button class="act annuler" id="sv-non">Annuler</button><button class="act ok" id="sv-ok">Continuer</button></div>`, 'centree'));
+    const el = f.querySelector('#sv-mdp');
+    fermer.apres = () => res(choix);
+    const ok = () => { if (!el.value) { f.querySelector('#sv-msg').textContent = 'Tape le mot de passe.'; return; } choix = el.value; el.value = ''; fermer(); };
+    f.querySelector('#sv-non').onclick = fermer;
+    f.querySelector('#sv-ok').onclick = ok;
+    el.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ok(); } });
+    el.focus();
+  });
+}
+const valeurSuivi = (champ, v) => (champ === 'dl' || champ === 'etape' ? `${kg(v)} kg`.replace(/\s/g, '\u00a0') : String(v)); // jamais coupé en fin de ligne
+function ligneSuivi(l, i) {
+  const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
+  const manque = Object.keys(Suivi.NOMS).filter(c => l.v[c] === null || l.v[c] === '').map(c => Suivi.NOMS[c]);
+  const absent = manque.length ? `<span class="sv-manque">Pas dans Suivi : ${manque.join(', ')}</span>` : '';
+  if (l.conflit) return `<div class="sv-l conflit">${titre}<span>Terrains différents ici (${echap(l.e.trajet)}) : laissée telle quelle</span></div>`;
+  const detail = l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`).join(' · ');
+  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${absent}</div>`;
+}
+/** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
+function fenetreSuivi(fdm, plan) {
+  return new Promise(res => {
+    const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
+    const utile = creees + cases > 0;
+    const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
+      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+    const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
+<p class="msg-mission" id="sv-tete">${tete}</p>
+<div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
+<p class="note-mission">Une valeur tapée ici n'est jamais remplacée. Rien ne change dans Suivi. <button class="lien" id="sv-oubli" type="button">Oublier le mot de passe</button></p>
+<div class="actions"><button class="act annuler" id="sv-non">${utile ? 'Annuler' : 'Fermer'}</button>${utile ? '<button class="act ok" id="sv-oui">Importer</button>' : ''}</div>`, 'centree'));
+    let choix = false;
+    fermer.apres = () => res(choix);
+    f.querySelector('#sv-non').onclick = fermer;
+    f.querySelector('#sv-oubli').onclick = () => { Suivi.oublierMotDePasse(); fermer(); toast('Mot de passe du Carnet oublié sur cet appareil.'); };
+    if (utile) f.querySelector('#sv-oui').onclick = () => { choix = true; fermer(); };
+  });
+}
+async function lancerSuivi() {
+  if (echange) return;
+  const mission = M(), fdm = mission.fdm, b = $('#m-suivi');
+  if (!Sync.fdmValide(fdm)) { toast('Tape d\'abord le n° de FDM (un nom de mission ne suffit pas) : rien ne change.', 5000); return; }
+  echange = true; b.disabled = true;
+  const memeMission = () => M().id === mission.id && M().fdm === fdm;
+  try {
+    let fiches = null, message = '';
+    while (!fiches) {
+      const garde = Suivi.motDePasse(), cle = garde || await fenetreMdpSuivi(message);
+      if (!cle) return;
+      b.textContent = 'Lecture de Suivi…';
+      try { fiches = await Suivi.lireFiches(cle); if (!garde) Suivi.garderMotDePasse(cle); } catch (err) {
+        if (!err.mdp) throw err; // mot de passe refusé : un nouvel essai seulement si le pilote en tape un autre
+        message = err.message;
+      } finally { b.textContent = 'Importer depuis Suivi'; }
+    }
+    if (!memeMission()) { toast('La mission ouverte a changé : rien n\'est importé.', 5000); return; }
+    sauver();
+    const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
+    const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
+    if (!await fenetreSuivi(fdm, plan) || !memeMission()) return;
+    let creees = 0, cases = 0;
+    const maintenant = Date.now();
+    plan.lignes.forEach((l, k) => {
+      if (l.conflit) return;
+      const x = l.e || etapeVide(M());
+      if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
+      if (!Suivi.appliquer(x, l)) return;
+      rattacher(x);
+      if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
+      if (l.e) cases += l.changes.length; else creees++;
+    });
+    rendre(); fermerMenu();
+    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}.`, 5000);
+  } catch (err) {
+    toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
+  } finally {
+    echange = false; b.disabled = false; b.textContent = 'Importer depuis Suivi';
+    majPastille(); if (!$('#menu').hidden) rendreMenu();
+  }
+}
+$('#m-suivi').addEventListener('click', () => lancerSuivi());
 $('#btn-menu').addEventListener('click', () => ouvrirMenu());
 $('#voile-menu').addEventListener('click', fermerMenu);
 $('#m-fermer').addEventListener('click', fermerMenu);
@@ -1619,7 +1712,7 @@ for (const id of CHAMPS_VOL) {
     const r = formater(id, el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
     if (el.value !== r.texte) { el.value = r.texte; try { el.setSelectionRange(r.curseur, r.curseur); } catch (e) { /* rien */ } }
     E[id] = r.texte.replace(/[-/]$/, ''); // séparateur de fin non gardé (ni à l'impression)
-    if (id === 'date') marquerDate(false);
+    if (id === 'date') { E.dateTapee = true; marquerDate(false); } // v1.39 : date tapée : jamais remplacée par Suivi
     ajusterLargeur(el); ajusterResume();
     sauver(); // rien d'autre à redessiner
   });

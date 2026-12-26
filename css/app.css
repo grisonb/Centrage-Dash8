@@ -918,3 +918,20 @@ html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 1
 .menu .m-deroule-corps { border: 0; padding: 6px 10px 4px; }
 .menu .m-fermer { margin-top: 0; }
 html.tel .menu { padding-left: max(6px, env(safe-area-inset-left)); padding-right: max(6px, env(safe-area-inset-right)); }
+
+/* v1.39 (C172) : « Importer depuis Suivi » : bouton discret sous Exporter / Importer ; résumé avant l'import */
+html:not(.tel) .menu .m-echange { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 11px; margin-top: 3px; }
+html:not(.tel) .menu .m-echange .m-etat { grid-row: 1 / 3; }
+html:not(.tel) .menu .m-echange .btn.ech { height: 42px; }
+html:not(.tel) .menu .m-echange .m-suivi { grid-column: 2 / 4; }
+html:not(.tel) .menu #sec-connexion > h4 { margin-bottom: 3px; }
+html:not(.tel) .menu #sec-connexion .m-ligne { margin: 3px 0; }
+.menu .m-echange .m-suivi { height: 36px; padding: 0 10px; font-size: 16px; font-weight: 800; }
+html.tel .menu .m-echange .m-suivi { flex: 1 0 100%; height: 44px; }
+.menu .m-suivi:disabled { opacity: .7; }
+.sv-liste { max-height: min(46vh, 380px); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.sv-l { padding: 8px 10px; margin: 6px 0; border: 1px solid #c9d2dd; border-left: 5px solid #1d5fd1; border-radius: 9px; background: #fff; }
+.sv-l b { display: block; font-size: 16px; } .sv-l span { display: block; font-size: 14.5px; line-height: 1.35; color: #3c4a5c; }
+.sv-l.creer { border-left-color: #1a9e4a; } .sv-l.conflit { border-left-color: #e08600; }
+.sv-l .sv-manque { color: #7a8798; }
+.note-mission .lien { background: none; border: 0; color: #0b4f8a; font-weight: 800; font-size: 13px; padding: 6px 2px; }

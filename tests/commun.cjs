@@ -66,6 +66,12 @@ async function brancherNas(ctx, s, ip = 'ipad') {
     const req = route.request(), u = new URL(req.url()), h = req.headers();
     const cors = { 'Access-Control-Allow-Origin': h.origin || '*', 'Access-Control-Allow-Headers': 'Content-Type, X-Centrage-Mdp', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
     s.etat.appelsNas++;
+    if (u.pathname === '/carnet-api/fiche-sync.php' && s.etat.suivi) { // v1.39 (C172) : faux Suivi (tests/faux-suivi.cjs)
+      const c2 = { ...cors, 'Access-Control-Allow-Headers': 'Content-Type, X-Carnet-Cle, X-Carnet-Empreinte' };
+      if (s.etat.nasEteint) return route.abort('connectionrefused');
+      if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: c2, body: '' });
+      return route.fulfill({ status: 200, contentType: 'application/json', headers: c2, body: JSON.stringify(s.etat.suivi.repondre(u.searchParams, req.method(), req.postData() || '', h)) });
+    }
     if (u.pathname !== '/carnet-api/centrage-sync.php') return route.abort('blockedbyclient');
     if (s.etat.nasEteint) return route.abort('connectionrefused');
     if (s.etat.nasAbsent) return route.fulfill({ status: 404, contentType: 'text/html', body: '<html><body>404 Not Found</body></html>' });

@@ -1,13 +1,13 @@
 // Service worker : tout le site est mis en cache pour fonctionner sans réseau.
 // Chaque fichier est téléchargé avec ?v=<version> pour ne jamais reprendre une ancienne copie.
-const VERSION = '1.38';
+const VERSION = '1.39';
 const CACHE = 'centrage-dash8-' + VERSION;
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'vendor/pdf-lib.min.js',
   'icones/app-16.png', 'icones/app-32.png', 'icones/app-152.png', 'icones/app-167.png', 'icones/app-180.png',
   'icones/app-192.png', 'icones/app-512.png',
   'js/app.js', 'js/version.js', 'js/moteur.js', 'js/donnees.js', 'js/feuille.js', 'js/impression.js', 'js/rendu.js',
-  'js/modele-impression.js', 'js/dessins-avion.js', 'js/cabine.js', 'js/cabine-telephone.js', 'js/enveloppe.js', 'js/etat.js', 'js/stockage.js', 'js/missions.js', 'js/sauvegarde.js', 'js/saisie.js', 'js/reprise.js', 'js/sieges.js', 'js/synchro.js', 'js/soutes-max.js',
+  'js/modele-impression.js', 'js/dessins-avion.js', 'js/cabine.js', 'js/cabine-telephone.js', 'js/enveloppe.js', 'js/etat.js', 'js/stockage.js', 'js/suivi.js', 'js/missions.js', 'js/sauvegarde.js', 'js/saisie.js', 'js/reprise.js', 'js/sieges.js', 'js/synchro.js', 'js/soutes-max.js',
   'images/avion-page1.jpg',
 ];
 
