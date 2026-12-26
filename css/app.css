@@ -890,3 +890,11 @@ html.tel #tel-vol .yv2, html.tel #tel-vol #btn-etape { width: 100% !important; m
 html.tel #tel-vol #date, html.tel #tel-vol #trajet, html.tel #tel-vol #vol { text-align: center; padding-left: 2px; padding-right: 2px; }
 html.tel #tel-vol #equipage { padding-left: 10px; text-align: left; }
 html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 15px; }
+
+/* v1.37 (C169) : une couleur de fond par case : carburant turquoise, max Décollage vert, Atterrissage bleu, Sans Carburant
+   violet (mêmes familles de couleurs que D/L, ATT et ZFW du graphique). Case rouge (dépassement) ou jaune clignotante
+   (à remplir) : inchangée, l'alerte passe toujours avant. */
+.inp .v:not(.rouge, .clignote):is([data-champ="dl"], [data-champ="etape"]) { background: #cdf1f1; border-color: #5bbfc2; }
+.inp .v:not(.rouge, .clignote)[data-champ="tow"] { background: #d5f2df; border-color: #6cc58b; }
+.inp .v:not(.rouge, .clignote)[data-champ="ldw"] { background: #d3e8fd; border-color: #6fb0ee; }
+.inp .v:not(.rouge, .clignote)[data-champ="zfw"] { background: #e6e0fb; border-color: #a99bea; }

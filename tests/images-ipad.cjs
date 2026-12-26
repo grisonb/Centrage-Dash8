@@ -16,6 +16,9 @@ const PW = process.env.PW_CHEMIN || path.join(process.env.LOCALAPPDATA || '', 'T
 const { chromium } = require(fs.existsSync(PW) ? PW : 'playwright');
 const [mode, d1, d2] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const SAUF_VOL = process.argv.includes('--sauf-vol'), SAUF_NEZ = process.argv.includes('--sauf-nez');
+// v1.37 (C169) : --sauf-couleurs : seule la couleur des 5 cases carburant / max du jour peut changer (même place, même
+// taille, même texte) ; les pixels sont comparés partout ailleurs.
+const SAUF_COUL = process.argv.includes('--sauf-couleurs');
 const PRIVE = path.join(__dirname, '..', 'donnees-privees');
 const dossier = d => { const p = path.resolve(PRIVE, d); if (!p.startsWith(PRIVE)) throw new Error('dossier hors de donnees-privees'); return p; };
 const VERSIONS = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'ABE'];
@@ -101,9 +104,15 @@ async function comparer(a, b) {
       if (vb) cadre = vb.split(' ')[1].split(',').map(Number);
       ga = ga.split('\n').filter(l => !dedans(l)).join('\n'); gb = gb.split('\n').filter(l => !dedans(l)).join('\n');
     }
+    let zones = [];
+    if (SAUF_COUL) {
+      const boite = /^BUTTON#v-(dl|etape|tow|ldw|zfw)\./;
+      zones = gb.split('\n').filter(l => boite.test(l)).map(l => l.match(/ (-?[\d.]+,-?[\d.]+,[\d.]+,[\d.]+) /)[1].split(',').map(Number));
+      const sansFond = t => t.split('\n').map(l => (boite.test(l) ? l.replace(/(rgba?\([^)]*\)) rgba?\([^)]*\)/, '$1 FOND') : l)).join('\n');
+      ga = sansFond(ga); gb = sansFond(gb);
+    }
     if (!SAUF_NEZ && ga !== gb) { ko++; const la = ga.split('\n'), lb = gb.split('\n'); const i = la.findIndex((l, k) => l !== lb[k]); console.log(`KO  ${f} : géométrie différente (${la.length} / ${lb.length} éléments) ; 1re différence :\n      ${la[i]}\n      ${lb[i]}`); continue; }
     if (x.equals(y)) { console.log(`OK  ${f} : identique (octet pour octet, géométrie identique)`); continue; }
-    let zones = [];
     if (SAUF_NEZ) {
       zones = [ga, gb].map(t => t.split('\n').find(l => l.startsWith('ZONE-NEZ '))).filter(Boolean).map(l => l.split(' ')[1].split(',').map(Number));
       const garde = t => t.split('\n').filter(l => !l.includes(' [fuselage]') && !l.startsWith('ZONE-NEZ ')).map(l => l.replace(/^(\w+)#/, '$1#')).join('\n');

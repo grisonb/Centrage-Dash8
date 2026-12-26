@@ -621,3 +621,10 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Vérifié : date de la 1re, du milieu, de la dernière étape (plus tôt, plus tard, incomplète, effacée), terrains, n° de vol,
   mission avec et sans n° de vol, avant et après rechargement, sur iPad, PC et téléphone.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 26/12/2026 — version 1.37
+
+- Une couleur de fond par case (tous supports) : carburant turquoise ; max conditions du jour : Décollage vert,
+  Atterrissage bleu, Sans Carburant violet. Case en dépassement toujours rouge clignotante, case de carburant à remplir
+  toujours jaune clignotante.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.
