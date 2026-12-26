@@ -651,3 +651,13 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Mot de passe du Carnet de vol demandé une fois, gardé sur l'appareil ; refusé : oublié, aucun nouvel essai automatique.
 - La carte « Partage » est un peu resserrée pour que le menu tienne toujours sur iPad.
 - Aucun calcul ne change, l'impression non plus. Rien à installer côté NAS.
+
+## 26/12/2026 — version 1.40
+
+- Ligne « Suivi : 12 pax · fret 300 kg » sous les pastilles Pax / Cargo : nombre de pax tapé dans Suivi et total du fret,
+  repris par « Importer depuis Suivi ». Information seule : rien n'est placé sur l'avion ; rien si non renseigné.
+- Dès qu'il y a quelque chose à bord, un écart avec le centrage est signalé par « ≠ » en ocre (jamais de rouge).
+- « × » : masquée sur cette étape ; elle revient à un import où les valeurs de Suivi ont changé.
+- iPad et PC : dans la place libre sous la pastille Cargo, rien ne bouge ; téléphone : une ligne sous les pastilles.
+- Test général « app » remis à jour (ordre des étapes de la 1.36, couleurs de la 1.37) : il va de nouveau jusqu'au bout.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS.

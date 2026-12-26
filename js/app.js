@@ -255,6 +255,21 @@ function pastilles() {
     + `<span class="pst cargo" id="pst-cargo"><b>Cargo ${kg(t.cargo)} kg</b><span class="det">${colonnes(detailCargo(d, t).map(([n, v]) => [nomCourt(n), v]))}</span></span>`;
 }
 
+/** v1.40 (C172) : « Suivi : 12 pax · fret 300 kg » sous les pastilles : information seule, rien n'est placé sur l'avion.
+ *  Écart avec le centrage (dès qu'il y a quelque chose à bord) : « ≠ » et couleur ocre, jamais de rouge. */
+function rendreSuivi() {
+  const z = $('#suivi-info'), i = Suivi.infoVisible(E);
+  z.hidden = !i;
+  if (!i) { z.innerHTML = ''; return; }
+  const t = totaux(DEF[E.version], charges(E)), pax = t.a + t.e, abord = pax > 0 || t.cargo > 0;
+  const part = (txt, ecart) => `<b${ecart ? ' class="ecart"' : ''}>${ecart ? '≠ ' : ''}${txt}</b>`;
+  const l = [];
+  if (i.pax !== null) l.push(part(`${i.pax} pax`, abord && i.pax !== pax));
+  if (i.fret !== null) l.push(part(`fret ${kg(i.fret)} kg`, abord && i.fret !== Math.round(t.cargo)));
+  z.innerHTML = `<span class="si-txt">Suivi : ${l.join(' · ')}</span><button id="si-x" type="button" aria-label="Masquer l'information de Suivi sur cette étape">×</button>`;
+}
+$('#suivi-info').addEventListener('click', ev => { if (ev.target.closest('#si-x')) { Suivi.masquerInfo(E); sauver(); rendreSuivi(); } });
+
 /** v1.22 (C124) : plus petite des marges Décollage, Atterrissage, Sans carburant (max du jour − masse). */
 function chargeOfferteRestante(c) { return Math.min(c.D40 - c.H39, c.D44 - c.H43, c.D36 - c.H35); }
 
@@ -323,7 +338,7 @@ function rendre() {
   $('#principal').hidden = !R.ok;
   if (!R.ok) {
     $('#indispo').textContent = R.complet ? R.message : `${R.message} Choisis une autre version ou un autre avion.`;
-    $('#cabine').innerHTML = ''; $('#resume').innerHTML = '';
+    $('#cabine').innerHTML = ''; $('#resume').innerHTML = ''; $('#suivi-info').hidden = true;
     if ($('#bandeau-tel')) $('#bandeau-tel').innerHTML = ''; // v1.31 (C148) : téléphone : pas de chiffres d'une autre version
     return;
   }
@@ -333,6 +348,7 @@ function rendre() {
   // v1.25 (C127) : charge cargo totale trop élevée (cases rouges du tableur H31 / T26) : pastille Cargo rouge, clignotante
   $('#pst-cargo').classList.toggle('alerte', rouges.has('H31') || rouges.has('T26'));
   ajusterResume();
+  rendreSuivi();
 
   // carburant et max du jour
   const m = maxJour(E);
@@ -1200,21 +1216,23 @@ function fenetreMdpSuivi(message = '') {
   });
 }
 const valeurSuivi = (champ, v) => (champ === 'dl' || champ === 'etape' ? `${kg(v)} kg`.replace(/\s/g, '\u00a0') : String(v)); // jamais coupé en fin de ligne
+const texteInfo = i => [i.pax !== null ? `${i.pax} pax` : '', i.fret !== null ? `fret ${kg(i.fret)} kg`.replace(/\s/g, '\u00a0') : ''].filter(Boolean).join(' · ');
 function ligneSuivi(l, i) {
   const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
   const manque = Object.keys(Suivi.NOMS).filter(c => l.v[c] === null || l.v[c] === '').map(c => Suivi.NOMS[c]);
   const absent = manque.length ? `<span class="sv-manque">Pas dans Suivi : ${manque.join(', ')}</span>` : '';
   if (l.conflit) return `<div class="sv-l conflit">${titre}<span>Terrains différents ici (${echap(l.e.trajet)}) : laissée telle quelle</span></div>`;
   const detail = l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`).join(' · ');
-  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${absent}</div>`;
+  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${absent}</div>`;
 }
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
 function fenetreSuivi(fdm, plan) {
   return new Promise(res => {
     const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
-    const utile = creees + cases > 0;
+    const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
+    const utile = creees + cases + infos > 0;
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
-      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
 <p class="msg-mission" id="sv-tete">${tete}</p>
 <div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
@@ -1249,7 +1267,7 @@ async function lancerSuivi() {
     const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
     const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
     if (!await fenetreSuivi(fdm, plan) || !memeMission()) return;
-    let creees = 0, cases = 0;
+    let creees = 0, cases = 0, infos = 0;
     const maintenant = Date.now();
     plan.lignes.forEach((l, k) => {
       if (l.conflit) return;
@@ -1258,10 +1276,10 @@ async function lancerSuivi() {
       if (!Suivi.appliquer(x, l)) return;
       rattacher(x);
       if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
-      if (l.e) cases += l.changes.length; else creees++;
+      if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
     });
     rendre(); fermerMenu();
-    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ')}.`, 5000);
+    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
   } catch (err) {
     toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
   } finally {

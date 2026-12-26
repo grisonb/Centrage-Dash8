@@ -302,7 +302,9 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const C = await ipad('ipad-C');
   await saisir(C, '#m-tri', 'klm'); await saisir(C, '#m-fdm', '0232030');
   const msgs = [], appels = [];
-  for (let k = 0; k < 6; k++) { const v = await valider(C, 'faux-mot-de-passe'); msgs.push(v.msg); appels.push(v.appels); }
+  // appels de CET iPad seulement (les autres, encore ouverts, vérifient de temps en temps s'il y a une nouvelle version)
+  const deC = () => (s.etat.journal || []).filter(x => x.ip === 'ipad-C').length;
+  for (let k = 0; k < 6; k++) { const a0 = deC(), v = await valider(C, 'faux-mot-de-passe'); msgs.push(v.msg); appels.push(deC() - a0); }
   verif('5 essais faux : « Mot de passe incorrect », le 6e : « Trop d\'essais, réessaie dans 15 min »', msgs, [...Array(5).fill(FAUX), 'Trop d\'essais, réessaie dans 15 min.']);
   verif('un appel par appui', appels, [1, 1, 1, 1, 1, 1]);
   const vC = await valider(C, MDP_TEST);

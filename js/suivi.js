@@ -70,6 +70,18 @@ function valeursDe(f) {
     vol: n !== null && n > 0 && n < 1000 ? String(n) : '', equipage: equipageDe(f), dl: entier(f.fuelTO), etape: entier(f.conso),
   };
 }
+// v1.40 : pax et fret tapés dans Suivi, pour information (jamais placés sur l'avion). null : aucun des deux renseigné.
+function infoDe(f) {
+  const s = String(f.fret ?? '').replace(/\s/g, ''), fret = /^\d{1,6}(\+\d{1,6})*$/.test(s) ? s.split('+').reduce((t, x) => t + Number(x), 0) : null;
+  const pax = entier(f.pax);
+  return pax === null && fret === null ? null : { pax, fret };
+}
+const cleInfo = i => (i ? `${i.pax ?? ''}|${i.fret ?? ''}` : '');
+/** Information à montrer sur l'étape (null : rien de renseigné, ou masquée pour ces valeurs-là). */
+export const infoVisible = e => { const s = e.suivi; return s && s.info && s.masque !== cleInfo(s.info) ? s.info : null; };
+/** « × » : masquée sur cette étape, jusqu'à ce que les valeurs de Suivi changent. */
+export const masquerInfo = e => { if (e.suivi && e.suivi.info) e.suivi.masque = cleInfo(e.suivi.info); };
+
 /** Étapes d'une FDM, dans l'ordre de Suivi (jour ; n° d'étape si tous différents ; sinon heure de départ du log). */
 export function etapesDeFdm(fiches, fdm) {
   const t = fiches.filter(f => !DOCS.has(f.type) && memeFdm(f.fdm, fdm));
@@ -79,7 +91,7 @@ export function etapesDeFdm(fiches, fdm) {
   return [...parJour.keys()].sort().flatMap(j => {
     const l = parJour.get(j), nums = l.map(f => entier(f.etape)), parNumero = nums.every(n => n !== null) && new Set(nums).size === nums.length;
     return l.sort((a, b) => (parNumero ? entier(a.etape) - entier(b.etape) : 0) || etd(a).localeCompare(etd(b)) || (a.cree || 0) - (b.cree || 0));
-  }).map(f => ({ id: f.id, v: valeursDe(f) }));
+  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f) }));
 }
 
 // ---------- ce que l'import ferait ----------
@@ -106,7 +118,7 @@ function libre(e, c, nouveau) {
 
 /**
  * Compare les étapes de Suivi (etapesDeFdm) à celles de la mission. Rien n'est modifié.
- * Renvoie { lignes: [{ id, v, e (null = à créer), changes: [{ champ, avant, apres }], conflit }], disparues: [étapes] }.
+ * Renvoie { lignes: [{ id, v, info, e (null = à créer), changes: [{ champ, avant, apres }], conflit, infoChange }], disparues: [étapes] }.
  */
 export function preparer(suivi, etapes, estVide) {
   const prises = new Map(), restantes = new Set(etapes);
@@ -134,6 +146,7 @@ export function preparer(suivi, etapes, estVide) {
     if (s.v.trajet && e.trajet !== s.v.trajet && !libre(e, 'trajet', s.v.trajet)) return { ...s, e, changes: [], conflit: true };
     return { ...s, e, conflit: false, changes: CHAMPS.filter(c => !vide(s.v[c]) && !egal(lire(e, c), s.v[c]) && libre(e, c, s.v[c])).map(c => ({ champ: c, avant: vide(lire(e, c)) ? null : lire(e, c), apres: s.v[c] })) };
   });
+  for (const l of lignes) l.infoChange = !l.conflit && cleInfo(l.info) !== cleInfo(l.e && l.e.suivi && l.e.suivi.info);
   return { lignes, disparues };
 }
 
@@ -142,7 +155,8 @@ export function appliquer(e, ligne) {
   if (ligne.conflit) return false;
   const avant = JSON.stringify(e.suivi || null), v = { ...((e.suivi && e.suivi.id === ligne.id && e.suivi.v) || {}) };
   for (const { champ, apres } of ligne.changes) { poser(e, champ, apres); v[champ] = apres; if (champ === 'date') e.dateTapee = false; }
-  e.suivi = { id: ligne.id, v };
+  const masque = e.suivi && e.suivi.id === ligne.id ? e.suivi.masque : undefined;
+  e.suivi = { id: ligne.id, v, ...(ligne.info ? { info: ligne.info } : {}), ...(masque !== undefined ? { masque } : {}) };
   if (!vide(lire(e, 'dl')) && !vide(lire(e, 'etape'))) e.clignote = false;
   return ligne.changes.length > 0 || JSON.stringify(e.suivi) !== avant;
 }
