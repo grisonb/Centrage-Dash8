@@ -2,7 +2,9 @@
 // - Écran seulement : les PSC occupent des sièges qui existent déjà (mêmes cases, mêmes masses) ; le calcul ne change pas.
 // - Places : js (jump seat), av / arr (sièges steward), r1h / r1b (1er rang, sièges côté allée, haut / bas du dessin).
 // - e.psc[version] = { import: places posées par l'import, main: places réglées à la main, fige: vrai dès que le pilote a
-//   touché une place posée par l'import (l'import ne change alors plus aucun PSC de cette étape dans cette version) }.
+//   touché une place posée par l'import (l'import ne change alors plus aucun PSC de cette étape dans cette version),
+//   pilote: vrai dès qu'il a réglé un PSC (place posée par l'import, siège steward ou place prévue pour un PSC à ce
+//   moment-là ; un passager mis au jump seat ou au 1er rang n'en est pas un) : plus de replacement automatique (C174) }.
 const PAX = ['Pax', 'Pax +Tank'];
 /** Nombre de PSC que prend chaque version. */
 export const pscMax = v => (PAX.includes(v) ? 2 : v === 'ABE' ? 0 : 1);
@@ -24,7 +26,7 @@ export function nomPlaces(l) {
   if (a('r1h') && a('r1b')) t.push('1er rang, de chaque côté de l\'allée'); else for (const x of ['r1h', 'r1b']) if (a(x)) t.push(NOM[x]);
   return t.join(' et ');
 }
-const memo = (e, v = e.version) => { const m = (e.psc || {})[v] || {}; return { import: m.import || [], main: m.main || [], fige: !!m.fige }; };
+const memo = (e, v = e.version) => { const m = (e.psc || {})[v] || {}; return { import: m.import || [], main: m.main || [], fige: !!m.fige, ...(m.pilote ? { pilote: true } : {}) }; };
 
 /**
  * Ce que l'import ferait des PSC de l'étape e (rien n'est modifié). psc = { n, base (« 2 + » jamais modifié dans Suivi), pax } ;
@@ -51,21 +53,25 @@ export function preparerPsc(e, psc, etat) {
   else if (voulu.length && voulu.every(x => miens.includes(x))) t.push(`${voulu.length} PSC déjà en place : ${nomPlaces(voulu)}`);
   else if (voulu.length) t.push(nom);
   if (retirer.length) t.push(`${psc.n ? '' : '0 PSC dans Suivi, '}libéré : ${nomPlaces(retirer)}`);
-  return { poser, retirer, texte: t.join(' · '), notes };
+  return { poser, retirer, texte: t.join(' · '), notes, pilote: voulu.some(x => m.main.includes(x)) };
 }
 /** Note ce que l'import vient de faire. */
 export function noterImport(e, plan, etat) {
-  if (!plan.poser.length && !plan.retirer.length) return;
+  if (!plan.poser.length && !plan.retirer.length && !plan.pilote) return;
   const m = memo(e);
+  if (plan.pilote) m.pilote = true;
   (e.psc ??= {})[e.version] = { ...m, import: [...m.import.filter(x => etat(x) && !plan.retirer.includes(x)), ...plan.poser] };
 }
 /** Places changées par le pilote (avant / apres : photos des places) : elles sont à lui. */
 export function noterMain(e, avant, apres) {
   const ch = Object.keys(avant).filter(x => avant[x] !== apres[x]);
   if (!ch.length) return;
-  const m = memo(e);
-  (e.psc ??= {})[e.version] = { import: m.import.filter(x => !ch.includes(x)), main: [...new Set([...m.main, ...ch])], fige: m.fige || ch.some(x => m.import.includes(x)) };
+  const m = memo(e), p = e.suivi && e.suivi.psc, siens = [...m.import, 'av', 'arr', ...(p ? placesVoulues(e.version, p.n, p.pax) : [])];
+  if (ch.some(x => siens.includes(x))) m.pilote = true;
+  (e.psc ??= {})[e.version] = { ...m, import: m.import.filter(x => !ch.includes(x)), main: [...new Set([...m.main, ...ch])], fige: m.fige || ch.some(x => m.import.includes(x)) };
 }
+/** v1.41 (C174) : le pilote a-t-il réglé des PSC de cette étape, dans une version ou une autre ? */
+export const toucheMain = e => Object.values(e.psc || {}).some(m => m && m.pilote);
 /** Version sœur (chargement repris) : les places gardent leur origine. */
 export function suivreVersion(e, de, vers) {
   if (e.psc && e.psc[de]) e.psc[vers] = JSON.parse(JSON.stringify(e.psc[de])); else if (e.psc) delete e.psc[vers];

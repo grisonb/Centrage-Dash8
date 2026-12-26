@@ -673,5 +673,8 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - « 2 + » jamais modifié dans Suivi = 2 PSC (dit dans le résumé).
 - Siège occupé ou réglé à la main : rien n'y est placé, signalé. Les PSC posés par l'import suivent Suivi au réimport, jusqu'à
   ce qu'un de ces sièges soit touché ici. « Réinitialiser Chargement » efface aussi ces repères.
+- C174 : version changée après un import : les PSC se replacent tout seuls selon la règle de la nouvelle version, avec les
+  valeurs du dernier import (hors ligne aussi) ; petit message si elle en prend moins que Suivi. Pas si le pilote a réglé un
+  PSC de l'étape, ni après « Réinitialiser Chargement » (jusqu'au prochain import). Le reste du chargement : comme avant.
 - PSC posés au jump seat ou au 1er rang : pas comptés comme passagers dans la comparaison de la ligne « Suivi ».
 - Mêmes cases et mêmes masses qu'au doigt : aucun calcul ne change, l'impression non plus. Rien côté NAS.

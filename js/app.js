@@ -547,6 +547,15 @@ function mettrePsc(x, oui) {
   const k = x === 'js' ? d.co.A : d.stewards.find(y => y.pos === x).cle;
   if (oui) ch[k] = 1; else delete ch[k];
 }
+/** v1.41 (C174) : version changée : PSC replacés selon sa règle, avec les valeurs du dernier import (sans réseau), sauf si le
+ *  pilote en a touché. Renvoie ce qu'il faut signaler ('' : rien). */
+function replacerPsc(de) {
+  const psc = E.suivi && E.suivi.psc;
+  if (!psc || de === E.version || Psc.toucheMain(E)) return '';
+  const plan = planPsc(E, psc);
+  poserPsc(E, plan);
+  return plan.notes.join(' · ');
+}
 /** Fait fn comme si l'étape x était ouverte. */
 function surEtape(x, fn) { const garde = E; E = x; try { return fn(); } finally { E = garde; } }
 const planPsc = (x, psc) => surEtape(x, () => Psc.preparerPsc(x, psc, etatPsc));
@@ -1273,9 +1282,10 @@ function fenetreSuivi(fdm, plan) {
     const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
     const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
     const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
-    const utile = creees + cases + infos + psc > 0;
+    const vus = plan.lignes.some(l => l.e && l.pscVu && !l.infoChange && !pscChange(l));
+    const utile = creees + cases + infos + psc > 0 || vus;
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
-      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
 <p class="msg-mission" id="sv-tete">${tete}</p>
 <div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
@@ -1318,14 +1328,15 @@ async function lancerSuivi() {
       const x = l.e || l.neuve;
       if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
       const bouge = pscChange(l);
-      if (bouge) { poserPsc(x, l.plan); if (l.e) psc++; }
+      poserPsc(x, l.plan);
+      if (bouge && l.e) psc++;
       if (!Suivi.appliquer(x, l) && !bouge) return;
       rattacher(x);
       if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
       if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
     });
     rendre(); fermerMenu();
-    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
   } catch (err) {
     toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
   } finally {
@@ -1643,7 +1654,7 @@ function fenetreCorbeille() {
 }
 /** Chargement de l'étape ouverte remis à zéro (même étape) : le carburant, le vol, l'avion… ne changent pas. */
 function reinitialiserChargement() {
-  changer(() => { E.charges = {}; E.bagages = {}; E.sieges = {}; delete E.psc; return SANS_PSC; }); // penderie : 30 kg de base, comme le tableur
+  changer(() => { E.charges = {}; E.bagages = {}; E.sieges = {}; delete E.psc; if (E.suivi) delete E.suivi.psc; return SANS_PSC; }); // penderie : 30 kg de base, comme le tableur
 }
 /** Supprime l'étape ouverte (suivantes renumérotées −1) ; ouvre la précédente, ou la suivante si c'était la 1re. */
 function supprimerCetteEtape() {
@@ -1711,7 +1722,7 @@ $('#versions').addEventListener('click', ev => {
   const v = b.dataset.version;
   if (!versionExiste(v, E.indicatif)) { toast(`La version ${NOM_VERSION[v]} n'existe pas sur le ${E.indicatif}.`); return; }
   // v1.7 : Pax ↔ Pax + Tank et Combi ↔ Combi + Tank reprennent le chargement (le reste ne change pas)
-  let nonRepris = [];
+  let nonRepris = [], notePsc = '';
   const de = E.version;
   changer(() => {
     if (sontSoeurs(de, v)) {
@@ -1721,8 +1732,10 @@ $('#versions').addEventListener('click', ev => {
       Psc.suivreVersion(E, de, v);
     }
     E.version = v;
+    notePsc = replacerPsc(de);
   });
-  if (sontSoeurs(de, v)) toast(nonRepris.length ? `Chargement repris de ${NOM_VERSION[de]}, sauf (n'existe pas en ${NOM_VERSION[v]}) : ${nonRepris.join(', ')}.` : `Chargement repris de ${NOM_VERSION[de]}.`, nonRepris.length ? 8000 : 2500);
+  if (notePsc) toast(`${sontSoeurs(de, v) ? `Chargement repris de ${NOM_VERSION[de]}${nonRepris.length ? `, sauf : ${nonRepris.join(', ')}` : ''}. ` : ''}${notePsc}.`, 6000);
+  else if (sontSoeurs(de, v)) toast(nonRepris.length ? `Chargement repris de ${NOM_VERSION[de]}, sauf (n'existe pas en ${NOM_VERSION[v]}) : ${nonRepris.join(', ')}.` : `Chargement repris de ${NOM_VERSION[de]}.`, nonRepris.length ? 8000 : 2500);
 });
 $('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];

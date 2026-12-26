@@ -149,6 +149,9 @@ export function preparer(suivi, etapes, estVide) {
     return { ...s, e, conflit: false, changes: CHAMPS.filter(c => !vide(s.v[c]) && !egal(lire(e, c), s.v[c]) && libre(e, c, s.v[c])).map(c => ({ champ: c, avant: vide(lire(e, c)) ? null : lire(e, c), apres: s.v[c] })) };
   });
   for (const l of lignes) l.infoChange = !l.conflit && cleInfo(l.info) !== cleInfo(l.e && l.e.suivi && l.e.suivi.info);
+  // v1.41 (C174) : PSC et pax de Suivi gardés dans l'étape (changement de version sans réimporter)
+  const clePsc = p => (p ? `${p.n}|${p.pax}` : '');
+  for (const l of lignes) l.pscVu = !l.conflit && clePsc(l.psc) !== clePsc(l.e && l.e.suivi && l.e.suivi.psc);
   return { lignes, disparues };
 }
 
@@ -158,7 +161,7 @@ export function appliquer(e, ligne) {
   const avant = JSON.stringify(e.suivi || null), v = { ...((e.suivi && e.suivi.id === ligne.id && e.suivi.v) || {}) };
   for (const { champ, apres } of ligne.changes) { poser(e, champ, apres); v[champ] = apres; if (champ === 'date') e.dateTapee = false; }
   const masque = e.suivi && e.suivi.id === ligne.id ? e.suivi.masque : undefined;
-  e.suivi = { id: ligne.id, v, ...(ligne.info ? { info: ligne.info } : {}), ...(masque !== undefined ? { masque } : {}) };
+  e.suivi = { id: ligne.id, v, ...(ligne.info ? { info: ligne.info } : {}), ...(ligne.psc ? { psc: { ...ligne.psc } } : {}), ...(masque !== undefined ? { masque } : {}) };
   if (!vide(lire(e, 'dl')) && !vide(lire(e, 'etape'))) e.clignote = false;
   return ligne.changes.length > 0 || JSON.stringify(e.suivi) !== avant;
 }

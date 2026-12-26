@@ -126,6 +126,54 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     await o.p.click('#et-prec'); await o.p.click('#btn-etape'); await o.p.click('#et-oui'); verif('Étape suivante avec copie : PSC copiés', await o.places(), 'r1.1A r1.2A');
     o.s.etat.suivi.mettre(fiche('f3', 3, 'LFBB', 'LFDD', { paxBase: '2', pax: '14' })); await o.importer(); verif('… et déplacés (pas en double) par l\'import de cette étape', [await o.places(), await o.p.inputValue('#trajet')], ['av arr', 'LFBB-LFDD']); await o.fin();
   });
+  // ---- C174 : changement de version après l'import : PSC replacés tout seuls, hors ligne
+  const REGLE = (v, psc, pax) => { // écrite à part de l'appli
+    const k = +psc, grand = v === 'Pax' || v === 'Pax +Tank';
+    if (!k || v === 'ABE') return ''; if (v === 'Fret') return 'js';
+    if (grand && k === 2) return pax ? 'av arr' : 'r1.1A r1.2A';
+    return pax ? 'av' : 'js';
+  };
+  const V7 = ['Pax', 'Pax +Tank', 'Fret', 'Combi', 'Combi + Tank', 'ECA', 'ABE'];
+  const chemin = []; { // parcours qui passe une fois par chacun des 42 passages d'une version à une autre
+    const reste = Object.fromEntries(V7.map(v => [v, V7.filter(x => x !== v)])), pile = ['Pax'], sortie = [];
+    while (pile.length) { const v = pile.at(-1); if (reste[v].length) pile.push(reste[v].pop()); else sortie.push(pile.pop()); }
+    chemin.push(...sortie.reverse());
+  }
+  for (const psc of ['0', '1', '2']) for (const pax of ['14', '']) T(async () => {
+    const o = await ouvrir([F(psc, pax)]); await o.importer(); await o.p.context().setOffline(true);
+    const appels = o.s.etat.suivi.appels.length, faux = [], messages = [];
+    for (let i = 1; i < chemin.length; i++) {
+      const v = chemin[i];
+      await o.p.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await o.p.click(`[data-version="${v}"]`);
+      const vu = await o.places(), msg = await o.p.textContent('#toast');
+      if (vu !== REGLE(v, psc, pax)) faux.push([chemin[i - 1], v, vu]);
+      const max = v === 'ABE' ? 0 : v.startsWith('Pax') ? 2 : 1, att = +psc > max ? `Suivi : ${psc} PSC, cette version n'en prend ${max ? 'qu\'un' : 'aucun'}` : null;
+      if (att ? !msg.includes(att) : msg.includes('PSC')) messages.push([chemin[i - 1], v, msg]);
+      if (CAPT && psc === '2' && pax && i === chemin.indexOf('ECA')) await o.p.screenshot({ path: path.join(CAPT, 'version-ECA-message.png') });
+    }
+    verif(`${psc} PSC, pax « ${pax} » : ${chemin.length - 1} passages de version, places et messages`, [chemin.length - 1, faux, messages, o.s.etat.suivi.appels.length - appels], [42, [], [], 0]);
+    await o.fin();
+  });
+  T(async () => {
+    const o = await ouvrir([F('2', '14')]), v = x => o.p.click(`[data-version="${x}"]`); await o.importer();
+    await o.toucher('siege:3:0'); await o.toucher('co'); const pax = await o.saisies();
+    await v('ECA'); verif('passager et jump seat occupés au doigt en Pax → ECA : PSC placé, rien d\'autre repris', await o.places(), 'av');
+    await v('Pax'); verif('retour en Pax : même chargement', await o.saisies(), pax);
+    await v('ECA'); o.mettre('1', ''); await o.importer(); verif('réimport en ECA (1 PSC, sans pax)', await o.places(), 'js');
+    await v('Fret'); verif('… puis Fret', await o.places(), 'js'); await o.fin();
+  });
+  T(async () => {
+    let o = await ouvrir([F('2', '14')]), v = x => o.p.click(`[data-version="${x}"]`); await o.importer(); await o.toucher('steward:P79');
+    await v('ECA'); verif('PSC touché à la main en Pax → ECA : rien de placé (comme avant)', await o.places(), '');
+    await v('Fret'); verif('… → Fret : rien non plus', await o.places(), ''); await v('Pax'); verif('… retour en Pax : gardé comme réglé', await o.places(), 'av');
+    await v('Pax +Tank'); verif('… → Pax+Tank : repris tel quel', await o.places(), 'av'); await o.fin();
+    o = await ouvrir([F('2', '14')]); await o.importer(); await v('ECA'); await o.toucher('steward:P81'); await v('Fret'); verif('touché en ECA → Fret : rien', await o.places(), '');
+    await v('Pax'); verif('… Pax garde les siens', await o.places(), 'av arr'); await o.fin();
+    o = await ouvrir([F('1', '')]); await o.toucher('co'); await o.toucher('co'); await o.toucher('co'); await o.importer(); await v('ECA'); await v('Fret'); verif('jump seat prévu réglé (vide) avant l\'import → ECA → Fret : rien', await o.places(), ''); await o.fin();
+    o = await ouvrir([F('2', '14')]); await v('ECA'); verif('sans import : rien', await o.places(), ''); await o.fin();
+    o = await ouvrir([F('2', '14')]); await o.importer(); await o.p.click('#btn-corbeille'); await o.p.click('#cb-charge'); await o.p.locator('#fenetre .act.ok, #fenetre #cf-oui').first().click();
+    await v('ECA'); verif('Réinitialiser Chargement puis ECA : rien avant un nouvel import', await o.places(), ''); await o.importer(); verif('… import : placé', await o.places(), 'av'); await o.fin();
+  });
   // ---- iPad 786 et téléphone : le résumé tient
   T(async () => { for (const [nom, options] of [['ipad-786', { viewport: { width: 1080, height: 786 } }], ['tel-390', { viewport: { width: 390, height: 844 }, isMobile: true }]]) {
     const o = await ouvrir([F('2', '14')], { version: 'ECA', options }); await o.importer(true, `resume-${nom}`); verif(`${nom} : placé, pas de défilement en largeur`, [await o.places(), await o.p.evaluate(() => document.documentElement.scrollWidth > innerWidth)], ['av', false]); await o.fin(); } });
