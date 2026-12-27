@@ -2075,7 +2075,8 @@ function demarrerIntegre() {
 }
 if (INTEGRE) {
   document.documentElement.classList.add('integre');
-  $('header.bar').insertAdjacentHTML('afterbegin', '<button id="btn-fiche" class="btn2 btn-fiche" type="button">&lt; Fiche</button>');
+  // v1.46 (C180) : entre la poubelle et ☰, comme le bouton « W&B » de la Fiche
+  $('#btn-corbeille').insertAdjacentHTML('afterend', '<button id="btn-fiche" class="btn2 btn-fiche" type="button" aria-label="Sauvegarder et revenir à la Fiche">Fiche</button>');
   $('#btn-fiche').addEventListener('click', retourFiche);
 }
 

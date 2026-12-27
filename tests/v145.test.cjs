@@ -5,7 +5,7 @@ const { webkit, IPAD, RACINE } = require('./commun.cjs');
 const { fiche } = require('./faux-suivi.cjs');
 const PW = process.env.PW_CHEMIN || path.join(process.env.LOCALAPPDATA || '', 'Temp', 'npf-webkit', 'node_modules', 'playwright');
 const { chromium } = require(fs.existsSync(PW) ? PW : 'playwright');
-const CAPT = process.argv.includes('--captures') ? path.join(RACINE, 'donnees-privees', 'captures-c179') : null;
+const CAPT = process.argv.includes('--captures') ? path.join(RACINE, 'donnees-privees', 'captures-c180') : null;
 if (CAPT) fs.mkdirSync(CAPT, { recursive: true });
 const SITE = 'https://grisonb.github.io', FAUSSE = SITE + '/essai/fiche.html', AUTRE = 'https://autre.example/page.html';
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
@@ -55,7 +55,8 @@ async function echanges(b, nom) {
   await w.waitForSelector('#sv-oui'); await o.photo(nom + '-resume'); await o.importer();
   verif(`${nom} : mission créée, étape demandée ouverte`, [await o.ou(), await w.evaluate(() => window.__app.etat().fdm)], [[F(2).vol || (await o.ou())[0], 'LFAB-LFAC', 'Étape2/3'], '023/2026']);
   await o.photo(nom + '-ipad');
-  verif(`${nom} : barre réduite, page sans défilement`, await w.evaluate(() => [document.querySelector('.bar').firstElementChild.textContent, ['#btn-etape', '.bar .t'].map(s => getComputedStyle(document.querySelector(s)).display), document.documentElement.scrollHeight <= innerHeight, document.documentElement.scrollWidth <= innerWidth]), ['< Fiche', ['none', 'none'], true, true]);
+  verif(`${nom} : barre réduite, page sans défilement`, await w.evaluate(() => [[...document.querySelectorAll('.bar > *')].slice(-3).map(x => x.id).join(), document.querySelector('#btn-fiche').textContent, ['#btn-etape', '.bar .t'].map(s => getComputedStyle(document.querySelector(s)).display), document.documentElement.scrollHeight <= innerHeight, document.documentElement.scrollWidth <= innerWidth]), ['btn-corbeille,btn-fiche,btn-menu', 'Fiche', ['none', 'none'], true, true]);
+  verif(`${nom} : bouton Fiche : jaune gras sur bleu foncé, forme et hauteur de la poubelle`, await w.evaluate(() => { const f = document.querySelector('#btn-fiche'), c = document.querySelector('#btn-corbeille'), s = getComputedStyle(f), r = f.getBoundingClientRect(), q = c.getBoundingClientRect(); return [s.color, s.backgroundColor, s.fontWeight, s.borderRadius === getComputedStyle(c).borderRadius, r.height === q.height && r.top === q.top]; }), ['rgb(242, 201, 76)', 'rgb(11, 42, 138)', '800', true, true]);
   await o.etapes([F(1), F(2), F(3)]); await o.attendre('recu', 2); await w.waitForFunction(() => /1\s*\/\s*3/.test(document.querySelector('#btn-liste').textContent));
   verif(`${nom} : rien de nouveau : aucun résumé, étape 1 sans ouvrirId`, [await w.locator('#fenetre').isHidden(), (await o.ou())[2]], [true, 'Étape1/3']);
   // valeur tapée à la main (carburant au décollage 4 700), l'autre suit
@@ -66,12 +67,12 @@ async function echanges(b, nom) {
   verif(`${nom} : valeur tapée jamais remplacée, valeur non retouchée suit`, [tapee, await carbu()], [[4700, 1000], [4700, 1200]]);
   await o.etapes([F(1, { fuelTOAffiche: 4800, etapeFuelAffiche: 1200, fuelLdgAffiche: 3600 }), F(2)], 'f1'); await o.attendre('recu', 4); await w.waitForFunction(() => /plus dans Suivi/.test(document.body.textContent)); await o.photo(nom + '-supprimee');
   verif(`${nom} : étape supprimée dans Suivi : signalée, gardée`, [/LFAC-LFAD.{0,30}plus dans Suivi, gardée ici/.test(await w.evaluate(() => document.body.textContent)), (await o.ou())[2]], [true, 'Étape1/3']);
-  // « < Fiche » : saisie en cours validée, mission enregistrée AVANT fermer
+  // « Fiche » : saisie en cours validée, mission enregistrée AVANT fermer
   const fini = () => w.evaluate(() => { const l = JSON.parse(localStorage['centrage-dash8.missions']).find(m => m.fdm === '023/2026'), s = JSON.parse(localStorage['centrage-dash8.sauvegardes'])[l.id]; return [s.etapes.length, s.etapes.some(e => e.carbu.dl === 4700), s.etapes.map(e => e.equipage).includes('ZZZ/YYY')]; });
   verif(`${nom} : avant : pas encore dans la sauvegarde`, (await fini())[1], false);
   await w.fill('#equipage', 'ZZZ/YYY'); await o.p.evaluate(() => { window.au = null; addEventListener('message', e => { if (/ferme/.test(e.data.type)) window.au = localStorage['centrage-dash8.sauvegardes'].includes('ZZZ/YYY'); }); });
   await w.click('#btn-fiche'); await o.attendre('fermer');
-  verif(`${nom} : « < Fiche » : enregistré puis fermer`, [await fini(), await o.p.evaluate(() => window.au), (await o.recus()).filter(r => /ferm/.test(r.type))], [[3, true, true], true, [{ type: 'fermer' }]]);
+  verif(`${nom} : « Fiche » : enregistré puis fermer`, [await fini(), await o.p.evaluate(() => window.au), (await o.recus()).filter(r => /ferm/.test(r.type))], [[3, true, true], true, [{ type: 'fermer' }]]);
   await o.etapes([F(1, { fuelTOAffiche: 4800, etapeFuelAffiche: 1300, fuelLdgAffiche: 3500 }), F(2), F(3)], 'f1'); await w.waitForSelector('#sv-oui');
   await o.dire({ app: 'fiche', v: 1, type: 'demande-fermeture' }); await o.attendre('ferme-ok');
   verif(`${nom} : demande-fermeture pendant le résumé : ferme-ok, rien d'importé`, [(await o.recus()).at(-1), await carbu(), await w.locator('#fenetre').isHidden()], [{ type: 'ferme-ok' }, [4700, 1200], true]);
@@ -110,7 +111,10 @@ async function maj(b, nom) {
 // Vrais touchers (Chromium) : le navigateur décide lui-même entre défilement et glissement
 async function doigt(b) {
   const o = await ouvrir(b, TEL), { p, w } = o; await o.attendre('pret'); await o.etapes([F(1), F(2), F(3)], 'f2'); await w.waitForSelector('#sv-oui'); await o.photo('tel-resume'); await o.importer(); await o.photo('tel');
-  verif('téléphone intégré : « < Fiche » et étape visibles, rien ne dépasse', await w.evaluate(() => [['#btn-fiche', '#btn-liste', '#btn-menu'].every(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }), document.documentElement.scrollWidth <= innerWidth]), [true, true]);
+  verif('téléphone intégré : « Fiche » et étape visibles, rien ne dépasse', await w.evaluate(() => [['#btn-fiche', '#btn-liste', '#btn-menu'].every(s => { const r = document.querySelector(s).getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.width > 0; }), document.documentElement.scrollWidth <= innerWidth]), [true, true]);
+  for (const l of [320, 360, 375, 390, 430]) { await p.setViewportSize({ width: l, height: 760 }); await w.waitForTimeout(150); await o.photo('tel-' + l);
+    verif(`téléphone ${l} points (« Étape 10 / 12 ») : une seule ligne, rien ne dépasse`, await w.evaluate(() => { document.querySelector('#btn-liste').dataset.t = document.querySelector('#btn-liste').innerHTML; document.querySelector('#btn-liste').textContent = 'Étape 10 / 12'; const t = ['#et-prec', '#btn-liste', '#et-suiv', '#btn-corbeille', '#btn-fiche', '#btn-menu'].map(s => document.querySelector(s).getBoundingClientRect()); const r = [t.every(x => Math.abs(x.top - t[0].top) < 2), t.every((x, i) => x.left >= (i ? t[i - 1].right : 0)) && t.at(-1).right <= innerWidth, document.documentElement.scrollWidth <= innerWidth]; document.querySelector('#btn-liste').innerHTML = document.querySelector('#btn-liste').dataset.t; return r; }), [true, true, true]); }
+  await p.setViewportSize({ width: 390, height: 760 });
   const seul = await o.c.newPage(); await seul.goto(SITE + '/Centrage-Dash8/'); await seul.waitForFunction(() => window.__app); const cdp = await o.c.newCDPSession(seul);
   const pos = async () => (/(\d)\s*\/\s*3/.exec(await seul.textContent('#btn-liste')) || [])[1];
   const glisser = async (x, y, dx, dy, pas = 12, coude = null) => {

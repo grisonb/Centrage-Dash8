@@ -717,3 +717,8 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   fenêtre n'est plus effacée).
 - Téléphone (C177) : glisser le doigt change d'étape partout sur la page ; jamais si la page a défilé pendant le geste.
 - Appli seule sur iPad et PC : aucun changement (photos identiques).
+
+## 27/12/2026 — version 1.46
+
+- Mode intégré seulement (C180) : « < Fiche » (à gauche) remplacé par « Fiche », entre la poubelle et ☰, aux couleurs du
+  bouton « W&B » de la Fiche. Même effet : mission sauvegardée, puis retour. Appli seule : aucun changement.

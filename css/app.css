@@ -958,8 +958,12 @@ html.tel .suivi-info button::after { display: none; }
 /* v1.45 (C177) : téléphone : le glissement horizontal est pour l'appli (étape), le vertical reste au défilement */
 html.tel body, html.tel #tel-vol, html.tel #bandeau-tel, html.tel .ligne-vol .sel, html.tel #versions, html.tel #resume, html.tel #suivi-info,
 html.tel #cabine, html.tel #indispo, html.tel .main .k { touch-action: pan-y; }
-/* v1.45 (C179) : dans le panneau de la Fiche : barre réduite, « < Fiche » à gauche ; n° de version et « Étape suivante » retirés */
-.btn-fiche { font-weight: 800; flex: 0 0 auto; }
+/* v1.45 (C179) : dans le panneau de la Fiche : barre réduite ; n° de version et « Étape suivante » retirés */
+/* v1.46 (C180) : « Fiche » entre la poubelle et ☰ : couleurs du bouton « W&B » de la Fiche ; forme et hauteur de la poubelle */
+.btn2.btn-fiche { height: 34px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  color: #f2c94c; background: #0b2a8a; border: 1.5px solid #0b2a8a; font-size: 16px; font-weight: 800; }
 html.integre .bar { min-height: 42px; padding-top: 3px; padding-bottom: 3px; }
 html.integre .bar .t, html.integre #btn-etape { display: none; }
-html.integre.tel .btn-fiche { height: 40px; margin-right: auto; }
+html.integre.tel .btn-fiche { height: 40px; font-size: 14px; font-weight: 700; padding: 0 6px; }
+html.integre.tel .bar .etapes { margin: 0 auto; }
+@media (max-width: 349px) { html.integre.tel .etapes .fl { width: 26px; } html.integre.tel #btn-corbeille, html.integre.tel .btn2.btn-menu { width: 36px; } html.integre.tel .btn-fiche { padding: 0 3px; } }
