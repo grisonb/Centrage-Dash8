@@ -1273,7 +1273,7 @@ function ligneSuivi(l, i) {
   const absent = manque.length ? `<span class="sv-manque">Pas dans Suivi : ${manque.join(', ')}</span>` : '';
   if (l.conflit) return `<div class="sv-l conflit">${titre}<span>Terrains différents ici (${echap(l.e.trajet)}) : laissée telle quelle</span></div>`;
   const detail = l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`).join(' · ');
-  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${absent}</div>`;
+  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${l.ancien ? '<span class="sv-carbu">Carburant non confirmé : ouvre la fiche dans Suivi puis réimporte</span>' : ''}${absent}</div>`;
 }
 const pscChange = l => !!l.plan && l.plan.poser.length + l.plan.retirer.length > 0;
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */

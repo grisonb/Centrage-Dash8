@@ -950,3 +950,5 @@ html.tel .suivi-info button::after { display: none; }
 @media (min-width: 1300px) { html:not(.tel) .suivi-info { font-size: 13px; } }
 /* v1.41 (C173) : PSC dans le résumé d'import */
 .sv-l .sv-psc { color: #0b4f8a; font-weight: 700; }
+/* v1.42 (C175) : fiche de Suivi sans les carburants affichés */
+.sv-l .sv-carbu { color: #8a5a00; font-weight: 700; }

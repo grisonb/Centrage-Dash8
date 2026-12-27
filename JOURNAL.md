@@ -678,3 +678,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   PSC de l'étape, ni après « Réinitialiser Chargement » (jusqu'au prochain import). Le reste du chargement : comme avant.
 - PSC posés au jump seat ou au 1er rang : pas comptés comme passagers dans la comparaison de la ligne « Suivi ».
 - Mêmes cases et mêmes masses qu'au doigt : aucun calcul ne change, l'impression non plus. Rien côté NAS.
+
+## 27/12/2026 — version 1.42
+
+- C175 : « Importer depuis Suivi » prend les carburants tels qu'affichés sur la fiche : Décollage = « fuelTOAffiche »,
+  Étape = « etapeFuelAffiche » (kg ; rien d'affiché : rien d'importé). « fuelTO » seul ne sert plus.
+- Fiche ancienne sans ces champs : lecture d'avant, et le résumé dit « Carburant non confirmé : ouvre la fiche dans Suivi puis
+  réimporte ».
+- Le reste de l'import ne change pas ; calcul et impression non plus.

@@ -62,12 +62,16 @@ function equipageDe(f) {
   const c = String((f.carnet && f.carnet.copi) || '').toUpperCase().trim();
   return tri(c) ? c : '';
 }
+// v1.42 (C175) : carburants tels qu'affichés sur la fiche (kg ; null : rien d'affiché, donc rien à importer). Fiche ancienne,
+// sans ces champs : lecture d'avant, signalée dans le résumé (« carburant non confirmé »).
+const affiche = (f, c, ancien) => entier(f[c] === undefined ? f[ancien] : f[c]);
+const carburantAncien = f => f.fuelTOAffiche === undefined || f.etapeFuelAffiche === undefined;
 function valeursDe(f) {
   const d = /^(\d{2})\/(\d{2})\/\d{2}(\d{2})$/.exec(f.date || ''), oaci = c => /^[A-Z]{4}$/.test(c || '');
   const n = entier(f.etape);
   return {
     date: d ? `${d[1]}/${d[2]}/${d[3]}` : '', trajet: oaci(f.dep) && oaci(f.arr) ? `${f.dep}-${f.arr}` : '',
-    vol: n !== null && n > 0 && n < 1000 ? String(n) : '', equipage: equipageDe(f), dl: entier(f.fuelTO), etape: entier(f.conso),
+    vol: n !== null && n > 0 && n < 1000 ? String(n) : '', equipage: equipageDe(f), dl: affiche(f, 'fuelTOAffiche', 'fuelTO'), etape: affiche(f, 'etapeFuelAffiche', 'conso'),
   };
 }
 // v1.40 : pax et fret tapés dans Suivi, pour information (jamais placés sur l'avion). null : aucun des deux renseigné.
@@ -93,7 +97,7 @@ export function etapesDeFdm(fiches, fdm) {
   return [...parJour.keys()].sort().flatMap(j => {
     const l = parJour.get(j), nums = l.map(f => entier(f.etape)), parNumero = nums.every(n => n !== null) && new Set(nums).size === nums.length;
     return l.sort((a, b) => (parNumero ? entier(a.etape) - entier(b.etape) : 0) || etd(a).localeCompare(etd(b)) || (a.cree || 0) - (b.cree || 0));
-  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f), psc: pscDe(f) }));
+  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f), psc: pscDe(f), ancien: carburantAncien(f) }));
 }
 
 // ---------- ce que l'import ferait ----------
