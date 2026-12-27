@@ -730,3 +730,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   le bouton « Toutes les étapes » s'allume quand le sien est prêt (le partage iOS doit suivre le toucher).
 - Si une étape n'a pas de calcul (version impossible sur son avion), pas de PDF complet : l'étape est nommée.
 - Calcul et mise en page des pages : aucun changement.
+
+## 27/12/2026 — enquête C182 (aucun changement de l'appli)
+
+- Barre du haut parfois floue dans le panneau de la Fiche (iPad) : aucun voile, flou ni transparence du W&B n'y reste
+  (tests/avec-fiche.test.cjs : vraie Fiche + vrai W&B, barre identique au pixel près après 11 manœuvres). Cause la plus
+  probable : le flou qu'iPadOS 26 pose lui-même en haut des applis installées ; c'est la page principale (la Fiche) qui
+  peut l'éviter. Pas reproductible hors d'un vrai iPad.
+- « Modifications non sauvegardées reprises. » : l'appli a été rechargée avec du travail non sauvegardé ; rien n'est perdu.
