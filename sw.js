@@ -1,7 +1,8 @@
 // Service worker : tout le site est mis en cache pour fonctionner sans réseau.
 // Chaque fichier est téléchargé avec ?v=<version> pour ne jamais reprendre une ancienne copie.
-const VERSION = '1.43';
-const CACHE = 'centrage-dash8-' + VERSION;
+const VERSION = '1.44';
+const PREFIXE = 'centrage-dash8-'; // caches de cette appli seulement
+const CACHE = PREFIXE + VERSION;
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'vendor/pdf-lib.min.js',
   'icones/app-16.png', 'icones/app-32.png', 'icones/app-152.png', 'icones/app-167.png', 'icones/app-180.png',
@@ -25,7 +26,9 @@ self.addEventListener('install', ev => {
 
 self.addEventListener('activate', ev => {
   ev.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k);
+    // v1.44 : l'adresse du site est partagée avec d'autres applis, et leurs caches aussi : on n'efface QUE les anciennes
+    // versions de celle-ci (nom qui commence par son préfixe), jamais les caches des autres
+    for (const k of await caches.keys()) if (k.startsWith(PREFIXE) && k !== CACHE) await caches.delete(k);
     await self.clients.claim();
   })());
 });

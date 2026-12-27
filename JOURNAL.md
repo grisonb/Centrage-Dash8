@@ -699,3 +699,9 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
     d'avant : signalé en ocre ; étape avec refuelling : petite mention.
 - Avion et version choisis à la main : notés dans l'étape, l'import ne les change plus.
 - Aucun calcul ne change, l'impression non plus. Rien côté NAS ni dans Fiche Suivi Vol.
+
+## 27/12/2026 — version 1.44
+
+- Correction : en se mettant à jour, l'appli effaçait tous les caches du site, y compris ceux des autres applis (qui ne
+  s'ouvraient alors plus hors ligne). Elle n'efface plus que ses propres anciennes versions.
+- Vérifié : aucun autre endroit ne vide les caches ou le stockage d'une autre appli.
