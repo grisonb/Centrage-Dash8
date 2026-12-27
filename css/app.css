@@ -952,3 +952,5 @@ html.tel .suivi-info button::after { display: none; }
 .sv-l .sv-psc { color: #0b4f8a; font-weight: 700; }
 /* v1.42 (C175) : fiche de Suivi sans les carburants affichés */
 .sv-l .sv-carbu { color: #8a5a00; font-weight: 700; }
+/* v1.43 (C176) : avion de Suivi, première ligne du résumé d'import */
+.sv-avion { margin: 0 0 4px; font-size: 19px; font-weight: 800; color: #0b2545; }

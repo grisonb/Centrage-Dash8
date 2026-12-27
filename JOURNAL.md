@@ -686,3 +686,16 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Fiche ancienne sans ces champs : lecture d'avant, et le résumé dit « Carburant non confirmé : ouvre la fiche dans Suivi puis
   réimporte ».
 - Le reste de l'import ne change pas ; calcul et impression non plus.
+
+## 27/12/2026 — version 1.43
+
+- C176 : « Importer depuis Suivi » lit les nouveaux champs de la fiche (absents : rien n'en est déduit) :
+  - avion : toujours en première ligne du résumé, en gras ; étape mise sur cet avion s'il n'a pas été choisi ici ;
+  - configuration : étape mise dans cette version si elle n'a pas été choisie ici, si elle existe sur l'avion et si la cabine
+    n'est pas déjà chargée (Pax ↔ Pax + Tank et Combi ↔ Combi + Tank : chargement repris) ; sinon le résumé le dit ; les PSC
+    suivent la règle de la version (C174) ;
+  - équipage : CDB/PIL de la FDM + PSC de la fiche ; nombre de trigrammes différent du nombre de PSC : signalé en ocre ;
+  - refuelling : contrôle seul : étape sans refuelling dont le décollage dépasse de plus de 100 kg l'atterrissage de l'étape
+    d'avant : signalé en ocre ; étape avec refuelling : petite mention.
+- Avion et version choisis à la main : notés dans l'étape, l'import ne les change plus.
+- Aucun calcul ne change, l'impression non plus. Rien côté NAS ni dans Fiche Suivi Vol.

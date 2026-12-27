@@ -55,10 +55,24 @@ const DOCS = new Set(['fdm', 'flyops', 'fuel', 'gendec', 'crew', 'wb', 'divers']
 const entier = v => (/^\d{1,6}$/.test(String(v ?? '')) ? Number(v) : null);
 const memeFdm = (a, b) => { const n = f => { const m = /^0*(\d+)\/(\d{4})$/.exec(String(f || '').trim()); return m ? `${m[1]}/${m[2]}` : null; }; return n(a) !== null && n(a) === n(b); };
 const jour = d => { const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(d || ''); return m ? `${m[3]}${m[2]}${m[1]}` : '99999999'; };
+/** Trigrammes des PSC (« ABC / DEF », 2 au plus) ; null : champ absent (fiche pas encore mise à jour). */
+const trigrammesPsc = f => (typeof f.psc === 'string' ? [...new Set(f.psc.toUpperCase().split('/').map(t => t.trim()).filter(t => /^[A-Z]{3}$/.test(t)))].slice(0, 2) : null);
+// v1.43 (C176) : avion (« M75 » → MILAN 75) et configuration de la fiche ; null : absent ou pas reconnu, rien n'en est déduit
+const CONFIGS = { 'Pax': 'Pax', 'Pax + Tank': 'Pax +Tank', 'Fret': 'Fret', 'Combi': 'Combi', 'Combi + Tank': 'Combi + Tank', 'ECA': 'ECA', 'ABE': 'ABE' };
+const avionDe = f => { const m = /^M(7[3-9]|80)$/.exec(f.avion || ''); return m ? `MILAN ${m[1]}` : null; };
+const versionDe = f => (Object.hasOwn(CONFIGS, f.config) ? CONFIGS[f.config] : null);
+export const ECART_CARBU = 100; // kg
+/** Contrôle seul : étape sans refuelling qui part avec plus de carburant que l'étape d'avant n'en avait à l'atterrissage. */
+function controleCarburant(f, avant) {
+  if (!avant || f.refuelling !== false) return null;
+  const dl = entier(f.fuelTOAffiche), att = entier(avant.fuelLdgAffiche);
+  return dl !== null && att !== null && dl - att > ECART_CARBU ? { dl, att } : null;
+}
 function equipageDe(f) {
   const tri = t => /^[A-Z]{3}$/.test(t);
   const l = String(f.equipage || '').toUpperCase().split('/').map(t => t.trim()).filter(tri);
-  if (l.length) return l.slice(0, 4).join('/');
+  // v1.43 (C176) : CDB et PIL de la FDM, puis les PSC de la fiche (à la place des PNC de la FDM) ; champ absent : comme avant
+  if (l.length) { const p = trigrammesPsc(f); return (p ? [...l.slice(0, 2).filter(t => !p.includes(t)), ...p] : l.slice(0, 4)).join('/'); }
   const c = String((f.carnet && f.carnet.copi) || '').toUpperCase().trim();
   return tri(c) ? c : '';
 }
@@ -97,7 +111,10 @@ export function etapesDeFdm(fiches, fdm) {
   return [...parJour.keys()].sort().flatMap(j => {
     const l = parJour.get(j), nums = l.map(f => entier(f.etape)), parNumero = nums.every(n => n !== null) && new Set(nums).size === nums.length;
     return l.sort((a, b) => (parNumero ? entier(a.etape) - entier(b.etape) : 0) || etd(a).localeCompare(etd(b)) || (a.cree || 0) - (b.cree || 0));
-  }).map(f => ({ id: f.id, v: valeursDe(f), info: infoDe(f), psc: pscDe(f), ancien: carburantAncien(f) }));
+  }).map((f, i, t2) => ({
+    id: f.id, v: valeursDe(f), info: infoDe(f), psc: pscDe(f), ancien: carburantAncien(f),
+    avion: avionDe(f), version: versionDe(f), triPsc: trigrammesPsc(f), refuelling: f.refuelling === true, ecartCarbu: controleCarburant(f, t2[i - 1]),
+  }));
 }
 
 // ---------- ce que l'import ferait ----------

@@ -74,6 +74,7 @@ function etapeVide(m, modele = E) {
   const x = nouvelEtat(modele.indicatif);
   if (versionExiste(modele.version, modele.indicatif)) x.version = modele.version;
   x.mission = m.id; if (m.fdm) x.fdm = m.fdm;
+  x.avionTape = false; x.versionTapee = false; // v1.43 (C176) : repris de l'étape ouverte, pas choisis à la main
   return x;
 }
 let R = null; // dernier calcul : { ok, c, lire, rouges, env }
@@ -1266,14 +1267,67 @@ function fenetreMdpSuivi(message = '') {
 }
 const valeurSuivi = (champ, v) => (champ === 'dl' || champ === 'etape' ? `${kg(v)} kg`.replace(/\s/g, '\u00a0') : String(v)); // jamais coupé en fin de ligne
 const texteInfo = i => [i.pax !== null ? `${i.pax} pax` : '', i.fret !== null ? `fret ${kg(i.fret)} kg`.replace(/\s/g, '\u00a0') : ''].filter(Boolean).join(' · ');
+/**
+ * v1.43 (C176) : avion et version que l'import donnerait à l'étape x (rien n'est modifié). Jamais à la place d'un choix du
+ * pilote ; étapes d'avant la 1.43 (sans repère) : MILAN 78 et Pax, valeurs de départ de l'appli, comptent comme non choisis.
+ */
+function planAvion(x, l) {
+  const sv = (x.suivi && x.suivi.v) || {}, court = indicatifCourt, notes = [];
+  const aLibre = x.avionTape === false || (x.avionTape === undefined && x.indicatif === 'MILAN 78') || x.indicatif === sv.avion;
+  const vLibre = x.versionTapee === false || (x.versionTapee === undefined && x.version === 'Pax') || x.version === sv.version;
+  // cabine déjà chargée ici : la version reste (sauf version sœur, qui reprend le chargement)
+  const chargee = aDesDonnees(x, x.version) && !sontSoeurs(x.version, l.version);
+  const versionSur = a => (l.version && vLibre && !chargee && versionExiste(l.version, a) ? l.version : x.version);
+  let a = l.avion && aLibre ? l.avion : x.indicatif, v = versionSur(a);
+  if (a !== x.indicatif && !versionExiste(v, a)) {
+    notes.push(`Avion laissé ${court(x.indicatif)} : la version ${NOM_VERSION[v]} n'existe pas sur le ${court(a)}`);
+    a = x.indicatif; v = versionSur(a);
+  }
+  if (l.avion && l.avion !== a && !aLibre) notes.push(`Avion ${court(a)} choisi ici : gardé (Suivi : ${court(l.avion)})`);
+  if (l.version && l.version !== v) {
+    const s = NOM_VERSION[l.version], ici = NOM_VERSION[v];
+    notes.push(!versionExiste(l.version, a) ? `Suivi : version ${s}, impossible sur le ${court(a)} : version laissée ${ici}`
+      : !vLibre ? `Version ${ici} choisie ici : gardée (Suivi : ${s})` : `Version ${ici} gardée : cabine déjà chargée (Suivi : ${s})`);
+  }
+  return { avion: a, version: v, avantA: x.indicatif, avantV: x.version, notes };
+}
+const avionChange = l => !!l.av && (l.av.avion !== l.av.avantA || l.av.version !== l.av.avantV);
+function poserAvion(x, av) {
+  surEtape(x, () => { if (av.version !== E.version) { migrerSieges(E); passerVersion(av.version); E.versionTapee = false; } });
+  if (av.avion !== x.indicatif) { x.indicatif = av.avion; x.avionTape = false; }
+}
+/** PSC que l'import placerait une fois la version changée ; PSC réglés à la main (C174) : rien. */
+function planPscApres(x, l) {
+  if (l.av.version === l.av.avantV) return planPsc(x, l.psc);
+  const y = JSON.parse(JSON.stringify(x));
+  poserAvion(y, l.av);
+  return Psc.toucheMain(y) ? { poser: [], retirer: [], texte: '', notes: ['PSC réglés à la main ici : laissés tels quels'] } : planPsc(y, l.psc);
+}
+/** Première ligne du résumé : l'avion de Suivi, à vérifier (une fois par avion différent). */
+function ligneAvion(lignes) {
+  const g = new Map(), l2 = lignes.filter(l => l.av);
+  for (const l of l2) {
+    const t = !l.avion ? 'inconnu (fiche pas encore mise à jour dans Suivi)' : indicatifCourt(l.avion) + (l.av.avion !== l.avion ? ` dans Suivi, ${indicatifCourt(l.av.avion)} gardé ici` : '');
+    g.set(t, [...(g.get(t) || []), l.v.vol || String(lignes.indexOf(l) + 1)]);
+  }
+  if (!g.size) return '';
+  return `Avion : ${[...g].map(([t, n]) => t + (g.size > 1 ? ` (étape${n.length > 1 ? 's' : ''} ${n.join(', ')})` : '')).join(' · ')}`;
+}
 const pscSuivi = p => (p && (p.texte || p.notes.length) ? `<span class="sv-psc">${echap([p.texte, ...p.notes].filter(Boolean).join(' · '))}</span>` : '');
 function ligneSuivi(l, i) {
   const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
   const manque = Object.keys(Suivi.NOMS).filter(c => l.v[c] === null || l.v[c] === '').map(c => Suivi.NOMS[c]);
   const absent = manque.length ? `<span class="sv-manque">Pas dans Suivi : ${manque.join(', ')}</span>` : '';
   if (l.conflit) return `<div class="sv-l conflit">${titre}<span>Terrains différents ici (${echap(l.e.trajet)}) : laissée telle quelle</span></div>`;
-  const detail = l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`).join(' · ');
-  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${l.ancien ? '<span class="sv-carbu">Carburant non confirmé : ouvre la fiche dans Suivi puis réimporte</span>' : ''}${absent}</div>`;
+  const { av } = l, plusieurs = n => `${n} trigramme${n > 1 ? 's' : ''}`;
+  const auto = [l.avion && (!l.e || av.avion !== av.avantA) ? `avion ${l.e ? `${indicatifCourt(av.avantA)} → ` : ''}${indicatifCourt(av.avion)}` : '',
+    l.version && (!l.e || av.version !== av.avantV) ? `version ${l.e ? `${NOM_VERSION[av.avantV]} → ` : ''}${NOM_VERSION[av.version]}` : ''].filter(Boolean);
+  const alertes = [...av.notes];
+  if (l.triPsc && l.triPsc.length !== l.psc.n) alertes.push(`Suivi : ${l.psc.n} PSC mais ${plusieurs(l.triPsc.length)}`);
+  if (l.ecartCarbu) alertes.push(`Étape ${l.v.vol || i + 1} : décollage ${valeurSuivi('dl', l.ecartCarbu.dl)} > atterrissage étape ${l.avant} : ${valeurSuivi('dl', l.ecartCarbu.att)}, sans refuelling`);
+  if (l.ancien) alertes.push('Carburant non confirmé : ouvre la fiche dans Suivi puis réimporte');
+  const detail = [...auto.map(echap), ...l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`)].join(' · ');
+  return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${l.refuelling ? '<span>refuelling</span>' : ''}${alertes.map(t => `<span class="sv-carbu">${echap(t)}</span>`).join('')}${absent}</div>`;
 }
 const pscChange = l => !!l.plan && l.plan.poser.length + l.plan.retirer.length > 0;
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
@@ -1283,10 +1337,12 @@ function fenetreSuivi(fdm, plan) {
     const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
     const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
     const vus = plan.lignes.some(l => l.e && l.pscVu && !l.infoChange && !pscChange(l));
-    const utile = creees + cases + infos + psc > 0 || vus;
+    const avions = plan.lignes.filter(l => l.e && avionChange(l)).length;
+    const utile = creees + cases + infos + psc + avions > 0 || vus;
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
-      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', avions ? `avion ou version à changer (${pluriel(avions, 'étape')})` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
+${plan.lignes.some(l => l.av) ? `<p class="sv-avion" id="sv-avion">${echap(ligneAvion(plan.lignes))}</p>` : ''}
 <p class="msg-mission" id="sv-tete">${tete}</p>
 <div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
 <p class="note-mission">Une valeur tapée ici n'est jamais remplacée. Rien ne change dans Suivi. <button class="lien" id="sv-oubli" type="button">Oublier le mot de passe</button></p>
@@ -1319,24 +1375,29 @@ async function lancerSuivi() {
     sauver();
     const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
     const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
-    for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); l.plan = planPsc(l.e || l.neuve, l.psc); }
+    for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); const x = l.e || l.neuve; l.av = planAvion(x, l); l.plan = planPscApres(x, l); }
+    plan.lignes.forEach((l, i) => { const p = plan.lignes[i - 1]; l.avant = p ? p.v.vol || String(i) : ''; });
     if (!await fenetreSuivi(fdm, plan) || !memeMission()) return;
-    let creees = 0, cases = 0, infos = 0, psc = 0;
+    let creees = 0, cases = 0, infos = 0, psc = 0, avions = 0;
     const maintenant = Date.now();
     plan.lignes.forEach((l, k) => {
       if (l.conflit) return;
       const x = l.e || l.neuve;
       if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
-      const bouge = pscChange(l);
+      const bouge = pscChange(l) || avionChange(l);
+      poserAvion(x, l.av);
       poserPsc(x, l.plan);
-      if (bouge && l.e) psc++;
-      if (!Suivi.appliquer(x, l) && !bouge) return;
+      if (l.e) { if (pscChange(l)) psc++; if (avionChange(l)) avions++; }
+      const ecrit = Suivi.appliquer(x, l);
+      if (l.av.avion !== l.av.avantA || (!l.e && l.avion === l.av.avion)) x.suivi.v.avion = l.av.avion;
+      if (l.av.version !== l.av.avantV || (!l.e && l.version === l.av.version)) x.suivi.v.version = l.av.version;
+      if (!ecrit && !bouge) return;
       rattacher(x);
       if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
       if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
     });
     rendre(); fermerMenu();
-    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', avions ? 'avion / version à jour' : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos && !avions) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
   } catch (err) {
     toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
   } finally {
@@ -1716,6 +1777,18 @@ function etape(copier) {
 }
 
 // ------------------------------------------------------------ événements
+/** Passe l'étape E dans la version v ; versions sœurs : chargement repris. Renvoie ce qui n'a pas pu l'être. */
+function passerVersion(v, nomR = () => undefined) {
+  const de = E.version;
+  let non = [];
+  if (sontSoeurs(de, v)) {
+    const dDe = { ...DEF[de], rangs: DEF[de].rangs.map(r => ({ ...r, nom: nomR(r) })) };
+    non = reprendreChargement(E, de, v, dDe, DEF[v]);
+    Psc.suivreVersion(E, de, v);
+  }
+  E.version = v;
+  return non;
+}
 $('#versions').addEventListener('click', ev => {
   const b = ev.target.closest('[data-version]'); // v1.20 (C113) : zone de toucher = l'onglet visible, rien autour
   if (!b) return;
@@ -1725,19 +1798,14 @@ $('#versions').addEventListener('click', ev => {
   let nonRepris = [], notePsc = '';
   const de = E.version;
   changer(() => {
-    if (sontSoeurs(de, v)) {
-      const nomR = r => (R && R.ok && R.c['I' + r.r] !== undefined ? R.c['I' + r.r] : undefined);
-      const dDe = { ...DEF[de], rangs: DEF[de].rangs.map(r => ({ ...r, nom: nomR(r) })) };
-      nonRepris = reprendreChargement(E, de, v, dDe, DEF[v]);
-      Psc.suivreVersion(E, de, v);
-    }
-    E.version = v;
+    nonRepris = passerVersion(v, r => (R && R.ok && R.c['I' + r.r] !== undefined ? R.c['I' + r.r] : undefined));
+    E.versionTapee = true; // v1.43 (C176) : choisie à la main : l'import ne la change plus
     notePsc = replacerPsc(de);
   });
   if (notePsc) toast(`${sontSoeurs(de, v) ? `Chargement repris de ${NOM_VERSION[de]}${nonRepris.length ? `, sauf : ${nonRepris.join(', ')}` : ''}. ` : ''}${notePsc}.`, 6000);
   else if (sontSoeurs(de, v)) toast(nonRepris.length ? `Chargement repris de ${NOM_VERSION[de]}, sauf (n'existe pas en ${NOM_VERSION[v]}) : ${nonRepris.join(', ')}.` : `Chargement repris de ${NOM_VERSION[de]}.`, nonRepris.length ? 8000 : 2500);
 });
-$('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; }));
+$('#indicatif').addEventListener('change', ev => changer(() => { E.indicatif = ev.target.value; E.avionTape = true; }));
 const CHAMPS_VOL = ['trajet', 'vol', 'date', 'equipage'];
 let ordreAvantVol = null; // v1.14 (C74) : ordre des étapes quand on commence à taper le n° de vol
 // Pastilles toujours sur une ligne. v1.21 (C114) : les onglets ne bougent jamais ; ce sont les pastilles qui
