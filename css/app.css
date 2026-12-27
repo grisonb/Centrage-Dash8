@@ -967,3 +967,8 @@ html.integre .bar .t, html.integre #btn-etape { display: none; }
 html.integre.tel .btn-fiche { height: 40px; font-size: 14px; font-weight: 700; padding: 0 6px; }
 html.integre.tel .bar .etapes { margin: 0 auto; }
 @media (max-width: 349px) { html.integre.tel .etapes .fl { width: 26px; } html.integre.tel #btn-corbeille, html.integre.tel .btn2.btn-menu { width: 36px; } html.integre.tel .btn-fiche { padding: 0 3px; } }
+/* v1.47 (C181) : « Partager / Imprimer » : cette étape ou toutes */
+.choix-partage { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
+.choix-partage .btn, .choix-partage .act { min-height: 48px; font-size: 17px; }
+.choix-partage .btn:disabled { opacity: .45; }
+.choix-partage .note-mission { margin: 0; } .choix-partage .note-mission[hidden] { display: none; }

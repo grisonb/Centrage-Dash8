@@ -722,3 +722,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 
 - Mode intégré seulement (C180) : « < Fiche » (à gauche) remplacé par « Fiche », entre la poubelle et ☰, aux couleurs du
   bouton « W&B » de la Fiche. Même effet : mission sauvegardée, puis retour. Appli seule : aucun changement.
+
+## 27/12/2026 — version 1.47
+
+- Feuille de centrage (C181) : « Partager / Imprimer » demande « Cette étape » ou « Toutes les étapes (N) » (un seul PDF,
+  dans l'ordre de la mission). Une seule étape : aucune question. Les deux PDF sont préparés à l'ouverture de la feuille ;
+  le bouton « Toutes les étapes » s'allume quand le sien est prêt (le partage iOS doit suivre le toucher).
+- Si une étape n'a pas de calcul (version impossible sur son avion), pas de PDF complet : l'étape est nommée.
+- Calcul et mise en page des pages : aucun changement.

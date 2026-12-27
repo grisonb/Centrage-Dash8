@@ -104,14 +104,14 @@ function sansCDM(e) {
   const vide = nouvelEtat(e.indicatif);
   return { ...e, cdm: vide.cdm, conditions: vide.conditions, si: vide.si, notes: vide.notes, prepare: '', approuve: '' };
 }
-function calculerTout() {
-  const v = E.version, e = sansCDM(E);
+function calculerTout(x = E) {
+  const v = x.version, e = sansCDM(x);
   // v1.27 (C137) : version qui n'existe pas sur cet avion (ex. ancienne étape en ECA sur un MILAN 73 / 74) : ouverte sans
   // calcul, avec un message clair
-  if (!versionExiste(v, E.indicatif)) return { ok: false, complet: true, message: `La version ${NOM_VERSION[v]} n'existe pas sur le ${E.indicatif} : choisis un autre avion ou une autre version.` };
+  if (!versionExiste(v, x.indicatif)) return { ok: false, complet: true, message: `La version ${NOM_VERSION[v]} n'existe pas sur le ${x.indicatif} : choisis un autre avion ou une autre version.` };
   const res = calculer(v, saisiesMoteur(e));
   if (!res.ok) return { ok: false, message: res.message };
-  const lire = lecteurFeuille(v, saisiesFeuille(e), res.c, E.indicatif);
+  const lire = lecteurFeuille(v, saisiesFeuille(e), res.c, x.indicatif);
   const rouges = casesRouges(v, lire);
   return { ok: true, c: res.c, lire, rouges, env: enveloppe(v, lire) };
 }
@@ -840,20 +840,65 @@ function touchCabine(k) {
 }
 
 // ------------------------------------------------------------ détail du calcul (feuilles du tableur)
-function pagesEnCours() {
-  const v = E.version;
-  return pagesImpression(v, R.lire, R.rouges, mesure, dessinImage);
-}
+const pagesDe = (x, r) => pagesImpression(x.version, r.lire, r.rouges, mesure, dessinImage);
+const pagesEnCours = () => pagesDe(E, R);
 // ------------------------------------------------------------ impression
 // Nom du PDF : trajet de l'étape + révision du tableur (même source que « Rév. 34 » du bandeau).
 function nomFichier() {
   const t = (E.trajet || '').replace(/[-/]+$/, '').replace(/[\\/:*?"<>|]/g, ' ').trim();
   return `${t || 'Centrage'} rév. ${REVISION_TABLEUR}.pdf`;
 }
+/** v1.47 (C181) : toutes les étapes : n° de FDM (« / » interdit dans un nom de fichier : « - ») ou nom de la mission. */
+function nomFichierTout() {
+  const t = Missions.nomAffiche(M()).replace(/[\\/]/g, '-').replace(/[:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
+  return `${t || 'Mission'} toutes étapes rév. ${REVISION_TABLEUR}.pdf`;
+}
 // Écran plein écran « Feuille de centrage » : les 4 pages A4 l'une sous l'autre.
 // Le PDF est préparé dès l'ouverture : « Partager » appelle la feuille de partage tout de suite
 // (iPad : elle doit s'ouvrir dans le geste du doigt).
 let pdfPret = null;
+// v1.47 (C181) : PDF de toutes les étapes, préparé aussi dès l'ouverture, après celui de l'étape : { n, fichier, blocage }.
+// Son bouton ne s'allume qu'une fois le PDF prêt : le toucher ouvre donc le partage tout de suite.
+let pdfTout = null;
+const creerPDF = (pages, nom) => documentPDF(window.PDFLib, pages, nom.replace(/\.pdf$/, '')).then(o => new File([o], nom, { type: 'application/pdf' }));
+function preparerTout() {
+  const t = etapesDuJour(), o = { n: t.length, fichier: null, blocage: '' };
+  if (o.n < 2) return o;
+  const nom = nomFichierTout(), actuel = () => pdfTout === o;
+  (async () => {
+    await pdfPret.catch(() => {});
+    const pages = [];
+    for (const [i, y] of t.entries()) {
+      await new Promise(ok => setTimeout(ok)); // l'écran reste disponible entre deux étapes
+      if (!actuel()) return;
+      const x = y.id === E.id ? E : surSaVersion(y), r = calculerTout(x);
+      // jamais un PDF « toutes étapes » où il en manque une
+      if (!r.ok) { o.blocage = `Étape ${nEtape(x, t, i)} : ${r.message}`; return; }
+      pages.push(...pagesDe(x, r));
+    }
+    const f = await creerPDF(pages, nom);
+    if (actuel()) o.fichier = f;
+  })().catch(e => { o.blocage = `Le PDF n'a pas pu être créé : ${e.message}`; }).then(() => { if (actuel()) majChoixPartage(); });
+  return o;
+}
+function majChoixPartage() {
+  const b = $('#pa-tout');
+  if (!b || !pdfTout) return;
+  b.disabled = !pdfTout.fichier;
+  b.textContent = `Toutes les étapes (${pdfTout.n})${pdfTout.fichier || pdfTout.blocage ? '' : ' : préparation…'}`;
+  $('#pa-note').textContent = pdfTout.blocage; $('#pa-note').hidden = !pdfTout.blocage;
+}
+/** « Partager / Imprimer » : cette étape ou toutes (une seule étape dans la mission : aucune question). */
+function choisirPartage() {
+  if (!pdfTout || pdfTout.n < 2) { partager(pdfPret); return; }
+  const f = devant(ouvrir(`<div class="entete-f"><h2>Partager / Imprimer</h2></div>
+<div class="choix-partage"><button class="btn" id="pa-une" type="button">Cette étape</button><button class="btn" id="pa-tout" type="button"></button>
+<p class="note-mission" id="pa-note" hidden></p><button class="act annuler" id="pa-non" type="button">Annuler</button></div>`));
+  majChoixPartage();
+  f.querySelector('#pa-non').onclick = fermer;
+  f.querySelector('#pa-une').onclick = () => { const p = pdfPret; fermer(); partager(p); };
+  f.querySelector('#pa-tout').onclick = () => { const p = pdfTout && pdfTout.fichier; if (p) { fermer(); partager(p); } };
+}
 function ouvrirFeuille() {
   fermerMenu();
   if (!R || !R.ok) { toast('Rien à montrer : version indisponible pour cet avion.'); return; }
@@ -863,13 +908,14 @@ function ouvrirFeuille() {
   $('#feuille').hidden = false; $('#f-pages').scrollTop = 0;
   document.body.classList.add('sans-defil');
   const nom = nomFichier();
-  pdfPret = documentPDF(window.PDFLib, pages, nom.replace(/\.pdf$/, '')).then(o => new File([o], nom, { type: 'application/pdf' }));
+  pdfPret = creerPDF(pages, nom);
   pdfPret.catch(() => {});
+  pdfTout = preparerTout();
 }
-function fermerFeuille() { $('#feuille').hidden = true; $('#f-pages').innerHTML = ''; document.body.classList.remove('sans-defil'); pdfPret = null; }
-async function partager() {
+function fermerFeuille() { $('#feuille').hidden = true; $('#f-pages').innerHTML = ''; document.body.classList.remove('sans-defil'); pdfPret = null; pdfTout = null; }
+async function partager(pret) {
   try {
-    const fichier = await pdfPret;
+    const fichier = await pret;
     if (navigator.canShare && navigator.canShare({ files: [fichier] })) {
       try { await navigator.share({ files: [fichier], title: fichier.name }); return; } catch (e) { if (e.name === 'AbortError') return; }
     }
@@ -1987,7 +2033,7 @@ document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', (
 $('#btn-etape').addEventListener('click', fenetreEtape);
 $('#btn-feuille').addEventListener('click', ouvrirFeuille);
 $('#f-fermer').addEventListener('click', fermerFeuille);
-$('#f-partager').addEventListener('click', partager);
+$('#f-partager').addEventListener('click', choisirPartage);
 $('#btn-liste').addEventListener('click', fenetreListe);
 $('#et-prec').addEventListener('click', () => allerEtape(-1));
 $('#et-suiv').addEventListener('click', () => allerEtape(1));
