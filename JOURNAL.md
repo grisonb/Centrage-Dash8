@@ -705,3 +705,15 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Correction : en se mettant à jour, l'appli effaçait tous les caches du site, y compris ceux des autres applis (qui ne
   s'ouvraient alors plus hors ligne). Elle n'efface plus que ses propres anciennes versions.
 - Vérifié : aucun autre endroit ne vide les caches ou le stockage d'une autre appli.
+
+## 27/12/2026 — version 1.45
+
+- Mode intégré (C179) : l'appli peut s'afficher dans un panneau de Fiche Suivi Vol (`?integre=fiche`, dans une iframe).
+  Barre réduite avec « < Fiche » ; les étapes arrivent par message (format version 1, js/integre.js), sans NAS ni mot de
+  passe, avec les mêmes règles que « Importer depuis Suivi ». Résumé seulement s'il y a quelque chose à changer. La mission
+  est sauvegardée avant de rendre la main. Jamais de rechargement tout seul dans ce mode.
+- Messages acceptés seulement de la page qui contient l'iframe et de l'adresse du site.
+- Deux fenêtres ouvertes à la fois : la liste des missions est relue avant d'être modifiée (une mission créée dans l'autre
+  fenêtre n'est plus effacée).
+- Téléphone (C177) : glisser le doigt change d'étape partout sur la page ; jamais si la page a défilé pendant le geste.
+- Appli seule sur iPad et PC : aucun changement (photos identiques).

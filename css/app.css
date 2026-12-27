@@ -954,3 +954,12 @@ html.tel .suivi-info button::after { display: none; }
 .sv-l .sv-carbu { color: #8a5a00; font-weight: 700; }
 /* v1.43 (C176) : avion de Suivi, première ligne du résumé d'import */
 .sv-avion { margin: 0 0 4px; font-size: 19px; font-weight: 800; color: #0b2545; }
+
+/* v1.45 (C177) : téléphone : le glissement horizontal est pour l'appli (étape), le vertical reste au défilement */
+html.tel body, html.tel #tel-vol, html.tel #bandeau-tel, html.tel .ligne-vol .sel, html.tel #versions, html.tel #resume, html.tel #suivi-info,
+html.tel #cabine, html.tel #indispo, html.tel .main .k { touch-action: pan-y; }
+/* v1.45 (C179) : dans le panneau de la Fiche : barre réduite, « < Fiche » à gauche ; n° de version et « Étape suivante » retirés */
+.btn-fiche { font-weight: 800; flex: 0 0 auto; }
+html.integre .bar { min-height: 42px; padding-top: 3px; padding-bottom: 3px; }
+html.integre .bar .t, html.integre #btn-etape { display: none; }
+html.integre.tel .btn-fiche { height: 40px; margin-right: auto; }

@@ -60,6 +60,8 @@ export function demarrer() {
   return liste;
 }
 
+/** v1.45 (C179) : liste relue dans la mémoire de l'appareil (l'appli ouverte à côté a pu la changer). */
+export function relire() { const t = lire(); if (t && !enMemoire) liste = t; }
 export const toutes = () => (liste || demarrer()).slice();
 export const lireMission = id => (liste || demarrer()).find(m => m.id === id) || null;
 /** Étapes d'une mission. */
@@ -78,11 +80,13 @@ export function derniereModif(m, etapes = etapesDe(m.id)) {
 }
 
 export function creer({ nom = '', fdm = '' }) {
+  if (liste) relire(); // v1.45 : deux fenêtres ouvertes : ne jamais effacer une mission créée dans l'autre
   const m = { id: nouvelIdMission(), nom: String(nom || '').trim(), fdm: fdm || '', cree: Date.now() };
   (liste || demarrer()).push(m); ecrire();
   return m;
 }
 export function modifier(id, f) {
+  if (liste) relire();
   const m = lireMission(id);
   if (!m) return null;
   f(m); m.modifie = Date.now(); ecrire();
@@ -90,6 +94,7 @@ export function modifier(id, f) {
 }
 /** Supprime la mission et ses étapes (sur cet iPad seulement : rien n'est envoyé au NAS). */
 export function supprimer(id) {
+  if (liste) relire();
   for (const e of etapesDe(id)) Stock.supprimer(e.id);
   liste = (liste || demarrer()).filter(m => m.id !== id); ecrire();
 }

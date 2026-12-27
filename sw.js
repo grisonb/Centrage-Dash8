@@ -1,6 +1,6 @@
 // Service worker : tout le site est mis en cache pour fonctionner sans réseau.
 // Chaque fichier est téléchargé avec ?v=<version> pour ne jamais reprendre une ancienne copie.
-const VERSION = '1.44';
+const VERSION = '1.45';
 const PREFIXE = 'centrage-dash8-'; // caches de cette appli seulement
 const CACHE = PREFIXE + VERSION;
 const FICHIERS = [
@@ -8,7 +8,7 @@ const FICHIERS = [
   'icones/app-16.png', 'icones/app-32.png', 'icones/app-152.png', 'icones/app-167.png', 'icones/app-180.png',
   'icones/app-192.png', 'icones/app-512.png',
   'js/app.js', 'js/version.js', 'js/moteur.js', 'js/donnees.js', 'js/feuille.js', 'js/impression.js', 'js/rendu.js',
-  'js/modele-impression.js', 'js/dessins-avion.js', 'js/cabine.js', 'js/cabine-telephone.js', 'js/enveloppe.js', 'js/etat.js', 'js/stockage.js', 'js/suivi.js', 'js/psc.js', 'js/missions.js', 'js/sauvegarde.js', 'js/saisie.js', 'js/reprise.js', 'js/sieges.js', 'js/synchro.js', 'js/soutes-max.js',
+  'js/modele-impression.js', 'js/dessins-avion.js', 'js/cabine.js', 'js/cabine-telephone.js', 'js/enveloppe.js', 'js/etat.js', 'js/stockage.js', 'js/suivi.js', 'js/psc.js', 'js/integre.js', 'js/missions.js', 'js/sauvegarde.js', 'js/saisie.js', 'js/reprise.js', 'js/sieges.js', 'js/synchro.js', 'js/soutes-max.js',
   'images/avion-page1.jpg',
 ];
 

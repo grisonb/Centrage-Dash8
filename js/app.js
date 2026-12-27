@@ -19,6 +19,7 @@ import { formater, completerFdm } from './saisie.js';
 import * as Sync from './synchro.js';
 import * as Suivi from './suivi.js';
 import * as Psc from './psc.js';
+import { INTEGRE, envoyer, ecouter } from './integre.js';
 import { maxSoute } from './soutes-max.js';
 import { aujourdhui, serieDate } from './etat.js';
 import { sontSoeurs, reprendreChargement, copierChargement } from './reprise.js';
@@ -1314,6 +1315,7 @@ function ligneAvion(lignes) {
   return `Avion : ${[...g].map(([t, n]) => t + (g.size > 1 ? ` (étape${n.length > 1 ? 's' : ''} ${n.join(', ')})` : '')).join(' · ')}`;
 }
 const pscSuivi = p => (p && (p.texte || p.notes.length) ? `<span class="sv-psc">${echap([p.texte, ...p.notes].filter(Boolean).join(' · '))}</span>` : '');
+const texteEcart = (l, i) => (l.ecartCarbu ? `Étape ${l.v.vol || i + 1} : décollage ${valeurSuivi('dl', l.ecartCarbu.dl)} > atterrissage étape ${l.avant} : ${valeurSuivi('dl', l.ecartCarbu.att)}, sans refuelling` : '');
 function ligneSuivi(l, i) {
   const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
   const manque = Object.keys(Suivi.NOMS).filter(c => l.v[c] === null || l.v[c] === '').map(c => Suivi.NOMS[c]);
@@ -1324,21 +1326,26 @@ function ligneSuivi(l, i) {
     l.version && (!l.e || av.version !== av.avantV) ? `version ${l.e ? `${NOM_VERSION[av.avantV]} → ` : ''}${NOM_VERSION[av.version]}` : ''].filter(Boolean);
   const alertes = [...av.notes];
   if (l.triPsc && l.triPsc.length !== l.psc.n) alertes.push(`Suivi : ${l.psc.n} PSC mais ${plusieurs(l.triPsc.length)}`);
-  if (l.ecartCarbu) alertes.push(`Étape ${l.v.vol || i + 1} : décollage ${valeurSuivi('dl', l.ecartCarbu.dl)} > atterrissage étape ${l.avant} : ${valeurSuivi('dl', l.ecartCarbu.att)}, sans refuelling`);
+  if (l.ecartCarbu) alertes.push(texteEcart(l, i));
   if (l.ancien) alertes.push('Carburant non confirmé : ouvre la fiche dans Suivi puis réimporte');
   const detail = [...auto.map(echap), ...l.changes.map(c => `${Suivi.NOMS[c.champ]} ${c.avant !== null ? `${echap(valeurSuivi(c.champ, c.avant))} → ` : ''}${echap(valeurSuivi(c.champ, c.apres))}`)].join(' · ');
   return `<div class="sv-l${l.e ? '' : ' creer'}">${titre}<span>${l.e ? (detail ? `À remplir : ${detail}` : 'Rien à remplir') : `À créer : ${detail}`}</span>${l.info ? `<span>Pour information : ${texteInfo(l.info)}</span>` : ''}${pscSuivi(l.plan)}${l.refuelling ? '<span>refuelling</span>' : ''}${alertes.map(t => `<span class="sv-carbu">${echap(t)}</span>`).join('')}${absent}</div>`;
 }
 const pscChange = l => !!l.plan && l.plan.poser.length + l.plan.retirer.length > 0;
+/** Ce que l'import changerait, compté. */
+function bilanSuivi(plan) {
+  const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
+  const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
+  const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
+  const vus = plan.lignes.some(l => l.e && l.pscVu && !l.infoChange && !pscChange(l));
+  const avions = plan.lignes.filter(l => l.e && avionChange(l)).length;
+  const utile = creees + cases + infos + psc + avions > 0 || vus;
+  return { creees, cases, infos, psc, vus, avions, utile };
+}
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
 function fenetreSuivi(fdm, plan) {
   return new Promise(res => {
-    const creees = plan.lignes.filter(l => !l.e).length, cases = plan.lignes.filter(l => l.e).reduce((a, l) => a + l.changes.length, 0);
-    const infos = plan.lignes.filter(l => l.e && l.infoChange).length;
-    const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
-    const vus = plan.lignes.some(l => l.e && l.pscVu && !l.infoChange && !pscChange(l));
-    const avions = plan.lignes.filter(l => l.e && avionChange(l)).length;
-    const utile = creees + cases + infos + psc + avions > 0 || vus;
+    const { creees, cases, infos, psc, vus, avions, utile } = bilanSuivi(plan);
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
       : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', avions ? `avion ou version à changer (${pluriel(avions, 'étape')})` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
@@ -1353,6 +1360,43 @@ ${plan.lignes.some(l => l.av) ? `<p class="sv-avion" id="sv-avion">${echap(ligne
     f.querySelector('#sv-oubli').onclick = () => { Suivi.oublierMotDePasse(); fermer(); toast('Mot de passe du Carnet oublié sur cet appareil.'); };
     if (utile) f.querySelector('#sv-oui').onclick = () => { choix = true; fermer(); };
   });
+}
+/** Fiches de Suivi → étapes de la mission ouverte (n° de FDM fdm) : résumé, puis changements si le pilote touche Importer.
+ *  discret (C179) : résumé seulement s'il y a quelque chose à changer ; sinon petit message s'il y a quelque chose à signaler. */
+async function appliquerSuivi(fiches, fdm, memeMission, discret = false) {
+  const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
+  const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
+  for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); const x = l.e || l.neuve; l.av = planAvion(x, l); l.plan = planPscApres(x, l); }
+  plan.lignes.forEach((l, i) => { const p = plan.lignes[i - 1]; l.avant = p ? p.v.vol || String(i) : ''; });
+  if (discret && !bilanSuivi(plan).utile) {
+    const aDire = [...plan.disparues.map(x => `Étape ${x.vol || '—'} (${x.trajet || 'sans terrains'}) : plus dans Suivi, gardée ici`),
+      ...plan.lignes.filter(l => l.conflit).map(l => `Étape ${l.v.vol || '—'} : terrains différents ici, laissée telle quelle`),
+      ...plan.lignes.map(texteEcart)].filter(Boolean);
+    if (aDire.length) toast(`${aDire.join(' · ')}.`, 8000);
+    return plan;
+  }
+  if (!await fenetreSuivi(fdm, plan) || !memeMission()) return plan;
+  let creees = 0, cases = 0, infos = 0, psc = 0, avions = 0;
+  const maintenant = Date.now();
+  plan.lignes.forEach((l, k) => {
+    if (l.conflit) return;
+    const x = l.e || l.neuve;
+    if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
+    const bouge = pscChange(l) || avionChange(l);
+    poserAvion(x, l.av);
+    poserPsc(x, l.plan);
+    if (l.e) { if (pscChange(l)) psc++; if (avionChange(l)) avions++; }
+    const ecrit = Suivi.appliquer(x, l);
+    if (l.av.avion !== l.av.avantA || (!l.e && l.avion === l.av.avion)) x.suivi.v.avion = l.av.avion;
+    if (l.av.version !== l.av.avantV || (!l.e && l.version === l.av.version)) x.suivi.v.version = l.av.version;
+    if (!ecrit && !bouge) return;
+    rattacher(x);
+    if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
+    if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
+  });
+  rendre(); fermerMenu();
+  toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', avions ? 'avion / version à jour' : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos && !avions) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+  return plan;
 }
 async function lancerSuivi() {
   if (echange) return;
@@ -1373,31 +1417,7 @@ async function lancerSuivi() {
     }
     if (!memeMission()) { toast('La mission ouverte a changé : rien n\'est importé.', 5000); return; }
     sauver();
-    const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
-    const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
-    for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); const x = l.e || l.neuve; l.av = planAvion(x, l); l.plan = planPscApres(x, l); }
-    plan.lignes.forEach((l, i) => { const p = plan.lignes[i - 1]; l.avant = p ? p.v.vol || String(i) : ''; });
-    if (!await fenetreSuivi(fdm, plan) || !memeMission()) return;
-    let creees = 0, cases = 0, infos = 0, psc = 0, avions = 0;
-    const maintenant = Date.now();
-    plan.lignes.forEach((l, k) => {
-      if (l.conflit) return;
-      const x = l.e || l.neuve;
-      if (!l.e) { x.cree = maintenant + k; x.clignote = true; x.carbu = { dl: null, etape: null }; }
-      const bouge = pscChange(l) || avionChange(l);
-      poserAvion(x, l.av);
-      poserPsc(x, l.plan);
-      if (l.e) { if (pscChange(l)) psc++; if (avionChange(l)) avions++; }
-      const ecrit = Suivi.appliquer(x, l);
-      if (l.av.avion !== l.av.avantA || (!l.e && l.avion === l.av.avion)) x.suivi.v.avion = l.av.avion;
-      if (l.av.version !== l.av.avantV || (!l.e && l.version === l.av.version)) x.suivi.v.version = l.av.version;
-      if (!ecrit && !bouge) return;
-      rattacher(x);
-      if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
-      if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
-    });
-    rendre(); fermerMenu();
-    toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', avions ? 'avion / version à jour' : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos && !avions) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+    await appliquerSuivi(fiches, fdm, memeMission);
   } catch (err) {
     toast(err instanceof Suivi.ErreurSuivi ? err.message : 'Import depuis Suivi impossible (mémoire pleine ?).', 6000);
   } finally {
@@ -1484,6 +1504,16 @@ function ouvrirMission(id) {
   sauver(); oublierSiVide(quittee); rendre(); montrerNouvelle(); // le bandeau ne concerne que la mission ouverte
   setTimeout(verifierAutres, 0);
   toast(`Mission ouverte : ${Missions.nomAffiche(m)}.`);
+}
+/** Crée une mission et l'ouvre sur une étape vide. */
+function creerMission({ nom = '', fdm = '' }) {
+  sauver(); // l'étape quittée reste telle quelle dans sa mission
+  const quittee = M().id;
+  const m = Missions.creer({ nom, fdm });
+  E = etapeVide(m); // étape 1/1 : avion et version de la mission précédente, le reste vide
+  sauver(); try { Doc.sauvegarder(m.id); } catch (_) { /* rien */ } // v1.25 (C131) : nouvelle mission = sauvegardée (vide)
+  oublierSiVide(quittee);
+  return m;
 }
 function fenetreMissions() {
   fermerMenu();
@@ -1578,12 +1608,7 @@ function fenetreNouvelleMission() {
       msg.querySelector('#nm-autre').onclick = () => { fermer(); ouvrirMission(autre.id); };
       return;
     }
-    sauver(); // l'étape quittée reste telle quelle dans sa mission
-    const quittee = M().id;
-    const m = Missions.creer({ nom, fdm: fd });
-    E = etapeVide(m); // étape 1/1 : avion et version de la mission précédente, le reste vide
-    sauver(); try { Doc.sauvegarder(m.id); } catch (_) { /* rien */ } // v1.25 (C131) : nouvelle mission = sauvegardée (vide)
-    oublierSiVide(quittee);
+    const m = creerMission({ nom, fdm: fd });
     fermer(); rendre(); majPastille();
     toast(`Nouvelle mission : ${Missions.nomAffiche(m)}.`);
   };
@@ -1912,7 +1937,7 @@ const ecranLibre = () => $('#fenetre').hidden && $('#menu').hidden && $('#feuill
 document.addEventListener('pointerdown', ev => {
   if (!ev.isPrimary) { glisse = null; decaler(0, 150); return; } // deuxième doigt : pas de glissé
   if ((ev.pointerType === 'mouse' && ev.button !== 0) || !ecranLibre() || ev.target.closest('input, select, textarea')) { glisse = null; return; }
-  glisse = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, suivi: false };
+  glisse = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, suivi: false, haut: window.scrollY };
 });
 document.addEventListener('pointermove', ev => {
   if (!glisse || ev.pointerId !== glisse.id) return;
@@ -1929,7 +1954,9 @@ document.addEventListener('pointerup', ev => {
   glisse = null;
   if (!g.suivi) return; // simple toucher : rien à faire ici
   ignorerClic = Date.now() + 400; // le clic qui suit un glissé n'est jamais un toucher
-  if (!ecranLibre() || Math.abs(dx) < GLISSE_MIN || Math.abs(dx) < 2 * Math.abs(dy)) { decaler(0, 160); return; }
+  // v1.45 (C177) : téléphone : la page a défilé pendant le geste : jamais un changement d'étape
+  const defile = tel() && Math.abs(window.scrollY - g.haut) > 4;
+  if (defile || !ecranLibre() || Math.abs(dx) < GLISSE_MIN || Math.abs(dx) < 2 * Math.abs(dy)) { decaler(0, 160); return; }
   const sens = dx < 0 ? 1 : -1; // gauche : suivante ; droite : précédente
   const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id);
   if (!t[i + sens]) { decaler(-sens * 28, 90); setTimeout(() => decaler(0, 260, 1, 'cubic-bezier(.3,1.6,.5,1)'), 90); return; } // rebond
@@ -1976,6 +2003,82 @@ const REV = `Rév. ${REVISION_TABLEUR}`;
 $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
 
 
+// ------------------------------------------------------------ v1.45 (C179) : dans le panneau de Fiche Suivi Vol
+// Les étapes arrivent de la Fiche par message (integre.js) : sans NAS ni mot de passe, mêmes règles que l'import.
+/** Reprend ce que l'appli ouverte seule a pu enregistrer entre-temps (même mémoire sur PC). */
+function relireMemoire() {
+  Missions.relire();
+  const x = Stock.lire(E.id);
+  if (x && x.modifie === E.modifie) return;
+  if (!$('#fenetre').hidden) fermer();
+  E = surSaVersion(x || Stock.courant() || Stock.tous()[0] || E);
+  if (!Missions.lireMission(Missions.missionDe(E))) E.mission = Missions.creer({ nom: Missions.nomParDefaut(E.date) }).id;
+  sauver(); rendre(); majPastille();
+}
+let etapesRecues = null, reception = false;
+async function recevoirEtapes(msg) {
+  etapesRecues = msg; // le dernier envoi compte : un résumé encore ouvert est fermé sans rien changer
+  if (reception) { if (!$('#fenetre').hidden) fermer(); return; }
+  reception = true;
+  try {
+    while (etapesRecues) { const m = etapesRecues; etapesRecues = null; await traiterEtapes(m); }
+  } catch (_) {
+    toast('Étapes de la Fiche non reprises (mémoire pleine ?).', 6000); envoyer('erreur', { message: 'Étapes non reprises par Weight & Balance.' });
+  } finally { reception = false; }
+}
+async function traiterEtapes(msg) {
+  const n = /^(\d{1,3})\/(\d{4})$/.exec(typeof msg.fdm === 'string' ? msg.fdm.trim() : ''), fdm = n ? `${n[1].padStart(3, '0')}/${n[2]}` : '';
+  const refus = message => { toast(message, 6000); envoyer('erreur', { message }); };
+  if (!fdm || !Sync.fdmValide(fdm)) { refus('N° de FDM absent ou incorrect dans la Fiche : rien ne change.'); return; }
+  const fiches = (Array.isArray(msg.fiches) ? msg.fiches : []).filter(f => f && typeof f === 'object' && typeof f.id === 'string' && f.id);
+  const nb = Suivi.etapesDeFdm(fiches, fdm).length;
+  if (!nb) { refus(`Aucune étape reçue de la Fiche pour la FDM ${fdm} : rien ne change.`); return; }
+  envoyer('recu', { fdm: msg.fdm, nb });
+  while (echange) await new Promise(ok => setTimeout(ok, 200)); // échange avec le NAS en cours : on attend sa fin
+  if (!$('#fenetre').hidden) fermer();
+  if (!$('#menu').hidden) fermerMenu();
+  if (!$('#feuille').hidden) fermerFeuille();
+  relireMemoire();
+  const m = Missions.avecFdm(fdm);
+  if (!m) { creerMission({ fdm }); rendre(); majPastille(); } else if (m.id !== M().id) ouvrirMission(m.id);
+  const id = M().id;
+  let plan;
+  echange = true;
+  try { plan = await appliquerSuivi(fiches, fdm, () => M().id === id && M().fdm === fdm, true); } finally { echange = false; majPastille(); }
+  if (etapesRecues || M().id !== id) return;
+  const t = etapesDuJour(), l = plan.lignes.find(x => x.id === msg.ouvrirId);
+  const cible = (msg.ouvrirId && (t.find(x => x.suivi && x.suivi.id === msg.ouvrirId) || (l && l.e && t.find(x => x.id === l.e.id)))) || t[0];
+  if (cible && cible.id !== E.id) { sauver(); E = surSaVersion(Stock.lire(cible.id) || cible); sauver(); rendre(); }
+}
+/** Sauvegarde Mission avant de rendre la main à la Fiche. Faux : mémoire pleine (message affiché). */
+function enregistrerPourFiche() {
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // saisie en cours validée
+  if (reception && !$('#fenetre').hidden) fermer(); // résumé sans réponse : rien ne change
+  return sauvegarderMission(false);
+}
+async function retourFiche() {
+  if (!enregistrerPourFiche()) {
+    envoyer('erreur', { message: 'Mémoire pleine : mission non sauvegardée.' });
+    if (!await fenetreConfirmer({ titre: 'Mission non sauvegardée', texte: 'La mémoire de l\'appareil est pleine. Retourner à la Fiche quand même ?', oui: 'Retourner à la Fiche' })) return;
+  }
+  envoyer('fermer');
+}
+function demarrerIntegre() {
+  if (!INTEGRE) return;
+  const pret = () => envoyer('pret', { version: VERSION });
+  ecouter({
+    ouvrir: () => { if (!reception && !echange) relireMemoire(); pret(); },
+    etapes: recevoirEtapes,
+    'demande-fermeture': () => { if (enregistrerPourFiche()) envoyer('ferme-ok'); else envoyer('erreur', { message: 'Mémoire pleine : mission non sauvegardée.' }); },
+  }, () => { toast('Mettez à jour Weight & Balance', 10000); envoyer('erreur', { message: 'Mettez à jour Weight & Balance' }); });
+  pret();
+}
+if (INTEGRE) {
+  document.documentElement.classList.add('integre');
+  $('header.bar').insertAdjacentHTML('afterbegin', '<button id="btn-fiche" class="btn2 btn-fiche" type="button">&lt; Fiche</button>');
+  $('#btn-fiche').addEventListener('click', retourFiche);
+}
+
 // ------------------------------------------------------------ démarrage
 (async () => {
   try { mesure = (await polices(window.PDFLib)).mesure; } catch (e) { mesure = (s, t) => String(s).length * t * 0.5; }
@@ -1985,6 +2088,7 @@ $('#rev-titre').textContent = `v${VERSION} · ${REV}`;
   if (Doc.nonSauvegardee(M().id)) toast('Modifications non sauvegardées reprises.', 5000);
   rendre();
   window.__app = { etat: () => E, calcul: () => R, saisies: () => saisiesMoteur(sansCDM(E)) }; // pour les tests
+  demarrerIntegre();
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // v1.32 : nouvelle version publiée. Le service worker la télécharge puis prend la main (« controllerchange »).
@@ -2011,7 +2115,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   };
   const decider = () => {
     if (!majPrete) return;
-    if (!touche && Date.now() - ouverture <= 30000 && ecranLibre() && !echange && document.visibilityState === 'visible' && passer()) return;
+    // v1.45 (C179) : dans le panneau de la Fiche : jamais de rechargement tout seul, seulement le bouton
+    if (!INTEGRE && !touche && Date.now() - ouverture <= 30000 && ecranLibre() && !echange && document.visibilityState === 'visible' && passer()) return;
     montrerBouton();
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (avaitVersion) { majPrete = true; decider(); } });
