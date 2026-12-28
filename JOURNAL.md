@@ -746,3 +746,9 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Mode intégré : la Fiche est prévenue de l'étape ouverte : message « etape » (format 1) à chaque changement, et même
   champ « id » dans « fermer ». Étape sans fiche dans le dernier envoi de la Fiche : pas d'id. Une Fiche plus ancienne
   ignore ce message. Appli seule : aucun changement.
+
+## 28/12/2026 — version 1.49
+
+- « Importer depuis Suivi » retiré du menu ☰ (C183), appli seule et dans la Fiche ; la carte est resserrée. Le bouton est
+  seulement masqué dans la page (« hidden ») : le code de l'import n'est ni supprimé ni modifié. Les étapes envoyées par
+  la Fiche sont reprises comme avant.

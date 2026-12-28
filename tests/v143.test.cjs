@@ -20,7 +20,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     o.sieges = () => p.evaluate(async () => { const { DEF } = await import('./js/etat.js'), e = window.__app.etat(), d = DEF[e.version], ch = e.charges[e.version] || {}; return [...(ch[d.co.A] ? ['js'] : []), ...d.stewards.filter(x => ch[x.cle]).map(x => x.pos)].join(' '); });
     o.importer = async photo => {
       await p.click('#btn-menu'); if (o.premier) { await p.fill('#m-fdm', '9122030'); await p.locator('#m-fdm').blur(); }
-      await p.click('#m-suivi'); if (o.premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); o.premier = false; }
+      await p.locator('#m-suivi').dispatchEvent('click'); if (o.premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); o.premier = false; }
       await p.waitForSelector('#sv-tete'); if (photo && CAPT) await p.screenshot({ path: path.join(CAPT, photo + '.png') });
       const r = await p.evaluate(() => { const t = x => x.textContent.replace(/\s/g, ' '), a = document.querySelector('#sv-avion');
         return { avion: a && t(a), premier: a && a.nextElementSibling.id === 'sv-tete' && Number(getComputedStyle(a).fontWeight) >= 700, tete: t(document.querySelector('#sv-tete')),

@@ -28,7 +28,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     });
     o.importer = async (faire = true, photo = null) => {
       await p.click('#btn-menu'); if (o.premier) { await p.fill('#m-fdm', '9122030'); await p.locator('#m-fdm').blur(); }
-      await p.click('#m-suivi'); if (o.premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); o.premier = false; }
+      await p.locator('#m-suivi').dispatchEvent('click'); if (o.premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); o.premier = false; }
       await p.waitForSelector('#sv-tete');
       if (photo && CAPT) await p.screenshot({ path: path.join(CAPT, photo + '.png') });
       const t = await p.evaluate(() => { const x = document.querySelector('.sv-psc'); return x ? x.textContent.replace(/\s/g, ' ') : ''; });

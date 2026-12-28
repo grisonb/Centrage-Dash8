@@ -18,7 +18,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     o.menu = async () => { if (await p.locator('#menu').isHidden()) await p.click('#btn-menu'); };
     o.fdm = async t => { await o.menu(); await p.fill('#m-fdm', t); await p.locator('#m-fdm').blur(); };
     o.photo = nom => CAPT && p.screenshot({ path: path.join(CAPT, `${nom}.png`) });
-    o.lancer = async (mdp = null) => { await o.menu(); await p.click('#m-suivi'); if (mdp !== null) { await p.waitForSelector('#sv-mdp'); await p.fill('#sv-mdp', mdp); await p.click('#sv-ok'); } };
+    o.lancer = async (mdp = null) => { await o.menu(); await p.locator('#m-suivi').dispatchEvent('click'); if (mdp !== null) { await p.waitForSelector('#sv-mdp'); await p.fill('#sv-mdp', mdp); await p.click('#sv-ok'); } };
     o.lignes = async () => { await p.waitForSelector('#sv-tete'); return p.evaluate(() => [document.querySelector('#sv-tete').textContent, ...[...document.querySelectorAll('.sv-l')].map(x => x.innerText.replace(/\s+/g, ' '))]); };
     o.importer = async () => { await p.click('#sv-oui'); await p.waitForFunction(() => document.querySelector('#fenetre').hidden && document.querySelector('#menu').hidden); };
     o.etapes = () => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.centrages') || '[]').sort((a, z) => Number(a.vol) - Number(z.vol) || a.cree - z.cree).map(e => [e.vol, e.trajet, e.date, e.equipage, e.carbu.dl, e.carbu.etape]));
@@ -102,7 +102,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
 
   console.log('\n— téléphone');
   s.etat.suivi = fauxSuivi(base()); i = await ouvrir({ viewport: { width: 390, height: 844 }, isMobile: true });
-  await i.fdm('9122030'); await i.p.locator('#m-suivi').scrollIntoViewIfNeeded(); await i.photo('menu-tel'); await i.lancer(MDP_SUIVI); await i.lignes(); await i.photo('resume-tel');
+  await i.fdm('9122030'); await i.lancer(MDP_SUIVI); await i.lignes(); await i.photo('resume-tel');
   verif('téléphone : fenêtre dans la largeur', await i.p.evaluate(() => { const f = document.querySelector('#fenetre'); return f.scrollWidth <= f.clientWidth && f.getBoundingClientRect().right <= innerWidth + 0.5; }), true);
   await i.importer(); verif('téléphone : 2 étapes', (await i.etapes()).length, 2); await i.c.close();
 

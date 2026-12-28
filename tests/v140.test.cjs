@@ -20,7 +20,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     o.ligne = () => p.evaluate(() => { const z = document.querySelector('#suivi-info'); return z.hidden ? null : z.querySelector('.si-txt').textContent.replace(/\s/g, ' '); });
     o.importer = async (mdp = null) => {
       await p.click('#btn-menu'); if (mdp) { await p.fill('#m-fdm', '9122030'); await p.locator('#m-fdm').blur(); }
-      await p.click('#m-suivi'); if (mdp) { await p.fill('#sv-mdp', mdp); await p.click('#sv-ok'); }
+      await p.locator('#m-suivi').dispatchEvent('click'); if (mdp) { await p.fill('#sv-mdp', mdp); await p.click('#sv-ok'); }
       await p.waitForSelector('#sv-tete'); const t = await p.textContent('#sv-tete');
       if (await p.locator('#sv-oui').count()) { await p.click('#sv-oui'); await p.waitForFunction(() => document.querySelector('#menu').hidden); } else { await p.click('#sv-non'); await p.click('#m-fermer'); }
       return t;

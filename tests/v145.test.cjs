@@ -89,7 +89,7 @@ async function echanges(b, nom) {
   // autre FDM puis retour : la mission existante est rouverte, pas recréée
   await o.dire(bon); await o.importer(); await o.etapes([F(1, { fuelTOAffiche: 4800, etapeFuelAffiche: 1200, fuelLdgAffiche: 3600 }), F(2), F(3)], 'f3'); await w.waitForFunction(() => /3\s*\/\s*3/.test(document.querySelector('#btn-liste').textContent));
   verif(`${nom} : FDM déjà là : rouverte, pas recréée`, await w.evaluate(() => JSON.parse(localStorage['centrage-dash8.missions']).filter(m => m.fdm === '023/2026').length), 1);
-  await w.click('#btn-menu'); verif(`${nom} : menu : Exporter, Importer, Importer depuis Suivi là`, await w.$$eval('#m-exporter, #m-importer, #m-suivi', t => t.map(x => !!x.offsetParent)), [true, true, true]);
+  await w.click('#btn-menu'); verif(`${nom} : menu : Exporter, Importer là, Importer depuis Suivi retiré`, await w.$$eval('#m-exporter, #m-importer, #m-suivi', t => t.map(x => !!x.offsetParent)), [true, true, false]);
   // seule, à côté (même mémoire) : une mission créée ailleurs n'est jamais effacée
   const seul = await o.c.newPage(); await seul.goto(SITE + '/Centrage-Dash8/'); await seul.waitForFunction(() => window.__app);
   await w.click('#m-fermer'); await o.dire({ ...bon, fdm: '077/2026', fiches: [F(1, { fdm: '077/2026' })] }); await o.importer();

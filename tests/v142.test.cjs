@@ -17,7 +17,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
   let premier = true;
   const importer = async photo => {
     await p.click('#btn-menu'); if (premier) { await p.fill('#m-fdm', '9122030'); await p.locator('#m-fdm').blur(); }
-    await p.click('#m-suivi'); if (premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); premier = false; }
+    await p.locator('#m-suivi').dispatchEvent('click'); if (premier) { await p.fill('#sv-mdp', MDP_SUIVI); await p.click('#sv-ok'); premier = false; }
     await p.waitForSelector('#sv-tete'); if (photo && CAPT) await p.screenshot({ path: path.join(CAPT, photo) });
     const r = await p.$$eval('.sv-l', t => t.map(x => [(x.querySelector('.sv-carbu') || {}).textContent || '', /Pas dans Suivi : .*carburant/.test(x.textContent)]));
     if (await p.locator('#sv-oui').count()) { await p.click('#sv-oui'); await p.waitForFunction(() => document.querySelector('#menu').hidden); } else { await p.click('#sv-non'); await p.click('#m-fermer'); }
