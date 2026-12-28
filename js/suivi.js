@@ -141,15 +141,35 @@ function libre(e, c, nouveau) {
 
 /**
  * Compare les étapes de Suivi (etapesDeFdm) à celles de la mission. Rien n'est modifié.
- * Renvoie { lignes: [{ id, v, info, e (null = à créer), changes: [{ champ, avant, apres }], conflit, infoChange }], disparues: [étapes] }.
+ * Renvoie { lignes: [{ id, v, info, e (null = à créer), changes: [{ champ, avant, apres }], conflit, infoChange, recolle, double }],
+ *   disparues: [étapes], ambigues: Map(étape → raison) }.
+ * v1.50 (C184) : mission supprimée puis recréée dans la Fiche (nouveaux id) : l'étape dont la fiche n'existe plus est
+ * recollée (recolle) à LA fiche libre de même date, mêmes terrains et même n° d'étape. Mission déjà doublée : des deux
+ * étapes du même vol, celle où rien n'a été fait ici (vierge) est à retirer (double). Plusieurs possibilités : rien.
  */
-export function preparer(suivi, etapes, estVide) {
+export function preparer(suivi, etapes, estVide, vierge = () => false) {
   const prises = new Map(), restantes = new Set(etapes);
   const prendre = (s, e) => { prises.set(s.id, e); restantes.delete(e); };
   const chercher = test => { for (const s of suivi) { if (prises.has(s.id)) continue; const e = etapes.find(x => restantes.has(x) && test(s.v, x)); if (e) prendre(s, e); } };
   for (const s of suivi) { const e = etapes.find(x => restantes.has(x) && x.suivi && x.suivi.id === s.id); if (e) prendre(s, e); }
   const disparues = etapes.filter(x => restantes.has(x) && x.suivi && x.suivi.id);
   for (const x of disparues) restantes.delete(x);
+  const cle = x => (x.date && x.trajet && x.vol ? `${x.date}|${x.trajet}|${x.vol}` : null), ambigues = new Map(), recolles = new Set(), doubles = new Map();
+  for (const k of new Set(disparues.map(cle))) {
+    if (!k) continue;
+    const vieilles = disparues.filter(x => cle(x) === k), fiches = suivi.filter(s => cle(s.v) === k), libres = fiches.filter(s => !prises.has(s.id));
+    const liees = fiches.filter(s => prises.has(s.id) && cle(prises.get(s.id)) === k), autres = [...restantes].filter(x => cle(x) === k);
+    if (!libres.length && !liees.length) continue; // plus de fiche pour ce vol : gardée ici, comme avant
+    const x = vieilles[0];
+    if (vieilles.length === 1 && libres.length === 1 && !autres.length) { prises.set(libres[0].id, x); recolles.add(libres[0].id); }
+    else if (vieilles.length === 1 && !libres.length && liees.length === 1 && !autres.length) {
+      const s = liees[0], y = prises.get(s.id);
+      if (vierge(x)) doubles.set(s.id, x);
+      else if (vierge(y)) { prises.set(s.id, x); recolles.add(s.id); doubles.set(s.id, y); }
+      else { ambigues.set(x, 'En double, et les deux étapes ont été remplies : rien n\'est retiré'); continue; }
+    } else { for (const y of vieilles) ambigues.set(y, 'Plusieurs étapes correspondent : rien n\'est recollé'); continue; }
+    disparues.splice(disparues.indexOf(x), 1);
+  }
   const memeDate = (v, x) => vide(x.date) || dateAuto(x) || x.date === v.date;
   const memeTrajet = (v, x) => !!v.trajet && x.trajet === v.trajet;
   const trajetLibre = (v, x) => !x.trajet || debutDe(x.trajet, v.trajet);
@@ -169,20 +189,24 @@ export function preparer(suivi, etapes, estVide) {
     if (s.v.trajet && e.trajet !== s.v.trajet && !libre(e, 'trajet', s.v.trajet)) return { ...s, e, changes: [], conflit: true };
     return { ...s, e, conflit: false, changes: CHAMPS.filter(c => !vide(s.v[c]) && !egal(lire(e, c), s.v[c]) && libre(e, c, s.v[c])).map(c => ({ champ: c, avant: vide(lire(e, c)) ? null : lire(e, c), apres: s.v[c] })) };
   });
+  for (const l of lignes) { l.recolle = recolles.has(l.id); l.double = doubles.get(l.id) || null; }
   for (const l of lignes) l.infoChange = !l.conflit && cleInfo(l.info) !== cleInfo(l.e && l.e.suivi && l.e.suivi.info);
   // v1.41 (C174) : PSC et pax de Suivi gardés dans l'étape (changement de version sans réimporter)
   const clePsc = p => (p ? `${p.n}|${p.pax}` : '');
   for (const l of lignes) l.pscVu = !l.conflit && clePsc(l.psc) !== clePsc(l.e && l.e.suivi && l.e.suivi.psc);
-  return { lignes, disparues };
+  return { lignes, disparues, ambigues };
 }
 
 /** Pose sur l'étape e les valeurs prévues ; note la fiche d'origine et les valeurs venues de Suivi. */
 export function appliquer(e, ligne) {
   if (ligne.conflit) return false;
-  const avant = JSON.stringify(e.suivi || null), v = { ...((e.suivi && e.suivi.id === ligne.id && e.suivi.v) || {}) };
+  const suite = !!e.suivi && (e.suivi.id === ligne.id || ligne.recolle); // recollée : les valeurs venues de Suivi restent connues comme telles
+  const avant = JSON.stringify(e.suivi || null), v = { ...((suite && e.suivi.v) || {}) };
   for (const { champ, apres } of ligne.changes) { poser(e, champ, apres); v[champ] = apres; if (champ === 'date') e.dateTapee = false; }
-  const masque = e.suivi && e.suivi.id === ligne.id ? e.suivi.masque : undefined;
+  const masque = suite ? e.suivi.masque : undefined;
   e.suivi = { id: ligne.id, v, ...(ligne.info ? { info: ligne.info } : {}), ...(ligne.psc ? { psc: { ...ligne.psc } } : {}), ...(masque !== undefined ? { masque } : {}) };
   if (!vide(lire(e, 'dl')) && !vide(lire(e, 'etape'))) e.clignote = false;
   return ligne.changes.length > 0 || JSON.stringify(e.suivi) !== avant;
 }
+/** v1.50 (C184) : aucune valeur de Suivi changée ici (équipage, carburants : vides ou telles qu'importées). */
+export const sansSaisie = e => ['equipage', 'dl', 'etape'].every(c => vide(lire(e, c)) || !!(e.suivi && e.suivi.v && egal(lire(e, c), e.suivi.v[c])));

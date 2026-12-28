@@ -752,3 +752,14 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - « Importer depuis Suivi » retiré du menu ☰ (C183), appli seule et dans la Fiche ; la carte est resserrée. Le bouton est
   seulement masqué dans la page (« hidden ») : le code de l'import n'est ni supprimé ni modifié. Les étapes envoyées par
   la Fiche sont reprises comme avant.
+
+## 28/12/2026 — version 1.50
+
+- Mission supprimée puis recréée dans la Fiche (C184) : les fiches ont de nouveaux id. L'étape dont la fiche n'existe
+  plus est recollée à la fiche libre de même date, mêmes terrains et même n° d'étape : chargement et valeurs tapées
+  gardés, règles d'import habituelles, résumé avant. Plusieurs possibilités : rien n'est recollé, et le résumé le dit.
+- Mission déjà doublée : le résumé propose de retirer l'étape du même vol où rien n'a été fait. Les deux remplies : gardées.
+- Ouvert depuis la Fiche : une seule lecture du NAS (celle d'Importer, sans envoi ; 4 s au plus). Pas de mission ici : la
+  version du NAS est reprise, puis recollée. Mission ici et version du NAS pas encore vue : « Récupérer celle du NAS » ou
+  « Garder la mienne » (plus redemandé pour cette version). Sans mot de passe, trigramme ou réseau : on continue, une
+  ligne le dit. Aucun changement côté NAS ni côté Fiche.

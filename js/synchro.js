@@ -161,8 +161,8 @@ function messageCode(rep) {
   if (c === 400) return `Le NAS refuse la demande : ${rep.erreur || 'demande invalide'}.`;
   return rep && rep.erreur ? `Le NAS a répondu : ${rep.erreur}.` : MESSAGE_NAS;
 }
-async function appeler(action, corps, mdp = null) {
-  const rep = await appelerBrut(action, corps, mdp);
+async function appeler(action, corps, mdp = null, delai = DELAI_MS) {
+  const rep = await appelerBrut(action, corps, mdp, delai);
   if (!rep || rep.code !== 200) {
     // v1.14 : mot de passe refusé (faux ou adresse bloquée) → noté : plus aucune vérification automatique tant qu'il
     // n'est pas revalidé, et la section « MOT DE PASSE » du menu s'ouvre d'office
@@ -172,9 +172,9 @@ async function appeler(action, corps, mdp = null) {
   return rep;
 }
 // réponse du NAS telle quelle (code dans le JSON) ; seule une absence de réponse lève une erreur
-async function appelerBrut(action, corps, mdp = null) {
+async function appelerBrut(action, corps, mdp = null, delai = DELAI_MS) {
   const ctl = typeof AbortController === 'function' ? new AbortController() : null;
-  const t = setTimeout(() => ctl && ctl.abort(), DELAI_MS);
+  const t = setTimeout(() => ctl && ctl.abort(), delai);
   let rep;
   try {
     // text/plain : le corps est du JSON ; sans mot de passe, requête « simple » (pas de pré-vol CORS)
@@ -230,7 +230,7 @@ async function preparer(mission, quoi) {
     throw err;
   }
 }
-const lire = (fdm, tri, connus, mdp) => appeler('maj', { fdm: cleNas(fdm), tri, envois: [], connus, revenir: null }, mdp);
+const lire = (fdm, tri, connus, mdp, delai = DELAI_MS) => appeler('maj', { fdm: cleNas(fdm), tri, envois: [], connus, revenir: null }, mdp, delai);
 /** Dernier export d'une réponse du NAS : la version la plus récente (étapes supprimées comprises). */
 function dernierExport(rep) {
   let d = null;
@@ -407,13 +407,13 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
 /**
  * Importer : remplace toute la mission de l'iPad par la dernière version exportée de cette FDM (étapes, nom). Si la
  * mission a des modifications pas encore exportées, confirmerPerte() doit renvoyer true. Rien d'exporté : rien ne
- * change. Renvoie { etapes: [ids], nom, rien?, annule? }.
+ * change. Renvoie { etapes: [ids], nom, rien?, annule? }. lu : réponse du NAS déjà reçue (versionNas), pas d'autre appel.
  */
-export async function importer({ mission, confirmerPerte = async () => false } = {}) {
-  const mdp = await preparer(mission, 'Importer');
+export async function importer({ mission, confirmerPerte = async () => false, lu = null } = {}) {
+  const mdp = lu ? null : await preparer(mission, 'Importer');
   const r = reglages(), fdm = mission.fdm;
   try {
-    const rep = await lire(fdm, r.tri, {}, mdp);
+    const rep = lu || await lire(fdm, r.tri, {}, mdp);
     if (autreNom(fdm, rep)) throw new ErreurSynchro(MESSAGE_NOM_PRIS);
     garderCopies(fdm, copiesDe(rep), rep.maintenant);
     const recues = [];
@@ -475,3 +475,23 @@ export async function verifier(mission) {
 }
 /** Croix du bandeau : cette version n'est plus signalée (une plus récente le sera). */
 export const ecarter = (fdm, quand) => modifierReglages(r => { (r.vu ??= {})[fdm] = Math.max(Number((r.vu || {})[fdm] || 0), Number(quand) || 0); });
+/**
+ * v1.50 (C184) : ouvert depuis la Fiche : le NAS a-t-il une version de cette FDM ? Un seul appel, en LECTURE (« maj » sans
+ * envoi, comme Importer), 4 s au plus ; rien ne change sur l'appareil. mission : celle de l'appareil (null : aucune).
+ * Renvoie { raison } (pas lu), { vide: true } (rien d'exporté) ou { rep, version: {tri, quand}, plusRecente }.
+ */
+export const DELAI_COURT_MS = 4000;
+export async function versionNas(fdm, mission = null) {
+  const r = reglages(), mdp = String(r.mdp || '').trim();
+  if (mdp.length < MDP_MIN || /[^\x20-\x7E]/.test(mdp)) return { raison: 'mot de passe de l\'équipe à taper une fois (menu ☰)' };
+  if (r.refusMdp) return { raison: 'mot de passe de l\'équipe refusé (menu ☰)' };
+  if (!trigrammeValide(r.tri)) return { raison: 'trigramme à taper une fois (menu ☰)' };
+  if (navigator.onLine === false) return { raison: 'pas de réseau' };
+  let rep;
+  try { rep = await lire(fdm, r.tri, {}, mdp, DELAI_COURT_MS); } catch (err) {
+    return { raison: err.code === 401 || err.code === 423 ? 'mot de passe de l\'équipe refusé (menu ☰)' : 'il ne répond pas' };
+  }
+  if (!Object.entries(rep.etapes || {}).some(([id, et]) => ID_OK.test(id) && et && et.dernier && !et.dernier.supprime)) return { vide: true };
+  const c = mission && changementDepuis(rep, etatExport(mission, r));
+  return { rep, version: dernierExport(rep), plusRecente: !!c && Number((r.vu || {})[fdm] || 0) < c.quand };
+}

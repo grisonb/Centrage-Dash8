@@ -1267,6 +1267,13 @@ async function lancerExport() {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
   } finally { finEchange(); }
 }
+/** Mission qui vient d'être importée : on reste sur l'étape de même n° si elle existe, sinon la 1re. */
+function ouvrirImportee(mission, nAvant) {
+  const t = trierEtapes(Missions.etapesDe(mission.id));
+  E = surSaVersion((nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission));
+  sauver(); rendre();
+  return t;
+}
 async function lancerImport() {
   if (echange) return;
   const mission = M();
@@ -1284,10 +1291,7 @@ async function lancerImport() {
     if (res.annule) { toast('Import annulé : rien n\'a changé.'); return; }
     oublierNouvelle();
     try { Doc.sauvegarder(mission.id); } catch (_) { /* rien */ } // v1.25 (C131) : mission importée = sauvegardée
-    // on reste sur l'étape de même n° si elle existe, sinon la 1re
-    const t = trierEtapes(Missions.etapesDe(mission.id));
-    E = surSaVersion((nAvant !== null && t.find(x => numero(x) === nAvant)) || t[0] || etapeVide(mission));
-    sauver(); rendre();
+    const t = ouvrirImportee(mission, nAvant);
     toast(`Mission importée : ${pluriel(t.length, 'étape')}.`);
   } catch (err) {
     toast(err instanceof Sync.ErreurSynchro ? err.message : Sync.MESSAGE_NAS, 6000);
@@ -1362,6 +1366,13 @@ function ligneAvion(lignes) {
   return `Avion : ${[...g].map(([t, n]) => t + (g.size > 1 ? ` (étape${n.length > 1 ? 's' : ''} ${n.join(', ')})` : '')).join(' · ')}`;
 }
 const pscSuivi = p => (p && (p.texte || p.notes.length) ? `<span class="sv-psc">${echap([p.texte, ...p.notes].filter(Boolean).join(' · '))}</span>` : '');
+/** v1.50 (C184) : rien n'a été fait ici sur cette étape (aucun chargement, aucune valeur ni aucun choix du pilote) ? */
+function vierge(x) {
+  const versions = Object.entries(x.charges || {});
+  return Suivi.sansSaisie(x) && !Psc.toucheMain(x) && !x.avionTape && !x.versionTapee
+    && !versions.some(([v, c]) => aDesDonnees(x, v) || (DEF[v] ? DEF[v].soutes : []).some(s => s.base && c[s.cle] !== undefined && Number(c[s.cle]) !== s.base))
+    && !Object.values(x.maxJour || {}).some(m => Object.values(m || {}).some(v => v !== null && v !== undefined && v !== ''));
+}
 const texteEcart = (l, i) => (l.ecartCarbu ? `Étape ${l.v.vol || i + 1} : décollage ${valeurSuivi('dl', l.ecartCarbu.dl)} > atterrissage étape ${l.avant} : ${valeurSuivi('dl', l.ecartCarbu.att)}, sans refuelling` : '');
 function ligneSuivi(l, i) {
   const titre = `<b>Étape ${echap(l.v.vol || String(i + 1))} · ${echap(l.v.trajet || 'sans terrains')}</b>`;
@@ -1371,7 +1382,7 @@ function ligneSuivi(l, i) {
   const { av } = l, plusieurs = n => `${n} trigramme${n > 1 ? 's' : ''}`;
   const auto = [l.avion && (!l.e || av.avion !== av.avantA) ? `avion ${l.e ? `${indicatifCourt(av.avantA)} → ` : ''}${indicatifCourt(av.avion)}` : '',
     l.version && (!l.e || av.version !== av.avantV) ? `version ${l.e ? `${NOM_VERSION[av.avantV]} → ` : ''}${NOM_VERSION[av.version]}` : ''].filter(Boolean);
-  const alertes = [...av.notes];
+  const alertes = [...(l.recolle ? ['Fiche recréée dans Suivi : étape recollée, chargement gardé'] : []), ...(l.double ? ['En double : l\'étape où rien n\'a été fait ici sera retirée'] : []), ...av.notes];
   if (l.triPsc && l.triPsc.length !== l.psc.n) alertes.push(`Suivi : ${l.psc.n} PSC mais ${plusieurs(l.triPsc.length)}`);
   if (l.ecartCarbu) alertes.push(texteEcart(l, i));
   if (l.ancien) alertes.push('Carburant non confirmé : ouvre la fiche dans Suivi puis réimporte');
@@ -1386,19 +1397,22 @@ function bilanSuivi(plan) {
   const psc = plan.lignes.filter(l => l.e && pscChange(l)).length;
   const vus = plan.lignes.some(l => l.e && l.pscVu && !l.infoChange && !pscChange(l));
   const avions = plan.lignes.filter(l => l.e && avionChange(l)).length;
-  const utile = creees + cases + infos + psc + avions > 0 || vus;
-  return { creees, cases, infos, psc, vus, avions, utile };
+  const recolles = plan.lignes.filter(l => l.recolle && !l.double).length, doubles = plan.lignes.filter(l => l.double).length; // v1.50 (C184)
+  const utile = creees + cases + infos + psc + avions + recolles + doubles > 0 || vus;
+  return { creees, cases, infos, psc, vus, avions, recolles, doubles, utile };
 }
 /** Résumé avant d'importer ; renvoie true seulement sur « Importer ». */
-function fenetreSuivi(fdm, plan) {
+function fenetreSuivi(fdm, plan, note = '') {
   return new Promise(res => {
-    const { creees, cases, infos, psc, vus, avions, utile } = bilanSuivi(plan);
+    const { creees, cases, infos, psc, vus, avions, recolles, doubles, utile } = bilanSuivi(plan);
     const tete = !plan.lignes.length ? `Aucune étape avec ce n° de FDM dans Suivi. Vérifie dans Suivi que le n° de FDM est rempli et que la synchro est faite.`
-      : utile ? [creees ? `${pluriel(creees, 'étape')} à créer` : '', avions ? `avion ou version à changer (${pluriel(avions, 'étape')})` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
+      : utile ? [recolles ? `${pluriel(recolles, 'étape')} à recoller` : '', doubles ? `${doubles} doublon${doubles > 1 ? 's' : ''} à retirer` : '', creees ? `${pluriel(creees, 'étape')} à créer` : '', avions ? `avion ou version à changer (${pluriel(avions, 'étape')})` : '', cases ? `${cases} case${cases > 1 ? 's' : ''} à remplir` : '', infos ? 'information pax / fret à mettre à jour' : '', psc ? `PSC à placer ou déplacer (${pluriel(psc, 'étape')})` : '', vus ? 'nombre de PSC à noter' : ''].filter(Boolean).join(', ') : 'Rien à remplir : tout est déjà là.';
     const f = devant(ouvrir(`<div class="entete-f"><h2>Suivi · FDM ${echap(fdm)}</h2></div>
 ${plan.lignes.some(l => l.av) ? `<p class="sv-avion" id="sv-avion">${echap(ligneAvion(plan.lignes))}</p>` : ''}
-<p class="msg-mission" id="sv-tete">${tete}</p>
-<div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
+<p class="msg-mission" id="sv-tete">${tete}</p>${plan.ambigues.size ? `
+<p class="note-mission" id="sv-ambigu"><b>${plan.ambigues.size > 1 ? `${plan.ambigues.size} étapes en double ou qui se ressemblent : laissées telles quelles` : '1 étape en double ou qui ressemble à une autre : laissée telle quelle'} (détail en bas de la liste).</b></p>` : ''}${note ? `
+<p class="note-mission" id="sv-nas">${echap(note)}</p>` : ''}
+<div class="sv-liste defile">${plan.lignes.map(ligneSuivi).join('')}${plan.disparues.map(x => `<div class="sv-l conflit"><b>Étape ${echap(x.vol || '—')} · ${echap(x.trajet || 'sans terrains')}</b><span>${plan.ambigues.has(x) ? `${echap(plan.ambigues.get(x))} · ` : ''}Plus dans Suivi : gardée ici</span></div>`).join('')}</div>
 <p class="note-mission">Une valeur tapée ici n'est jamais remplacée. Rien ne change dans Suivi. <button class="lien" id="sv-oubli" type="button">Oublier le mot de passe</button></p>
 <div class="actions"><button class="act annuler" id="sv-non">${utile ? 'Annuler' : 'Fermer'}</button>${utile ? '<button class="act ok" id="sv-oui">Importer</button>' : ''}</div>`, 'centree'));
     let choix = false;
@@ -1410,21 +1424,22 @@ ${plan.lignes.some(l => l.av) ? `<p class="sv-avion" id="sv-avion">${echap(ligne
 }
 /** Fiches de Suivi → étapes de la mission ouverte (n° de FDM fdm) : résumé, puis changements si le pilote touche Importer.
  *  discret (C179) : résumé seulement s'il y a quelque chose à changer ; sinon petit message s'il y a quelque chose à signaler. */
-async function appliquerSuivi(fiches, fdm, memeMission, discret = false) {
+async function appliquerSuivi(fiches, fdm, memeMission, discret = false, note = '') {
   const etapes = etapesDuJour().map(x => (x.id === E.id ? E : Stock.lire(x.id) || x));
-  const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide);
+  const plan = Suivi.preparer(Suivi.etapesDeFdm(fiches, fdm), etapes, Sync.estVide, vierge);
   for (const l of plan.lignes) if (!l.conflit) { l.neuve = l.e ? null : etapeVide(M()); const x = l.e || l.neuve; l.av = planAvion(x, l); l.plan = planPscApres(x, l); }
   plan.lignes.forEach((l, i) => { const p = plan.lignes[i - 1]; l.avant = p ? p.v.vol || String(i) : ''; });
   if (discret && !bilanSuivi(plan).utile) {
-    const aDire = [...plan.disparues.map(x => `Étape ${x.vol || '—'} (${x.trajet || 'sans terrains'}) : plus dans Suivi, gardée ici`),
+    const aDire = [...plan.disparues.map(x => `Étape ${x.vol || '—'} (${x.trajet || 'sans terrains'}) : plus dans Suivi, gardée ici${plan.ambigues.has(x) ? ` (${plan.ambigues.get(x).toLowerCase()})` : ''}`),
       ...plan.lignes.filter(l => l.conflit).map(l => `Étape ${l.v.vol || '—'} : terrains différents ici, laissée telle quelle`),
-      ...plan.lignes.map(texteEcart)].filter(Boolean);
+      ...plan.lignes.map(texteEcart), note].filter(Boolean);
     if (aDire.length) toast(`${aDire.join(' · ')}.`, 8000);
     return plan;
   }
-  if (!await fenetreSuivi(fdm, plan) || !memeMission()) return plan;
+  if (!await fenetreSuivi(fdm, plan, note) || !memeMission()) return plan;
   let creees = 0, cases = 0, infos = 0, psc = 0, avions = 0;
-  const maintenant = Date.now();
+  const maintenant = Date.now(), { recolles, doubles } = bilanSuivi(plan);
+  for (const l of plan.lignes) if (l.double) { if (l.double === E) E = l.e; Stock.supprimer(l.double.id); } // v1.50 (C184)
   plan.lignes.forEach((l, k) => {
     if (l.conflit) return;
     const x = l.e || l.neuve;
@@ -1441,8 +1456,9 @@ async function appliquerSuivi(fiches, fdm, memeMission, discret = false) {
     if (x === E) sauver(); else { x.modifie = maintenant; Stock.remplacer(x); }
     if (l.e) { cases += l.changes.length; if (l.infoChange) infos++; } else creees++;
   });
+  if (doubles) sauver(); // l'étape ouverte a pu changer
   rendre(); fermerMenu();
-  toast(`Suivi importé : ${[creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', avions ? 'avion / version à jour' : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos && !avions) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
+  toast(`Suivi importé : ${[recolles ? `${pluriel(recolles, 'étape')} recollée${recolles > 1 ? 's' : ''}` : '', doubles ? `${doubles} doublon${doubles > 1 ? 's' : ''} retiré${doubles > 1 ? 's' : ''}` : '', creees ? `${pluriel(creees, 'étape')} créée${creees > 1 ? 's' : ''}` : '', avions ? 'avion / version à jour' : '', cases ? `${cases} case${cases > 1 ? 's' : ''} remplie${cases > 1 ? 's' : ''}` : '', infos && !creees && !cases ? 'information pax / fret à jour' : '', psc || (!creees && !cases && !infos && !avions && !recolles && !doubles) ? 'PSC à jour' : ''].filter(Boolean).join(', ')}.`, 5000);
   return plan;
 }
 async function lancerSuivi() {
@@ -2062,12 +2078,12 @@ function relireMemoire() {
   if (!Missions.lireMission(Missions.missionDe(E))) E.mission = Missions.creer({ nom: Missions.nomParDefaut(E.date) }).id;
   sauver(); rendre(); majPastille();
 }
-let etapesRecues = null, reception = false;
+let etapesRecues = null, reception = false, rendu = false; // rendu : la main est revenue à la Fiche pendant la réception
 // v1.48 (C183) : la Fiche sait quelle étape est ouverte ici : message « etape » à chaque changement, et id dans « fermer ».
 // id : fiche du dernier envoi de la Fiche (même FDM) ; étape sans fiche dans cet envoi : pas d'id.
 let fichesRecues = new Set(), liens = new Map(), annoncee = null; // liens : étape d'ici -> fiche, pour un import refusé
 function ficheOuverte() {
-  const s = E.suivi && E.suivi.id, id = s ? (fichesRecues.has(s) ? s : null) : liens.get(E.id);
+  const s = E.suivi && E.suivi.id, id = s && fichesRecues.has(s) ? s : liens.get(E.id);
   return id ? { id } : {};
 }
 function annoncerEtape() {
@@ -2080,12 +2096,57 @@ function annoncerEtape() {
 async function recevoirEtapes(msg) {
   etapesRecues = msg; // le dernier envoi compte : un résumé encore ouvert est fermé sans rien changer
   if (reception) { if (!$('#fenetre').hidden) fermer(); return; }
-  reception = true;
+  reception = true; rendu = false;
   try {
     while (etapesRecues) { const m = etapesRecues; etapesRecues = null; await traiterEtapes(m); }
   } catch (_) {
     toast('Étapes de la Fiche non reprises (mémoire pleine ?).', 6000); envoyer('erreur', { message: 'Étapes non reprises par Weight & Balance.' });
   } finally { reception = false; annoncerEtape(); }
+}
+// v1.50 (C184) : version de cette FDM sur le NAS (lecture seule, jamais d'envoi). Aucune mission ici : reprise toute seule,
+// comme Importer. Mission déjà ici et NAS plus récent : question. Pas de mot de passe, pas de réseau, NAS muet : on continue.
+const deQui = v => { const d = new Date(v.quand * 1000), j = d.toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }), auj = new Date().toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit' }); return `par ${v.tri}, ${j === auj ? '' : `le ${j} `}à ${heure(v.quand)}`; };
+/** Renvoie 'nas', 'garder' ou null (fenêtre fermée sans choisir : rien ne change). */
+function fenetreNas(fdm, v, perte, dejaEchangee) {
+  return new Promise(res => {
+    let choix = null;
+    const f = devant(ouvrir(`<div class="entete-f"><h2>FDM ${echap(fdm)}</h2></div>
+<p class="msg-mission" id="nas-texte">Le NAS a ${dejaEchangee ? 'une version plus récente' : 'aussi une version'} de cette mission.</p>
+<div class="choix-partage"><button class="btn" id="nas-oui" type="button">Récupérer celle du NAS (${echap(deQui(v))})</button><button class="btn" id="nas-non" type="button">Garder la mienne</button>
+${perte ? '<p class="note-mission">Récupérer remplace la mission de cet appareil : tes modifications non exportées seront perdues.</p>' : ''}</div>`, 'centree'));
+    fermer.apres = () => res(choix);
+    f.querySelector('#nas-oui').onclick = () => { choix = 'nas'; fermer(); };
+    f.querySelector('#nas-non').onclick = () => { choix = 'garder'; fermer(); };
+  });
+}
+/** Renvoie une ligne à dire au pilote ('' : rien). */
+async function reprendreNas(fdm, m) {
+  let minuterie = 0, fenetre = false;
+  const arret = new Promise(res => {
+    minuterie = setTimeout(() => { // réponse pas immédiate : dit ce qu'on attend ; toucher à côté = continuer sans le NAS
+      fenetre = true; if (!$('#menu').hidden) fermerMenu(); if (!$('#fenetre').hidden) fermer();
+      devant(ouvrir('<p class="msg-mission" id="nas-attente">Lecture du NAS…</p>', 'centree'));
+      fermer.apres = () => { fenetre = false; res({ raison: 'lecture arrêtée' }); };
+    }, 400);
+  });
+  const n = await Promise.race([Sync.versionNas(fdm, m), arret]);
+  clearTimeout(minuterie);
+  if (fenetre) fermer();
+  if (etapesRecues || rendu) return '';
+  if (n.raison) return `Version du NAS pas lue : ${n.raison}`;
+  if (n.vide || (m && !n.plusRecente)) return '';
+  if (m) {
+    const choix = await fenetreNas(fdm, n.version, Sync.aPerdre(m), !!Sync.etatExport(m));
+    if (choix === 'garder') { Sync.ecarter(fdm, n.version.quand); oublierNouvelle(); return 'Ta version est gardée (celle du NAS : menu ☰, Importer)'; }
+    if (choix !== 'nas') return '';
+    sauver();
+  } else creerMission({ fdm });
+  const mission = Missions.avecFdm(fdm), nAvant = m && M().id === m.id ? numero(E) : null;
+  await Sync.importer({ mission, lu: n.rep, confirmerPerte: async () => true });
+  oublierNouvelle();
+  try { Doc.sauvegarder(mission.id); } catch (_) { /* rien */ }
+  ouvrirImportee(mission, nAvant);
+  return `Version du NAS reprise (${deQui(n.version)})`;
 }
 async function traiterEtapes(msg) {
   const n = /^(\d{1,3})\/(\d{4})$/.exec(typeof msg.fdm === 'string' ? msg.fdm.trim() : ''), fdm = n ? `${n[1].padStart(3, '0')}/${n[2]}` : '';
@@ -2100,12 +2161,19 @@ async function traiterEtapes(msg) {
   if (!$('#menu').hidden) fermerMenu();
   if (!$('#feuille').hidden) fermerFeuille();
   relireMemoire();
-  const m = Missions.avecFdm(fdm);
+  let m = Missions.avecFdm(fdm), note = '';
+  if (m && m.id !== M().id) ouvrirMission(m.id);
+  echange = true; // ni Exporter, ni Importer, ni autre lecture du NAS pendant ce temps
+  try { note = await reprendreNas(fdm, m); } finally { echange = false; majPastille(); }
+  if (etapesRecues || rendu) return; // la Fiche redonne toujours les étapes à la prochaine ouverture
+  if (!$('#fenetre').hidden) fermer();
+  if (!$('#menu').hidden) fermerMenu();
+  m = Missions.avecFdm(fdm);
   if (!m) { creerMission({ fdm }); rendre(); majPastille(); } else if (m.id !== M().id) ouvrirMission(m.id);
   const id = M().id;
   let plan;
   echange = true;
-  try { plan = await appliquerSuivi(fiches, fdm, () => M().id === id && M().fdm === fdm, true); } finally { echange = false; majPastille(); }
+  try { plan = await appliquerSuivi(fiches, fdm, () => M().id === id && M().fdm === fdm, true, note); } finally { echange = false; majPastille(); }
   fichesRecues = new Set(idsFiches); liens = new Map(plan.lignes.filter(l => l.e).map(l => [l.e.id, l.id]));
   if (etapesRecues || M().id !== id) return;
   const t = etapesDuJour(), l = plan.lignes.find(x => x.id === msg.ouvrirId);
@@ -2115,7 +2183,8 @@ async function traiterEtapes(msg) {
 /** Sauvegarde Mission avant de rendre la main à la Fiche. Faux : mémoire pleine (message affiché). */
 function enregistrerPourFiche() {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // saisie en cours validée
-  if (reception && !$('#fenetre').hidden) fermer(); // résumé sans réponse : rien ne change
+  rendu = true;
+  if (reception && !$('#fenetre').hidden) fermer(); // résumé ou question sans réponse : rien ne change
   return sauvegarderMission(false);
 }
 async function retourFiche() {
