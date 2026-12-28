@@ -1,7 +1,8 @@
 // v1.45 (C179) : mode « intégré » : l'appli affichée dans un panneau de Fiche Suivi Vol (iframe de la même adresse,
 // « ?integre=fiche »). Ici : seulement l'échange de messages, format version 1. L'appli ouverte seule n'écoute rien.
 // - Un message n'est lu que s'il vient de la page qui contient l'iframe ET de l'adresse du site ; jamais envoyé ailleurs.
-// - Reçus : ouvrir, etapes, demande-fermeture. Envoyés : pret, recu, erreur, fermer, ferme-ok.
+// - Reçus : ouvrir, etapes, demande-fermeture. Envoyés : pret, recu, erreur, etape (id), fermer (id), ferme-ok.
+// - v1.48 (C183) : id = la fiche de l'étape ouverte ici, absent si elle n'en a pas ; une Fiche plus ancienne l'ignore.
 const ORIGINE = 'https://grisonb.github.io', FORMAT = 1;
 const TYPES = new Set(['ouvrir', 'etapes', 'demande-fermeture']);
 export const INTEGRE = window.parent !== window && new URLSearchParams(location.search).get('integre') === 'fiche';

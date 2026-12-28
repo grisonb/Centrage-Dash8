@@ -320,6 +320,7 @@ const immatTiret = a => String(immat(a) || '').replace(/^F-?/, 'F-');
 function rendre() {
   rendreVersions();
   rendreEtapes();
+  annoncerEtape();
   const sel = $('#indicatif');
   // v1.8 (C39) : « M78 » à l'écran ; la valeur reste « MILAN 78 » (tableur, impression).
   // v1.20 (C112) : bouton « M80 » ; la liste de choix montre aussi l'immatriculation et MR / MRE ; sous le bouton,
@@ -843,15 +844,15 @@ function touchCabine(k) {
 const pagesDe = (x, r) => pagesImpression(x.version, r.lire, r.rouges, mesure, dessinImage);
 const pagesEnCours = () => pagesDe(E, R);
 // ------------------------------------------------------------ impression
-// Nom du PDF : trajet de l'étape + révision du tableur (même source que « Rév. 34 » du bandeau).
+// Nom du PDF (v1.48, C183 : « W&B » devant) : trajet de l'étape + révision du tableur (même source que « Rév. 34 » du bandeau).
 function nomFichier() {
   const t = (E.trajet || '').replace(/[-/]+$/, '').replace(/[\\/:*?"<>|]/g, ' ').trim();
-  return `${t || 'Centrage'} rév. ${REVISION_TABLEUR}.pdf`;
+  return `W&B ${t || 'Centrage'} rév. ${REVISION_TABLEUR}.pdf`;
 }
 /** v1.47 (C181) : toutes les étapes : n° de FDM (« / » interdit dans un nom de fichier : « - ») ou nom de la mission. */
 function nomFichierTout() {
   const t = Missions.nomAffiche(M()).replace(/[\\/]/g, '-').replace(/[:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
-  return `${t || 'Mission'} toutes étapes rév. ${REVISION_TABLEUR}.pdf`;
+  return `W&B ${t || 'Mission'} toutes étapes rév. ${REVISION_TABLEUR}.pdf`;
 }
 // Écran plein écran « Feuille de centrage » : les 4 pages A4 l'une sous l'autre.
 // Le PDF est préparé dès l'ouverture : « Partager » appelle la feuille de partage tout de suite
@@ -2062,6 +2063,20 @@ function relireMemoire() {
   sauver(); rendre(); majPastille();
 }
 let etapesRecues = null, reception = false;
+// v1.48 (C183) : la Fiche sait quelle étape est ouverte ici : message « etape » à chaque changement, et id dans « fermer ».
+// id : fiche du dernier envoi de la Fiche (même FDM) ; étape sans fiche dans cet envoi : pas d'id.
+let fichesRecues = new Set(), liens = new Map(), annoncee = null; // liens : étape d'ici -> fiche, pour un import refusé
+function ficheOuverte() {
+  const s = E.suivi && E.suivi.id, id = s ? (fichesRecues.has(s) ? s : null) : liens.get(E.id);
+  return id ? { id } : {};
+}
+function annoncerEtape() {
+  // pendant la réception des étapes, l'étape demandée n'est pas encore ouverte : annoncée une seule fois, à la fin
+  if (!INTEGRE || annoncee === null || reception) return;
+  const f = ficheOuverte(), cle = `${E.id}|${f.id || ''}`;
+  if (cle === annoncee) return;
+  annoncee = cle; envoyer('etape', f);
+}
 async function recevoirEtapes(msg) {
   etapesRecues = msg; // le dernier envoi compte : un résumé encore ouvert est fermé sans rien changer
   if (reception) { if (!$('#fenetre').hidden) fermer(); return; }
@@ -2070,14 +2085,14 @@ async function recevoirEtapes(msg) {
     while (etapesRecues) { const m = etapesRecues; etapesRecues = null; await traiterEtapes(m); }
   } catch (_) {
     toast('Étapes de la Fiche non reprises (mémoire pleine ?).', 6000); envoyer('erreur', { message: 'Étapes non reprises par Weight & Balance.' });
-  } finally { reception = false; }
+  } finally { reception = false; annoncerEtape(); }
 }
 async function traiterEtapes(msg) {
   const n = /^(\d{1,3})\/(\d{4})$/.exec(typeof msg.fdm === 'string' ? msg.fdm.trim() : ''), fdm = n ? `${n[1].padStart(3, '0')}/${n[2]}` : '';
   const refus = message => { toast(message, 6000); envoyer('erreur', { message }); };
   if (!fdm || !Sync.fdmValide(fdm)) { refus('N° de FDM absent ou incorrect dans la Fiche : rien ne change.'); return; }
   const fiches = (Array.isArray(msg.fiches) ? msg.fiches : []).filter(f => f && typeof f === 'object' && typeof f.id === 'string' && f.id);
-  const nb = Suivi.etapesDeFdm(fiches, fdm).length;
+  const idsFiches = Suivi.etapesDeFdm(fiches, fdm).map(s => s.id), nb = idsFiches.length;
   if (!nb) { refus(`Aucune étape reçue de la Fiche pour la FDM ${fdm} : rien ne change.`); return; }
   envoyer('recu', { fdm: msg.fdm, nb });
   while (echange) await new Promise(ok => setTimeout(ok, 200)); // échange avec le NAS en cours : on attend sa fin
@@ -2091,6 +2106,7 @@ async function traiterEtapes(msg) {
   let plan;
   echange = true;
   try { plan = await appliquerSuivi(fiches, fdm, () => M().id === id && M().fdm === fdm, true); } finally { echange = false; majPastille(); }
+  fichesRecues = new Set(idsFiches); liens = new Map(plan.lignes.filter(l => l.e).map(l => [l.e.id, l.id]));
   if (etapesRecues || M().id !== id) return;
   const t = etapesDuJour(), l = plan.lignes.find(x => x.id === msg.ouvrirId);
   const cible = (msg.ouvrirId && (t.find(x => x.suivi && x.suivi.id === msg.ouvrirId) || (l && l.e && t.find(x => x.id === l.e.id)))) || t[0];
@@ -2107,10 +2123,11 @@ async function retourFiche() {
     envoyer('erreur', { message: 'Mémoire pleine : mission non sauvegardée.' });
     if (!await fenetreConfirmer({ titre: 'Mission non sauvegardée', texte: 'La mémoire de l\'appareil est pleine. Retourner à la Fiche quand même ?', oui: 'Retourner à la Fiche' })) return;
   }
-  envoyer('fermer');
+  envoyer('fermer', reception ? {} : ficheOuverte()); // résumé d'import encore ouvert : rien n'a été choisi ici
 }
 function demarrerIntegre() {
   if (!INTEGRE) return;
+  annoncee = `${E.id}|`;
   const pret = () => envoyer('pret', { version: VERSION });
   ecouter({
     ouvrir: () => { if (!reception && !echange) relireMemoire(); pret(); },

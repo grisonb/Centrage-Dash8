@@ -738,3 +738,11 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   probable : le flou qu'iPadOS 26 pose lui-même en haut des applis installées ; c'est la page principale (la Fiche) qui
   peut l'éviter. Pas reproductible hors d'un vrai iPad.
 - « Modifications non sauvegardées reprises. » : l'appli a été rechargée avec du travail non sauvegardé ; rien n'est perdu.
+
+## 28/12/2026 — version 1.48
+
+- PDF exportés (C183) : « W&B » devant le nom, une étape ou toutes, appli seule ou dans la Fiche. Le reste du nom et les
+  pages ne changent pas. Aucun PDF n'est envoyé à la synchro.
+- Mode intégré : la Fiche est prévenue de l'étape ouverte : message « etape » (format 1) à chaque changement, et même
+  champ « id » dans « fermer ». Étape sans fiche dans le dernier envoi de la Fiche : pas d'id. Une Fiche plus ancienne
+  ignore ce message. Appli seule : aucun changement.

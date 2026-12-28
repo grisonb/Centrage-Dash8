@@ -72,7 +72,7 @@ async function echanges(b, nom) {
   verif(`${nom} : avant : pas encore dans la sauvegarde`, (await fini())[1], false);
   await w.fill('#equipage', 'ZZZ/YYY'); await o.p.evaluate(() => { window.au = null; addEventListener('message', e => { if (/ferme/.test(e.data.type)) window.au = localStorage['centrage-dash8.sauvegardes'].includes('ZZZ/YYY'); }); });
   await w.click('#btn-fiche'); await o.attendre('fermer');
-  verif(`${nom} : « Fiche » : enregistré puis fermer`, [await fini(), await o.p.evaluate(() => window.au), (await o.recus()).filter(r => /ferm/.test(r.type))], [[3, true, true], true, [{ type: 'fermer' }]]);
+  verif(`${nom} : « Fiche » : enregistré puis fermer`, [await fini(), await o.p.evaluate(() => window.au), (await o.recus()).filter(r => /ferm/.test(r.type))], [[3, true, true], true, [{ type: 'fermer', id: 'f1' }]]);
   await o.etapes([F(1, { fuelTOAffiche: 4800, etapeFuelAffiche: 1300, fuelLdgAffiche: 3500 }), F(2), F(3)], 'f1'); await w.waitForSelector('#sv-oui');
   await o.dire({ app: 'fiche', v: 1, type: 'demande-fermeture' }); await o.attendre('ferme-ok');
   verif(`${nom} : demande-fermeture pendant le résumé : ferme-ok, rien d'importé`, [(await o.recus()).at(-1), await carbu(), await w.locator('#fenetre').isHidden()], [{ type: 'ferme-ok' }, [4700, 1200], true]);
