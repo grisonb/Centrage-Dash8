@@ -65,7 +65,9 @@ async function brancherNas(ctx, s, ip = 'ipad') {
   await ctx.route(u => /(^|\.)synology\.me$/i.test(new URL(u).hostname), async route => {
     const req = route.request(), u = new URL(req.url()), h = req.headers();
     const cors = { 'Access-Control-Allow-Origin': h.origin || '*', 'Access-Control-Allow-Headers': 'Content-Type, X-Centrage-Mdp', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS' };
-    s.etat.appelsNas++;
+    // v1.52 : les demandes des données avions (toutes les 30 s) sont comptées à part, avec leur sorte
+    const rev = /^revision/.test(u.searchParams.get('action') || '');
+    if (rev) { if (req.method() !== 'OPTIONS') (s.etat.journalRev ??= []).push({ ip, action: u.searchParams.get('action'), methode: req.method(), mdp: h['x-centrage-mdp'] !== undefined, url: req.url(), corps: req.postData() || '' }); } else s.etat.appelsNas++;
     if (u.pathname === '/carnet-api/fiche-sync.php' && s.etat.suivi) { // v1.39 (C172) : faux Suivi (tests/faux-suivi.cjs)
       const c2 = { ...cors, 'Access-Control-Allow-Headers': 'Content-Type, X-Carnet-Cle, X-Carnet-Empreinte' };
       if (s.etat.nasEteint) return route.abort('connectionrefused');
@@ -78,7 +80,7 @@ async function brancherNas(ctx, s, ip = 'ipad') {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: cors, body: '' });
     const corps = req.postData() || '';
     // v1.14 : journal des appels (par iPad) pour vérifier ce qui est demandé au NAS (mot de passe : seulement présent / absent)
-    { let q = {}; try { q = JSON.parse(corps || '{}'); } catch (_) { /* rien */ }
+    if (!rev) { let q = {}; try { q = JSON.parse(corps || '{}'); } catch (_) { /* rien */ }
       (s.etat.journal ??= []).push({ ip, action: u.searchParams.get('action'), mdp: h['x-centrage-mdp'] !== undefined, envois: (q.envois || []).length, revenir: q.revenir || null }); }
     if (process.env.VRAI_SYNC) { // relais vers le vrai script PHP local, avec l'origine de l'appli
       const t = await new Promise(ok => {

@@ -97,6 +97,20 @@
   <section class="m-sec" id="sec-hist"><h4>Historique de la mission <span id="m-h-fdm"></span></h4>
   <div id="m-hist" class="m-liste"></div>
   </section>
+  <!-- v1.52 (C190) : données avions : lire le fichier du tableur, vérifier, envoyer à toutes les applis -->
+  <section class="m-sec deroulant" id="sec-masses">
+  <button id="mm-tete" class="m-deroule" type="button" aria-expanded="false" aria-controls="mm-corps"><span class="titre">Mise à jour des masses</span><span id="mm-etat" class="etat e-ok"></span><span class="fleche" aria-hidden="true">▸</span></button>
+  <div id="mm-corps" class="m-deroule-corps" hidden>
+  <label class="m-ligne"><span>Mon Trigramme</span><input id="mm-tri" class="m-champ" maxlength="3" placeholder="ABC" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label>
+  <label class="m-ligne"><span>Rév.</span><input id="mm-rev" class="m-champ" maxlength="4" inputmode="numeric" autocomplete="off" enterkeyhint="done"></label>
+  <div class="m-ligne"><label for="mm-mdp">Mot de passe de mise à jour</label><span class="m-mdp"><input id="mm-mdp" class="m-champ large" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="mm-oeil" class="oeil" type="button" aria-label="Afficher le mot de passe" title="Afficher le mot de passe"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="#0b4f8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre" d="M4 4l16 16"/></g></svg></button></span></div>
+  <div id="mm-aide" class="mm-aide"></div>
+  <div id="mm-msg" class="m-mdp-msg" role="status"></div>
+  <button id="mm-fichier" class="btn mm-bt" type="button" disabled>Choisir le fichier du tableur</button>
+  <button id="mm-retour" class="btn2 mm-bt" type="button" disabled>Revenir à la rév. précédente</button>
+  <input id="mm-choix" type="file" hidden accept=".ods,.xlsx,application/vnd.oasis.opendocument.spreadsheet,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Fichier du tableur">
+  </div>
+  </section>
   <!-- v1.12 (C61, C65) : mot de passe vérifié par « Valider », puis jamais réaffiché ;
        v1.14 (C71) : section « MOT DE PASSE » déroulante, en bas ; sa ligne de titre montre l'état sans l'ouvrir -->
   <section class="m-sec deroulant" id="sec-mdp">

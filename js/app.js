@@ -1,5 +1,7 @@
 // Centrage Dash 8 — écran principal, fenêtres et impression.
-import { VERSION, REVISION_TABLEUR, DATE_REVISION_TABLEUR } from './version.js';
+import { VERSION } from './version.js';
+import { rev as revActive } from './revision.js'; // avant tout calcul : met en place la rév. gardée sur l'appareil
+import { demarrerMasses } from './maj-masses.js';
 import { VERSIONS, calculer } from './moteur.js';
 import { lecteurFeuille, casesRouges } from './feuille.js';
 import { pagesImpression } from './impression.js';
@@ -856,12 +858,12 @@ const pagesEnCours = () => pagesDe(E, R);
 // Nom du PDF (v1.48, C183 : « W&B » devant) : trajet de l'étape + révision du tableur (même source que « Rév. 34 » du bandeau).
 function nomFichier() {
   const t = (E.trajet || '').replace(/[-/]+$/, '').replace(/[\\/:*?"<>|]/g, ' ').trim();
-  return `W&B ${t || 'Centrage'} rév. ${REVISION_TABLEUR}.pdf`;
+  return `W&B ${t || 'Centrage'} rév. ${revActive()}.pdf`;
 }
 /** v1.47 (C181) : toutes les étapes : n° de FDM (« / » interdit dans un nom de fichier : « - ») ou nom de la mission. */
 function nomFichierTout() {
   const t = Missions.nomAffiche(M()).replace(/[\\/]/g, '-').replace(/[:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim();
-  return `W&B ${t || 'Mission'} toutes étapes rév. ${REVISION_TABLEUR}.pdf`;
+  return `W&B ${t || 'Mission'} toutes étapes rév. ${revActive()}.pdf`;
 }
 // Écran plein écran « Feuille de centrage » : les 4 pages A4 l'une sous l'autre.
 // Le PDF est préparé dès l'ouverture : « Partager » appelle la feuille de partage tout de suite
@@ -1249,6 +1251,7 @@ function ouvrirMenu() {
   if (document.activeElement && document.activeElement.closest('#mission-haut')) document.activeElement.blur(); // v1.51 : saisie validée avant
   messageMdp('');
   const r = Sync.reglages();
+  masses.ouvrirMenu();
   deroulerMdp(!r.mdp || !!r.refusMdp);
   rendreMenu();
   $('#menu').hidden = false; $('#voile-menu').hidden = false;
@@ -1256,6 +1259,7 @@ function ouvrirMenu() {
 }
 function fermerMenu() {
   $('#menu').hidden = true; $('#voile-menu').hidden = true;
+  masses.fermerMenu();
   viderSaisieMdp(); changementMdp = false; // un mot de passe tapé sans Valider ne reste pas dans la page
   remettreEnHaut();
 }
@@ -1776,7 +1780,7 @@ function deroulerMdp(ouvert) {
   $('#m-mdp-tete').setAttribute('aria-expanded', String(ouvert));
   $('#m-mdp-tete .fleche').textContent = ouvert ? '▾' : '▸';
 }
-$('#m-mdp-tete').addEventListener('click', () => deroulerMdp(!mdpOuvert));
+$('#m-mdp-tete').addEventListener('click', () => { if (!mdpOuvert) masses.replier(); deroulerMdp(!mdpOuvert); }); // une seule partie ouverte à la fois
 function noteMdp() {
   const r = Sync.reglages(), enregistre = !!r.mdp && !r.refusMdp, saisie = !r.mdp || !!r.refusMdp || changementMdp;
   const et = $('#m-mdp-etat');
@@ -2100,8 +2104,15 @@ document.addEventListener('touchmove', ev => { if (ev.touches.length > 1) ev.pre
 document.addEventListener('dblclick', ev => ev.preventDefault(), { passive: false });
 
 // Avertissement : écran seulement (l'impression ne reprend que les pages du tableur)
-const REV = `Rév. ${REVISION_TABLEUR}`;
-$('#rev-titre').textContent = `v${VERSION} · ${REV}`;
+const montrerRev = () => { $('#rev-titre').textContent = `v${VERSION} · Rév. ${revActive()}`; };
+montrerRev();
+// v1.52 (C190) : données avions mises à jour depuis le fichier du tableur et reçues du NAS (maj-masses.js)
+const masses = demarrerMasses({
+  ouvrir, fermer, toast, fermerMenu, confirmer: fenetreConfirmer,
+  libre: () => ecranLibre() && !echange && !reception,
+  changee: () => { montrerRev(); rendre(); },
+  autreSection: () => deroulerMdp(false),
+});
 
 
 // ------------------------------------------------------------ v1.45 (C179) : dans le panneau de Fiche Suivi Vol
@@ -2262,6 +2273,7 @@ if (INTEGRE) {
   rendre();
   window.__app = { etat: () => E, calcul: () => R, saisies: () => saisiesMoteur(sansCDM(E)) }; // pour les tests
   demarrerIntegre();
+  masses.demarrer();
 })();
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // v1.32 : nouvelle version publiée. Le service worker la télécharge puis prend la main (« controllerchange »).

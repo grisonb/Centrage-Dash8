@@ -991,3 +991,24 @@ html.integre.tel .bar .etapes { margin: 0 auto; }
 .choix-partage .btn, .choix-partage .act { min-height: 48px; font-size: 17px; }
 .choix-partage .btn:disabled { opacity: .45; }
 .choix-partage .note-mission { margin: 0; } .choix-partage .note-mission[hidden] { display: none; }
+/* v1.52 (C190) : « Mise à jour des masses », juste au-dessus de « Mot de passe » ; tableau ancien → nouveau ; message d'installation */
+.menu #sec-masses + #sec-mdp { margin-top: 0; }
+#sec-masses .m-ligne { font-size: 17px; margin: 4px 0; }
+.mm-bt { display: block; width: 100%; margin: 8px 0 0; font-size: 17px; }
+.mm-bt:disabled { opacity: .4; }
+.mm-aide { text-align: right; font-size: 14.5px; color: #56657a; }
+.mm-aide:empty { display: none; }
+.mv-total { font-size: 17px; margin: 4px 0 8px; }
+.mv-alerte { background: #fff3d6; border: 1px solid #c26a00; border-radius: 8px; color: #7a4300; font-weight: 700; padding: 8px 10px; margin: 0 0 8px; }
+.mv-avion h3 { margin: 6px 0 2px; font-size: 17px; color: #0b2a4a; }
+.mv-avion table { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 16px; }
+.mv-avion caption { text-align: left; font-weight: 700; font-size: 14px; color: #56657a; }
+.mv-avion th { text-align: left; font-weight: 500; }
+.mv-avion th, .mv-avion td { border-top: 1px solid #e1e6ec; padding: 5px 4px; }
+.mv-avion td { text-align: right; white-space: nowrap; } .mv-avion td.fl { color: #7a8696; } .mv-avion td.a { font-weight: 800; color: #0b4f8a; }
+.fenetre:has(.mv-installee) { width: 440px; }
+.mv-installee { font-size: 21px; font-weight: 800; text-align: center; line-height: 1.35; margin: 14px 6px 6px; }
+html.tel .fenetre:has(.mv-installee) { top: 50%; bottom: auto; transform: translateY(-50%); }
+/* une partie de plus dans le menu : « Fermer » reste visible sur iPad, même « Mot de passe » ouvert */
+.m-oublier:has(.lien:disabled) { display: none; }
+html:not(.tel) .menu .m-fermer { padding: 9px 12px; }

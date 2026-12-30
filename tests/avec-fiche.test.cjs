@@ -25,7 +25,7 @@ const VOLS = [['LFAA', 'LFAB', '0800', '0901'], ['LFAB', 'LFAC', '1000', '1101']
     const c = await b.newContext({ ...IPAD, viewport: { width: 1080, height: 786 }, serviceWorkers: 'block' }); await c.route('https://**', r => r.abort());
     await c.addInitScript(() => Object.defineProperty(Navigator.prototype, 'standalone', { get: () => true })); // appli de l'écran d'accueil
     await c.addInitScript(() => { window.messages = []; document.addEventListener('DOMContentLoaded', () => { const x = document.getElementById('toast'); if (x) window.messages.push(x.textContent); if (x) new MutationObserver(() => window.messages.push(x.textContent)).observe(x, { childList: true }); }); });
-    const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => erreurs.push(e.message)); await p.goto(origine + '/Fiche-suivi-vol/'); await p.waitForSelector('body[data-pret="1"]');
+    const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => /action=revision due to access control/.test(e.message) || erreurs.push(e.message)); await p.goto(origine + '/Fiche-suivi-vol/'); await p.waitForSelector('body[data-pret="1"]');
     await p.setInputFiles('#choix-fichiers', logs); await p.waitForFunction(() => document.getElementById('indication').textContent.endsWith('/ 3'));
     await p.evaluate(async () => { const st = await import('./js/stockage.js'); for (const f of await st.toutesLesFiches()) { f.fdm = '012/2030'; await st.enregistrerFiche(f); } });
     await p.reload(); await p.waitForSelector('body[data-pret="1"]'); await p.waitForTimeout(500);

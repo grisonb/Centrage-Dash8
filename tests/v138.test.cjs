@@ -26,7 +26,7 @@ const T = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
         largeur: m.scrollWidth <= m.clientWidth && [...m.querySelectorAll('button, input')].filter(x => x.offsetWidth).every(x => { const c = x.closest('.m-sec'); if (!c) return true; const a = x.getBoundingClientRect(), d = c.getBoundingClientRect(); return a.left >= d.left - 1 && a.right <= d.right + 1 && a.bottom <= d.bottom + 1; }),
         defile: m.scrollHeight - m.clientHeight, corps: document.querySelector('#m-mdp-corps').hidden }; });
     const a = await lire();
-    verif(`${nom} : 5 cartes blanches sur fond gris, ≥ 12 points entre elles et avant « Fermer », rien ne dépasse`, [a.nb, a.blanches, a.gris, a.ecart, a.largeur], [5, true, true, true, true]);
+    verif(`${nom} : 6 cartes blanches sur fond gris, ≥ 12 points entre elles et avant « Fermer », rien ne dépasse`, [a.nb, a.blanches, a.gris, a.ecart, a.largeur], [6, true, true, true, true]);
     if (ap === 'ipad') verif(`${nom} : le menu ne défile pas (mot de passe ouvert)`, a.defile <= 0, true); else console.log(`    ${nom} : défilement ${a.defile} points, mot de passe ouvert`);
     if (CAPT) await p.screenshot({ path: path.join(CAPT, `${PRE}-${ap}-${l}x${h}-mdp-ouvert.png`) });
     await p.click('#m-mdp-tete'); await p.waitForTimeout(150); const c = await lire();

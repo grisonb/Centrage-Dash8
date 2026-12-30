@@ -775,3 +775,23 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   « / » est refusée, case en rouge. Dans la Fiche : n° de FDM affiché, pas modifiable (barre et menu). Téléphone : sur la
   2e ligne de la barre.
 - Après la saisie du n° de vol, le premier toucher sur « Étape n/N » n'est plus perdu.
+
+## 30/12/2026 — version 1.52 : mise à jour des masses depuis le fichier du tableur (C190)
+
+- Menu ☰, juste au-dessus de « Mot de passe » : partie déroulante « Mise à jour des masses » (fermée au départ ; une seule des
+  deux ouverte à la fois) : trigramme, n° de rév. plus grand que la rév. installée, mot de passe de mise à jour (jamais gardé,
+  effacé à la fermeture du menu et après chaque essai), « Choisir le fichier du tableur », « Revenir à la rév. précédente ».
+- `js/lire-tableur.js` : lecture d'un .ods ou .xlsx dans l'appli, sans réseau ni bibliothèque. Toute la disposition est
+  comparée (titres, formules, nombres écrits dans les feuilles : `js/reperes-tableur.js`, produit par
+  `outils/generer-reperes.mjs`, et `js/modele-impression.js`) ; une seule différence, une valeur manquante ou impossible :
+  fichier refusé en entier. Seules les cases que l'appli utilise sont gardées.
+- `js/revision.js` : données actives. Les données intégrées (rév. 34) servent de secours ; une rév. reçue est contrôlée
+  (empreinte SHA-256, valeurs plausibles), gardée sur l'appareil, puis prend leur place dans les mêmes cases. Moteur, feuille et
+  impression inchangés. Bandeau, feuille, impression et noms des PDF : n° de la rév. active.
+- `js/maj-masses.js` : tableau « ancien → nouveau » (seulement ce qui change) avant l'envoi ; installation ici seulement après
+  l'accord du NAS. Toutes les applis, seules ou dans la Fiche, avec ou sans mot de passe d'équipe : une petite demande à
+  l'ouverture puis toutes les 30 s au premier plan ; installation et message quand aucune saisie ni fenêtre n'est ouverte.
+- Avec un NAS resté en version 2, ou sans réseau : comme avant, sans message.
+- Une valeur écrite directement dans une feuille imprimée (bras de soute, « Max … kg ») n'est pas une donnée reprise : si elle
+  change dans le tableur, le fichier est refusé et il faut une nouvelle version de l'appli.
+- Essais : `tests/v152.test.cjs` (faux NAS version 3) ; les parties qui lisent un vrai fichier demandent les fichiers privés.

@@ -87,7 +87,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   console.log('— Menu ☰ : section Mission');
   await menu();
-  verif('ordre des sections : Feuille, Mission, Connexion mission, Historique, Mot de passe, Fermer', await p.$$eval('#menu > *', t => t.map(x => x.id)), ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
+  verif('ordre des sections : Feuille, Mission, Connexion mission, Historique, Mot de passe, Fermer', await p.$$eval('#menu > *', t => t.map(x => x.id)), ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-masses', 'sec-mdp', 'm-fermer']);
   // v1.25 (C130) : titre « Masse et Centrage Missions » en bandeau bleu marine, texte blanc ; (C131) bouton « Charger Mission »
   verif('section Mission : titre en bandeau (majuscules, blanc), nom en gros, bouton « Charger Mission »', await p.evaluate(() => {
     const h = document.querySelector('#sec-mission h4'), cs = getComputedStyle(h);

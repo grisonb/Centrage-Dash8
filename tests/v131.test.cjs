@@ -75,7 +75,9 @@ const tientEnLargeur = p => p.evaluate(() => {
   await I.goto(s.url); await I.waitForFunction(() => window.__app);
   verif('iPad : présentation iPad (pas de classe « tel », pas de bandeau téléphone)', await I.evaluate(() => [document.documentElement.classList.contains('tel'), !!document.querySelector('#bandeau-tel, #sec-vol-tel, #tel-vol')]), [false, false]);
 
-  for (const ap of APPAREILS) {
+  // v1.52 : un seul téléphone (--390, --412, --360) ou aucun (--reste : paysage et mission) ; sans option : tout
+  const seul = process.argv.find(x => /^--(390|412|360|reste)$/.test(x));
+  for (const ap of APPAREILS.filter(x => !seul || seul === `--${x.court}`)) {
     console.log(`\n— ${ap.nom}`);
     const b = await ap.moteur.launch();
     const ctx = await b.newContext(ap.ctx); await protegerNas(ctx);

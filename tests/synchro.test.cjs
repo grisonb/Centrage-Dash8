@@ -75,7 +75,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await menu(A);
   // v1.14 (C71) : « MOT DE PASSE » en bas, juste au-dessus de Fermer
   verif('C66/C69/C71 menu en sections : feuille, mission, connexion mission, historique, mot de passe, Fermer', await A.$$eval('#menu > *', t => t.map(x => x.id || x.tagName.toLowerCase())),
-    ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-mdp', 'm-fermer']);
+    ['sec-feuille', 'sec-mission', 'sec-connexion', 'sec-hist', 'sec-masses', 'sec-mdp', 'm-fermer']);
   // v1.25 (C130) : nouveaux titres, en bandeau bleu marine plein, texte blanc
   verif('C66/C130 titres des sections (bandeau bleu marine, blanc, majuscules)', await A.$$eval('#menu .m-sec > h4', t => t.map(x => [x.firstChild.textContent.trim(), getComputedStyle(x).textTransform, getComputedStyle(x).color, getComputedStyle(x).backgroundColor])),
     [['Feuille de centrage', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Masse et Centrage Missions', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Partage Masse et Centrage Mission', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)'], ['Historique de la mission', 'uppercase', 'rgb(255, 255, 255)', 'rgb(19, 41, 75)']]);

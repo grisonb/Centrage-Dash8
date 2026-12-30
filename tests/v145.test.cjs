@@ -22,7 +22,7 @@ async function contexte(b, options) {
     if (u.href === FAUSSE || u.href === AUTRE) return route.fulfill({ contentType: TYPES['.html'], body: PAGE });
     const p = u.pathname.replace(/^\/Centrage-Dash8\//, ''), f = path.normalize(path.join(RACINE, p || 'index.html'));
     if (u.origin === SITE && u.pathname.startsWith('/Centrage-Dash8/') && f.startsWith(RACINE) && !/donnees-privees|\.git/.test(f) && fs.existsSync(f)) return route.fulfill({ contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-    if (/synology/.test(u.hostname)) interdits++;
+    if (/synology/.test(u.hostname) && u.searchParams.get('action') !== 'revision') interdits++; // v1.52 : n° de rév. des masses, lecture publique
     return route.abort();
   });
   return c;

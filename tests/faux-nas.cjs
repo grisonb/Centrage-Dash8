@@ -4,16 +4,18 @@
 // adresse → blocage 15 min (code 423). version 1 = sans mot de passe (NAS pas encore mis à jour).
 // Mot de passe INVENTÉ, propre aux tests.
 const MDP_TEST = 'essai-equipe-2030';
+// v1.52 : version 3 = données avions distribuées (lecture publique, publication avec le mot de passe de mise à jour).
+const MAJ_TEST = 'essai-masses-2030';
 function fauxNas({ mdp = MDP_TEST, version = 2 } = {}) {
-  const missions = {}, essais = {};
-  const reglage = { mdp, version };
+  const missions = {}, essais = {}, essaisMaj = {};
+  const reglage = { mdp, version, mdpMaj: MAJ_TEST }, revisions = { liste: [], pile: [], journal: [] };
   let horloge = Math.floor(Date.now() / 1000);
   const meta = v => ({ n: v.n, quand: v.quand, tri: v.tri, pax: v.pax ?? null, dl: v.dl ?? null, ...(v.supprime ? { supprime: true } : {}), ...(v.revenuDe ? { revenuDe: v.revenuDe } : {}) });
-  function controleMdp(donne, ip) {
-    const t = Date.now() / 1000, e = essais[ip] ??= { faux: [], jusqua: 0 };
+  function controleMdp(donne, ip, attendu = reglage.mdp, registre = essais) {
+    const t = Date.now() / 1000, e = registre[ip] ??= { faux: [], jusqua: 0 };
     if (e.jusqua > t) return { code: 423, erreur: 'trop d essais', attente: Math.ceil(e.jusqua - t) };
     if (donne === null || donne === undefined || donne === '') return { code: 401, erreur: 'mot de passe manquant : mets l appli à jour (version 1.9)' };
-    if (donne !== reglage.mdp) {
+    if (donne !== attendu) {
       e.faux = e.faux.filter(x => x > t - 900).concat([t]);
       if (e.faux.length >= 5) { e.jusqua = t + 900; e.faux = []; }
       return { code: 401, erreur: 'mot de passe incorrect' };
@@ -21,8 +23,33 @@ function fauxNas({ mdp = MDP_TEST, version = 2 } = {}) {
     e.faux = [];
     return null;
   }
+  const active = () => revisions.liste[revisions.pile.at(-1)] || null, avant = () => revisions.liste[revisions.pile.at(-2)] || null;
+  const court = r => ({ code: 200, rev: r.rev, sha: r.sha, precedente: avant() ? avant().rev : null });
+  function revision(action, methode, corps, entetes, ip) {
+    const a = active();
+    if (action === 'revision') return a ? court(a) : { code: 200, rev: null };
+    if (action === 'revision-donnees') return a ? { code: 200, rev: a.rev, sha: a.sha, donnees: a.donnees } : { code: 404, erreur: 'aucune rév.' };
+    if (methode !== 'POST') return { code: 405, erreur: 'methode' };
+    const refus = controleMdp(entetes['x-centrage-mdp'], ip, reglage.mdpMaj, essaisMaj); if (refus) return refus;
+    const q = JSON.parse(corps);
+    if (!/^[A-Z]{3}$/.test(q.tri || '')) return { code: 400, erreur: 'trigramme invalide (3 lettres)' };
+    if (a && q.active.sha !== a.sha) return { code: 409, erreur: 'la rév. active a changé' };
+    if (action === 'revision-retour') {
+      if (!avant()) return { code: 400, erreur: 'pas de rév. précédente' };
+      revisions.pile.pop(); revisions.journal.push({ fait: 'retour', tri: q.tri, vers: active().rev });
+      return court(active());
+    }
+    if (action !== 'revision-publier') return { code: 400, erreur: 'action inconnue' };
+    const ajouter = r => { if (require('crypto').createHash('sha256').update(r.donnees).digest('hex') !== r.sha) return false; revisions.liste.push({ rev: r.rev, sha: r.sha, donnees: r.donnees, tri: q.tri }); revisions.pile.push(revisions.liste.length - 1); return true; };
+    if (q.rev <= q.active.rev) return { code: 400, erreur: 'n° de rév. trop petit' };
+    if (!a && !(q.depart && ajouter(q.depart))) return { code: 400, erreur: 'rév. de départ manquante' };
+    if (!ajouter(q)) return { code: 400, erreur: 'empreinte différente' };
+    revisions.journal.push({ fait: 'publication', tri: q.tri, vers: q.rev });
+    return court(active());
+  }
   function repondre(action, methode, corps, entetes = {}, ip = 'ici') {
     if (action === 'etat') return { code: 200, pret: true, version: reglage.version };
+    if (reglage.version >= 3 && /^revision/.test(action || '')) return revision(action, methode, corps, entetes, ip);
     if (methode !== 'POST') return { code: 405, erreur: 'methode' };
     if (reglage.version >= 2) { const refus = controleMdp(entetes['x-centrage-mdp'], ip); if (refus) return refus; }
     let q; try { q = JSON.parse(corps); } catch (_) { return { code: 400, erreur: 'JSON invalide' }; }
@@ -53,6 +80,6 @@ function fauxNas({ mdp = MDP_TEST, version = 2 } = {}) {
     }
     return { code: 200, maintenant, etapes };
   }
-  return { repondre, missions, reglage };
+  return { repondre, missions, reglage, revisions };
 }
-module.exports = { fauxNas, MDP_TEST };
+module.exports = { fauxNas, MDP_TEST, MAJ_TEST };
