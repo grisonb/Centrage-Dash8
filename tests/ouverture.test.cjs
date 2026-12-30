@@ -55,10 +55,10 @@ const verif = (nom, obtenu, attendu) => {
   const avF = await A.evaluate(() => { const sel = document.querySelector('#indicatif'); for (const o of [...sel.options].reverse()) { sel.value = o.value; sel.dispatchEvent(new Event('change')); if (!document.querySelector('[data-version="Fret"]').classList.contains('off') && !document.querySelector('[data-version="Combi"]').classList.contains('off')) return o.value; } return null; });
   await A.click('[data-version="Fret"]'); await A.fill('#vol', '1'); await A.$eval('#vol', el => el.blur());
   await palette(A, 800);
-  await A.click('#btn-etape'); await A.locator('#et-non').waitFor(); await A.click('#et-non'); await A.waitForTimeout(200);
+  await A.click('#btn-liste'); await A.click('#l-n'); await A.locator('#et-non').waitFor(); await A.click('#et-non'); await A.waitForTimeout(200);
   verif('étape neuve (cabine vide) : version et avion de l\'étape précédente', (await vu(A)).slice(0, 2), ['Fret', avF]);
   await palette(A, 600);
-  await A.click('#btn-etape'); await A.locator('#et-oui').waitFor(); await A.click('#et-oui'); await A.waitForTimeout(200);
+  await A.click('#btn-liste'); await A.click('#l-n'); await A.locator('#et-oui').waitFor(); await A.click('#et-oui'); await A.waitForTimeout(200);
   verif('étape neuve (chargement copié) : même version et avion', (await vu(A)).slice(0, 2), ['Fret', avF]);
   // étape 3 : Combi rempli APRÈS le Fret, puis onglet Pax touché sans rien taper
   await A.click('[data-version="Combi"]'); await palette(A, 450);

@@ -18,6 +18,9 @@ const [mode, d1, d2] = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const SAUF_VOL = process.argv.includes('--sauf-vol'), SAUF_NEZ = process.argv.includes('--sauf-nez');
 // v1.37 (C169) : --sauf-couleurs : seule la couleur des 5 cases carburant / max du jour peut changer (même place, même
 // taille, même texte) ; les pixels sont comparés partout ailleurs.
+// v1.51 (C185 à C187) : --sauf-barre : seuls le contenu de la barre du haut (elle garde sa place et sa taille), la bande
+// invisible et le bouton « Étape suivante » de la fenêtre des étapes peuvent changer.
+const SAUF_BARRE = process.argv.includes('--sauf-barre');
 const SAUF_COUL = process.argv.includes('--sauf-couleurs');
 const PRIVE = path.join(__dirname, '..', 'donnees-privees');
 const dossier = d => { const p = path.resolve(PRIVE, d); if (!p.startsWith(PRIVE)) throw new Error('dossier hors de donnees-privees'); return p; };
@@ -105,6 +108,16 @@ async function comparer(a, b) {
       ga = ga.split('\n').filter(l => !dedans(l)).join('\n'); gb = gb.split('\n').filter(l => !dedans(l)).join('\n');
     }
     let zones = [];
+    if (SAUF_BARRE) {
+      const lignes = [ga, gb].map(t => t.split('\n'));
+      const boite = l => { const m = l.match(/ (-?[\d.]+),(-?[\d.]+),([\d.]+),([\d.]+) /); return m ? m.slice(1).map(Number) : null; };
+      const barre = lignes.map(t => t.find(l => /^HEADER#\.bar /.test(l)));
+      if (!barre[0] || barre[0] !== barre[1]) { ko++; console.log(`KO  ${f} : la barre a changé de place ou de taille :\n      ${barre[0]}\n      ${barre[1]}`); continue; }
+      const hb = boite(barre[0]), dedans = l => { if (/^(DIV#bande-haut|BUTTON#l-n)\./.test(l)) return true; if (/fenetre|#menu/.test(l)) return false; const r = boite(l); return !!r && l !== barre[0] && r[1] + r[3] <= hb[1] + hb[3]; };
+      for (const l of lignes[1]) if (/^BUTTON#l-n\./.test(l)) zones.push(boite(l));
+      zones.push(hb);
+      ga = lignes[0].filter(l => !dedans(l)).join('\n'); gb = lignes[1].filter(l => !dedans(l)).join('\n');
+    }
     if (SAUF_COUL) {
       const boite = /^BUTTON#v-(dl|etape|tow|ldw|zfw)\./;
       zones = gb.split('\n').filter(l => boite.test(l)).map(l => l.match(/ (-?[\d.]+,-?[\d.]+,[\d.]+,[\d.]+) /)[1].split(',').map(Number));

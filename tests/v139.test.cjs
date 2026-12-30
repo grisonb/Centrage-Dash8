@@ -94,7 +94,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
   console.log('\n— étape suivante faite à la main, puis import');
   s.etat.suivi = fauxSuivi([fiche('f1', 1, 'LFAA', 'LFBB')]);
   i = await ouvrir(); await i.fdm('9122030'); await i.lancer(MDP_SUIVI); await i.lignes(); await i.importer();
-  await i.p.evaluate(() => document.querySelector('#btn-liste').click()); await i.p.click('#l-n');
+  await i.p.evaluate(() => document.querySelector('#btn-liste').click()); await i.p.click('#l-n'); await i.p.click('#et-non');
   s.etat.suivi.mettre(fiche('f2', 2, 'LFBB', 'LFCC', { date: '06/03/2030' }));
   await i.lancer(); await i.lignes(); await i.importer();
   verif('nouvelle étape complétée (départ déjà posé, date recopiée corrigée), sans doublon', (await i.etapes()).map(e => e.slice(0, 3)), [['1', 'LFAA-LFBB', '05/03/30'], ['2', 'LFBB-LFCC', '06/03/30']]);

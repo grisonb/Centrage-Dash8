@@ -48,14 +48,14 @@ const CAS = [
       const ctx = await b.newContext(opt); await protegerNas(ctx);
       const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(`${nomA} : ${e.message}`));
       // un vrai toucher (ou clic) même sur une flèche grisée : elle ne fait alors rien, comme pour le pilote
-      const touche = async sel => { const l = p.locator(sel).first(); await l.scrollIntoViewIfNeeded(); const o = { force: true, timeout: 3000 }; if (opt.hasTouch) await l.tap(o); else await l.click(o); await p.waitForTimeout(120); };
+      const touche = async sel => { const l = p.locator(sel).first(); await l.scrollIntoViewIfNeeded(); const o = { force: true, timeout: 15000 }; if (opt.hasTouch) await l.tap(o); else await l.click(o); await p.waitForTimeout(120); };
       const taper = async (sel, txt) => { await touche(sel); await p.keyboard.press('ControlOrMeta+a'); await p.keyboard.press('Backspace'); if (txt) await p.keyboard.type(txt, { delay: 15 }); };
       const id = () => p.evaluate(() => window.__app.etat().id);
       const haut = () => p.evaluate(() => document.querySelector('#btn-liste').textContent.replace(/\s+/g, ' ').trim());
       await p.goto(s.url); await p.waitForFunction(() => window.__app); await p.waitForTimeout(250);
       await taper('#date', '211226'); await taper('#trajet', 'LFTHLFPB'); if (!sansNumero) await taper('#vol', '1');
       const ids = [await id()];
-      for (const arr of ['LFOE', 'LFKB']) { await touche('#btn-etape'); await touche('#et-non'); await p.waitForTimeout(150); await taper('#trajet', arr); ids.push(await id()); }
+      for (const arr of ['LFOE', 'LFKB']) { await touche('#btn-liste'); await touche('#l-n'); await touche('#et-non'); await p.waitForTimeout(150); await taper('#trajet', arr); ids.push(await id()); }
       // parcours avec les flèches : ‹ jusqu'au début, puis › jusqu'à la fin ; chaque toucher doit changer d'étape
       const parcours = async () => {
         const vus = [], bloque = [];

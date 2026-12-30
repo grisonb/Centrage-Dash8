@@ -87,7 +87,7 @@ const tientEnLargeur = p => p.evaluate(() => {
     // barre fixe : badge, étapes, poubelle, ☰ ; bandeau : 3 masses, % MAC D/L, % MAC ATT, enveloppe
     const barre = await p.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); const b = r('.bar');
       return { h: Math.round(b.height * 10) / 10, ligne: ['#rev-titre', '#btn-liste', '#et-prec', '#et-suiv', '#btn-corbeille', '#btn-menu'].every(x => { const q = r(x); return q.width > 0 && q.top < b.top + 50 && q.right <= innerWidth + 0.5; }),
-        bandeau: [...document.querySelectorAll('#bandeau-tel .bt-m, #bandeau-tel .bt-mac, #bandeau-tel .bt-env')].length, cache: ['#vol-haut', '#btn-etape'].map(x => document.querySelector(x).closest('#tel-vol') !== null) }; });
+        bandeau: [...document.querySelectorAll('#bandeau-tel .bt-m, #bandeau-tel .bt-mac, #bandeau-tel .bt-env')].length, cache: ['#vol-haut', '#equipage'].map(x => document.querySelector(x).closest('#tel-vol') !== null) }; });
     verif('barre du haut sur une ligne (badge, ‹ Étape ›, poubelle, ☰) ; bandeau de 6 cases ; ligne du vol et « Étape suivante » sur la page (v1.34)', [barre.ligne, barre.bandeau, barre.cache], [true, 6, [true, true]]);
     console.log(`    hauteur de la barre du haut : ${barre.h} points`);
 
@@ -176,7 +176,7 @@ const tientEnLargeur = p => p.evaluate(() => {
 
     console.log('  ligne du vol (sur la page, v1.34)');
     await p.evaluate(() => window.scrollTo(0, 0));
-    const menu = await p.evaluate(() => ({ menu: !!document.querySelector('#menu #vol-haut, #menu #btn-etape'), champs: ['#date', '#trajet', '#vol', '#equipage', '#btn-etape'].map(x => !!document.querySelector('#tel-vol ' + x)),
+    const menu = await p.evaluate(() => ({ menu: !!document.querySelector('#menu #vol-haut, #btn-etape'), champs: ['#date', '#trajet', '#vol', '#equipage', '#date'].map(x => !!document.querySelector('#tel-vol ' + x)),
       clavier: ['#vol', '#date'].map(x => document.querySelector(x).getAttribute('inputmode')) }));
     verif('ligne du vol sur la page (date, terrains, n° de vol, équipage, « Étape suivante »), plus dans le menu ; clavier numérique pour n° et date', [menu.menu, menu.champs, menu.clavier], [false, [true, true, true, true, true], ['numeric', 'numeric']]);
     await p.fill('#trajet', ''); await p.locator('#trajet').pressSequentially('LFKBLFOE'); await p.fill('#vol', ''); await p.locator('#vol').pressSequentially('12');

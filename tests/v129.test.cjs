@@ -22,7 +22,7 @@ const verif = (nom, obtenu, attendu) => {
   const contour = sel => p.$eval(sel, x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; });
 
   await p.click('#btn-liste');
-  verif('« Nouvelle Étape » sans « + », contour noir fin', await contour('#l-n'), ['Nouvelle Étape', true, 'solid', 'rgb(17, 17, 17)']);
+  verif('« Nouvelle Étape » sans « + », contour noir fin', await contour('#l-n'), ['Étape suivante', true, 'solid', 'rgb(17, 17, 17)']);
   verif('« Insérer une étape ici » inchangé (rond bleu « + »)', await p.$eval('#l-liste [data-inserer]', x => [!!x.querySelector('.plus-rond'), x.textContent.trim()]), [true, '+ Insérer une étape ici']);
   await p.click('#l-f');
 

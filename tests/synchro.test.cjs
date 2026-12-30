@@ -206,7 +206,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await fermerMenu(A);
 
   console.log('— Deuxième étape et suppression');
-  await A.click('#btn-etape'); await A.click('#et-oui');
+  await A.click('#btn-liste'); await A.click('#l-n'); await A.click('#et-oui');
   const id2 = (await etat(A)).id;
   verif('Étape suivante : même mission, pastille orange', [(await etat(A)).fdm, (await etat(A)).sync, await pastille(A)], ['023/2030', undefined, 'orange']);
   await exporter(A);

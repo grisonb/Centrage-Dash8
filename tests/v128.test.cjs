@@ -68,7 +68,7 @@ const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
   vrai('Réinitialiser confirmé : chargement remis à zéro', (await charges(P)) !== avant);
   // 2 étapes : « Supprimer l'étape 2 ? »
   await siege(P, 'siege:2:0');
-  await P.click('#btn-liste'); await P.locator('#l-liste').waitFor(); await P.click('#l-n'); await P.waitForTimeout(150); if (await P.locator('#l-f').count()) await P.click('#l-f');
+  await P.click('#btn-liste'); await P.locator('#l-liste').waitFor(); await P.click('#l-n'); await P.click('#et-non'); await P.waitForTimeout(150); if (await P.locator('#l-f').count()) await P.click('#l-f');
   await siege(P, 'siege:3:0');
   await sauver(P);
   const nEt = async () => (await P.textContent('#btn-liste')).trim();

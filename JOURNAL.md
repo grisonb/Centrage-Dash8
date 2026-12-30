@@ -763,3 +763,15 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   version du NAS est reprise, puis recollée. Mission ici et version du NAS pas encore vue : « Récupérer celle du NAS » ou
   « Garder la mienne » (plus redemandé pour cette version). Sans mot de passe, trigramme ou réseau : on continue, une
   ligne le dit. Aucun changement côté NAS ni côté Fiche.
+
+## 30/12/2026 — version 1.51
+
+- Barre du haut parfois floue sur iPad, appli seule (C185) : bande fixe invisible de 12 points en haut de la page, de la
+  couleur de la barre ; les touchers passent dessous. Page remise en haut après le clavier, une fenêtre, le menu ou la
+  feuille (iPad ; pas sur téléphone, où la page défile). Absente dans la Fiche. À confirmer sur un vrai iPad.
+- « Étape suivante » (C186) : un seul bouton, dans la fenêtre « Étape n/N » (à la place de « Nouvelle Étape »), bleu sur
+  bleu pastel ; mêmes choix : copier, cabine vide, annuler.
+- Nom Mission et N° FDM dans la barre (C187) : mêmes données et mêmes règles que le menu ☰. Dans la barre, une valeur sans
+  « / » est refusée, case en rouge. Dans la Fiche : n° de FDM affiché, pas modifiable (barre et menu). Téléphone : sur la
+  2e ligne de la barre.
+- Après la saisie du n° de vol, le premier toucher sur « Étape n/N » n'est plus perdu.

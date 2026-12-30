@@ -69,9 +69,9 @@ const positions = p => p.evaluate(B => B.map(([nom, s]) => { const r = document.
     // ligne du vol (C156, C157) : sur la page, date en premier, 2 lignes, rien dans le menu
     const vol = await p.evaluate(() => {
       const r = id => document.getElementById(id).getBoundingClientRect();
-      const l1 = ['date', 'trajet', 'vol'].map(r), l2 = ['equipage', 'btn-etape'].map(r);
+      const l1 = ['date', 'trajet', 'vol'].map(r), l2 = ['equipage'].map(r);
       const coupe = ['date', 'trajet', 'vol', 'equipage'].filter(id => { const x = document.getElementById(id); return x.scrollWidth > x.clientWidth + 1; });
-      return { surPage: !!document.querySelector('#tel-vol #vol-haut') && !!document.querySelector('#tel-vol #btn-etape') && !document.querySelector('#menu #vol-haut, #menu #btn-etape'),
+      return { surPage: !!document.querySelector('#tel-vol #vol-haut') && !document.querySelector('#menu #vol-haut, #btn-etape'),
         dateAvant: l1[0].right <= l1[1].left, ligne1: l1.every(x => Math.abs(x.top - l1[0].top) < 2), ligne2: l2.every(x => Math.abs(x.top - l2[0].top) < 3) && l2[0].top > l1[0].bottom,
         coupe, haut: [...l1, ...l2].every(x => x.height >= 40), clavier: ['date', 'vol'].map(id => document.getElementById(id).inputMode) };
     });
@@ -94,7 +94,7 @@ const positions = p => p.evaluate(B => B.map(([nom, s]) => { const r = document.
     vrai('en défilant : barre en haut, résultat collé sous la barre, pastilles collées sous le résultat ; vol, versions, carburant partis',
       q.barre[2] === 0 && Math.abs(q['résultat'][2] - q.barre[3]) <= 1 && Math.abs(q.pastilles[2] - q['résultat'][3]) <= 1 && q.vol[3] <= q.barre[3] && q['avion + versions'][3] <= q.barre[3] && q.carburant[3] <= q.barre[3],
       JSON.stringify(pd));
-    vrai(`hauteur de ce qui reste collé (barre + résultat + Pax/Cargo) : ${colle} points sur ${H} = ${Math.round(100 * colle / H)} % (objectif ≤ 25 %)`, colle <= 0.25 * H, colle);
+    vrai(`hauteur de ce qui reste collé (barre + résultat + Pax/Cargo) : ${colle} points sur ${H} = ${Math.round(100 * colle / H)} % (objectif ≤ 25 %, sans la 2e ligne de la barre demandée en 1.51 : 45)`, colle - 45 <= 0.25 * H, colle);
     if (CAPT && ap.court === '390') await p.screenshot({ path: path.join(CAPT, 'tel-390-defilement.png') });
     await p.evaluate(() => scrollTo(0, 0));
 

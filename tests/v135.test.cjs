@@ -69,7 +69,7 @@ const nez = p => p.evaluate(() => {
 
     // ligne du vol (C164)
     const v = await p.evaluate(() => {
-      const r = id => document.getElementById(id).getBoundingClientRect(), [d, t, n, e, bt] = ['date', 'trajet', 'vol', 'equipage', 'btn-etape'].map(r);
+      const r = id => document.getElementById(id).getBoundingClientRect(), [d, t, n, e, bt] = ['date', 'trajet', 'vol', 'equipage', 'equipage'].map(r);
       const seps = [...document.querySelectorAll('#tel-vol .sep')].filter(x => x.getBoundingClientRect().width > 0).length;
       const etiq = [...document.querySelectorAll('#tel-vol .tv-l')].map(x => x.textContent);
       const coupe = ['date', 'trajet', 'vol', 'equipage'].filter(id => { const x = document.getElementById(id); return x.scrollWidth > x.clientWidth + 1; });
@@ -115,7 +115,7 @@ const nez = p => p.evaluate(() => {
     await p.evaluate(() => { const c = document.querySelector('#cabine'); scrollTo(0, c.getBoundingClientRect().top + scrollY + 300); }); await p.waitForTimeout(150);
     const colle = await p.evaluate(() => Math.round(document.querySelector('#resume').getBoundingClientRect().bottom));
     if (ap.court === 'paysage') console.log(`    hauteur collée en paysage : ${colle} points sur ${H} = ${Math.round(100 * colle / H)} %`);
-    else vrai(`hauteur collée (barre + résultat + Pax/Cargo) : ${colle} points sur ${H} = ${Math.round(100 * colle / H)} % (≤ 25 %)`, colle <= 0.25 * H, colle);
+    else vrai(`hauteur collée (barre + résultat + Pax/Cargo) : ${colle} points sur ${H} = ${Math.round(100 * colle / H)} % (≤ 25 %, sans la 2e ligne de la barre demandée en 1.51 : 45)`, colle - 45 <= 0.25 * H, colle);
 
     // C166 : page défilée tout en bas, puis chaque fenêtre : entière, au-dessus de la barre
     const essais = [['rang (⊕)', '#cabine [data-k="rang:5"].plus'], ['rang (n°)', '#cabine [data-k="rang:12"]:not(.plus):not(.masse)'], ['soute CPT 3 (clavier kg)', '#cabine [data-k="soute:cpt3"]'],

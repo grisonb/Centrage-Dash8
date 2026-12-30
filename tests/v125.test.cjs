@@ -216,7 +216,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   verif('Nouvelle Mission sans modification : fenêtre Nouvelle mission tout de suite', await p.isVisible('#nm-fdm'), true);
   await p.click('#nm-non'); await p.click('#mi-f');
   // Charger Mission avec modification (étape ajoutée) : Sauvegarder
-  await p.click('#btn-etape'); await p.click('#et-non'); await p.waitForTimeout(150);
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non'); await p.waitForTimeout(150);
   const nb = () => p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.centrages')).filter(e => e.mission === 'm-a').length);
   verif('étape ajoutée (Étape suivante) : 4 étapes', await nb(), 4);
   await p.click('#btn-menu'); await p.waitForTimeout(200); await p.click('#m-charger'); await p.waitForTimeout(150);
@@ -225,7 +225,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   verif('Sauvegarder : sauvegarde à 4 étapes, puis la liste des missions', [await p.evaluate(() => JSON.parse(localStorage.getItem('centrage-dash8.sauvegardes'))['m-a'].etapes.length), await p.textContent('#fenetre h2')], [4, 'Charger Mission']);
   await p.click('#mi-f');
   // Ne pas sauvegarder efface l'étape ajoutée depuis la sauvegarde
-  await p.click('#btn-etape'); await p.click('#et-non'); await p.waitForTimeout(150);
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non'); await p.waitForTimeout(150);
   await p.click('#btn-menu'); await p.waitForTimeout(200); await p.click('#m-charger'); await p.click('#sv-non'); await p.waitForTimeout(150);
   verif('Ne pas sauvegarder : l\'étape ajoutée depuis disparaît (4 étapes)', [await nb(), await p.evaluate(() => window.__app.etat().mission)], [4, 'm-a']);
   await p.click('#mi-f');
@@ -259,7 +259,7 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
   await p.click('#btn-liste'); await p.waitForTimeout(200);
   const l = await p.$$eval('#l-liste > *', t => t.map(x => (x.classList.contains('inserer') ? 'insérer' : 'étape')));
   verif('« Insérer une étape ici » avant la 1re et entre les étapes, plus après la dernière', [l[0], l[l.length - 1], l.filter(x => x === 'insérer').length, l.filter(x => x === 'étape').length], ['insérer', 'étape', 4, 4]);
-  verif('« Nouvelle Étape » : contour noir fin (1,5 à 2 px)', await p.$eval('#l-n', x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; }), ['Nouvelle Étape', true, 'solid', 'rgb(17, 17, 17)']);
+  verif('« Nouvelle Étape » : contour noir fin (1,5 à 2 px)', await p.$eval('#l-n', x => { const c = getComputedStyle(x), w = parseFloat(c.borderTopWidth); return [x.textContent, w >= 1.5 && w <= 2, c.borderTopStyle, c.borderTopColor]; }), ['Étape suivante', true, 'solid', 'rgb(17, 17, 17)']);
   await p.click('#l-f');
 
   const VERSION_APPLI = await p.evaluate(async () => (await import('./js/version.js')).VERSION);

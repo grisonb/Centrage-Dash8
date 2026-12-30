@@ -123,7 +123,7 @@ const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.string
     await o.p.click('[data-version="ECA"]'); await o.p.click('#et-prec'); await o.p.click('#et-suiv');
     verif('version changée après l\'import : gardée en revenant sur l\'étape', await o.p.evaluate(() => window.__app.etat().version), 'ECA');
     await o.importer(); verif('… et le réimport y place le PSC', await o.places(), 'av');
-    await o.p.click('#et-prec'); await o.p.click('#btn-etape'); await o.p.click('#et-oui'); verif('Étape suivante avec copie : PSC copiés', await o.places(), 'r1.1A r1.2A');
+    await o.p.click('#et-prec'); await o.p.click('#btn-liste'); await o.p.click('#l-n'); await o.p.click('#et-oui'); verif('Étape suivante avec copie : PSC copiés', await o.places(), 'r1.1A r1.2A');
     o.s.etat.suivi.mettre(fiche('f3', 3, 'LFBB', 'LFDD', { paxBase: '2', pax: '14' })); await o.importer(); verif('… et déplacés (pas en double) par l\'import de cette étape', [await o.places(), await o.p.inputValue('#trajet')], ['av arr', 'LFBB-LFDD']); await o.fin();
   });
   // ---- C174 : changement de version après l'import : PSC replacés tout seuls, hors ligne

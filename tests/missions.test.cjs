@@ -119,7 +119,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // mission A : 2 étapes chargées
   await p.click('#versions [data-version="Pax"]');
   await p.click('[data-k="siege:0:0"]'); await p.click('[data-k="siege:0:1"]'); await p.fill('#trajet', 'LFAA-LFBB'); await p.click('#v-dl'); await pave('3000'); await p.click('#pv-ok');
-  await p.click('#btn-etape'); await p.click('#et-oui');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-oui');
   await p.click('[data-k="siege:3:2"]'); await p.fill('#trajet', 'LFBB-LFCC'); await p.click('#v-dl'); await pave('2500'); await p.click('#pv-ok');
   verif('mission A : 2 étapes', await position(), 'Étape 2 / 2');
   await nouvelle({ fdm: '024' });
@@ -131,8 +131,8 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await fermerMenu();
   // mission B : chargement différent, 3 étapes
   await p.click('[data-k="siege:5:0"]'); await p.click('[data-k="siege:5:1"]'); await p.click('[data-k="siege:5:2"]'); await p.fill('#trajet', 'LFXX-LFYY');
-  await p.click('#btn-etape'); await p.click('#et-non'); await p.click('[data-k="co"]');
-  await p.click('#btn-etape'); await p.click('#et-oui');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non'); await p.click('[data-k="co"]');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-oui');
   verif('mission B : 3 étapes, « Étape n / N » limité à la mission', await position(), 'Étape 3 / 3');
   // FDM déjà pris, tapé dans le menu
   await menu(); await p.locator('#m-fdm').pressSequentially('024'); await p.$eval('#m-fdm', el => el.blur());

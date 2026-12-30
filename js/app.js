@@ -412,8 +412,8 @@ function rendreBandeauTel(c, rouges, hors) {
 // v1.31 (C148) : passage iPad ⇄ téléphone. v1.34 (C156) : la ligne du vol (date, terrains, n° de vol, équipage) et
 // « Étape suivante » sont SUR LA PAGE, dans un bloc à elles en haut (plus dans le menu ☰) ; le bandeau résultat est un
 // bloc de la page, collé sous la barre du haut en défilant (C151, C152, C154 : ordre et blocs collés : app.css).
-// Rien n'est créé ni déplacé sur iPad / PC.
-const PLACE_IPAD = { vol: [$('#vol-haut').parentNode, $('#vol-haut').nextSibling], etape: [$('#btn-etape').parentNode, $('#btn-etape').nextSibling] };
+// Rien n'est créé ni déplacé sur iPad / PC. v1.51 (C186) : « Étape suivante » est dans la fenêtre « Étape n/N ».
+const PLACE_IPAD = { vol: [$('#vol-haut').parentNode, $('#vol-haut').nextSibling] };
 let suiviHauteurs = null;
 function appliquerTel() {
   const t = tel();
@@ -423,7 +423,7 @@ function appliquerTel() {
     sec.id = 'tel-vol'; sec.className = 'card tel-vol';
     // v1.35 (C164) : petites étiquettes au-dessus des cases (téléphone seulement)
     sec.innerHTML = '<span class="tv-l tv-date">Date</span><span class="tv-l tv-trajet">Terrains</span><span class="tv-l tv-vol">N° vol</span><span class="tv-l tv-equipage">Équipage</span>';
-    sec.append($('#vol-haut'), $('#btn-etape'));
+    sec.append($('#vol-haut'));
     $('.card.vol').before(sec);
     $('#equipage').dataset.ph = $('#equipage').placeholder; $('#equipage').placeholder = 'Trigrammes'; // v1.35 (C164)
     const bd = document.createElement('div'); bd.id = 'bandeau-tel'; bd.className = 'bandeau-tel';
@@ -438,7 +438,6 @@ function appliquerTel() {
     hauteurs();
   } else if (!t && $('#tel-vol')) {
     PLACE_IPAD.vol[0].insertBefore($('#vol-haut'), PLACE_IPAD.vol[1]);
-    PLACE_IPAD.etape[0].insertBefore($('#btn-etape'), PLACE_IPAD.etape[1]);
     $('#tel-vol').remove(); $('#bandeau-tel').remove();
     if ($('#equipage').dataset.ph) { $('#equipage').placeholder = $('#equipage').dataset.ph; delete $('#equipage').dataset.ph; }
     if (suiviHauteurs) { suiviHauteurs.disconnect(); suiviHauteurs = null; }
@@ -519,6 +518,15 @@ window.addEventListener('orientationchange', reajusterAvion);
 window.addEventListener('pageshow', reajusterAvion);
 document.addEventListener('visibilitychange', reajusterAvion);
 document.addEventListener('focusout', () => setTimeout(reajusterAvion, 300)); // clavier refermé
+// v1.51 (C185) : iPad : après le clavier ou une fenêtre, la page peut rester décalée de quelques points : remise en haut.
+// Jamais pendant une saisie, ni quand la page défile vraiment (téléphone, petite fenêtre de PC).
+function remettreEnHaut() {
+  const a = document.activeElement;
+  if (tel() || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName)) || excesPage() > 0) return;
+  window.scrollTo(0, 0);
+}
+document.addEventListener('focusout', () => setTimeout(remettreEnHaut, 320));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(remettreEnHaut, 60));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(reajusterAvion);
 
 // Une modification du pilote : l'étape rejoint la mission en cours (n° de FDM du menu) si elle n'en a pas.
@@ -583,6 +591,7 @@ function ouvrir(html, large = false) {
 function fermer() {
   $('#fenetre').hidden = true; $('#voile').hidden = true; $('#fenetre').innerHTML = '';
   $('#fenetre').classList.remove('devant'); $('#voile').classList.remove('devant');
+  remettreEnHaut();
   if (fermer.apres) { const f = fermer.apres; fermer.apres = null; f(); }
 }
 $('#voile').addEventListener('click', fermer);
@@ -913,7 +922,7 @@ function ouvrirFeuille() {
   pdfPret.catch(() => {});
   pdfTout = preparerTout();
 }
-function fermerFeuille() { $('#feuille').hidden = true; $('#f-pages').innerHTML = ''; document.body.classList.remove('sans-defil'); pdfPret = null; pdfTout = null; }
+function fermerFeuille() { $('#feuille').hidden = true; $('#f-pages').innerHTML = ''; document.body.classList.remove('sans-defil'); pdfPret = null; pdfTout = null; remettreEnHaut(); }
 async function partager(pret) {
   try {
     const fichier = await pret;
@@ -958,7 +967,9 @@ function numerotee(t) { return t.length && t.every((x, i) => numero(x) !== null 
 function nEtape(x, t, i) { return numerotee(t) ? numero(x) : i + 1; }
 function rendreEtapes() {
   const t = etapesDuJour(), i = t.findIndex(x => x.id === E.id);
-  $('#btn-liste').textContent = `Étape ${nEtape(E, t, i)} / ${nEtape(t[t.length - 1], t, t.length - 1)}`;
+  // v1.51 : le texte est changé sans remplacer son nœud : sinon le toucher en cours (qui valide le n° de vol) est perdu
+  const bl = $('#btn-liste'), txt = `Étape ${nEtape(E, t, i)} / ${nEtape(t[t.length - 1], t, t.length - 1)}`;
+  if (bl.firstChild) bl.firstChild.data = txt; else bl.textContent = txt;
   $('#et-prec').disabled = i <= 0; $('#et-suiv').disabled = i >= t.length - 1;
 }
 function allerEtape(sens) {
@@ -1016,15 +1027,15 @@ function supprimerEtape(id) {
 
 // v1.10 (C45, C46) : la liste des centrages est une fenêtre à part, ouverte par le bouton « Étape n / N ».
 // v1.14 (C73, C74, maquette « étapes copie v2 ») : « Étapes de la mission » : copie du chargement d'une autre étape,
-// « ⊕ Insérer une étape ici » avant la 1re, entre deux étapes et à la fin, Ouvrir / Supprimer, Nouvelle Étape, Fermer.
+// « ⊕ Insérer une étape ici » avant la 1re, entre deux étapes et à la fin, Ouvrir / Supprimer, Étape suivante, Fermer.
 let copieDe = null;
 function fenetreListe() {
   copieDe = null;
   const f = ouvrir(`<div class="entete-f"><h2>Étapes de la mission</h2></div><p class="sous-titre" id="l-sous"></p>
 <div id="l-copie"></div><div id="l-liste" class="m-liste etapes-l defile"></div>
-<div class="actions"><button class="act neutre" id="l-n" style="flex:1">Nouvelle Étape</button><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`, 'centree');
+<div class="actions"><button class="act neutre" id="l-n" style="flex:1">Étape suivante</button><button class="act annuler" id="l-f" style="flex:1">Fermer</button></div>`, 'centree');
   f.querySelector('#l-f').onclick = fermer;
-  f.querySelector('#l-n').onclick = () => { const t = etapesDuJour(); fermer(); insererEtape(t.length); toast('Nouvelle étape.'); };
+  f.querySelector('#l-n').onclick = fenetreEtape; // v1.51 (C186) : seul bouton « Étape suivante » (copier, cabine vide, annuler)
   rendreListe();
 }
 function rendreListe() {
@@ -1050,7 +1061,7 @@ function rendreListe() {
     const r = resumeEtape(x), vide = Sync.estVide(x), ici = x.id === E.id;
     const detail = vide ? 'vide' : `${r.pax} pax${r.dl !== null ? ` · D/L ${kg(r.dl)} kg` : ''}`;
     return `<div data-id="${x.id}" class="etape-l${ici ? ' actuelle' : ''}"><b class="n-l">${nE(x, i)}</b><span class="q"><span class="t-l">${echap(x.trajet || 'sans trajet')} · vol ${echap(x.vol || '—')}</span> <span class="d-l">· ${detail}${ici ? ' · <b class="marque ouvert">ouverte</b>' : ''}</span><br><span class="note">${echap(x.date || 'sans date')} · ${echap(x.indicatif)} · ${NOM_VERSION[x.version]}</span></span>`
-      // v1.25 (C132) : plus de « Insérer une étape ici » après la dernière étape (doublon de « Nouvelle Étape »)
+      // v1.25 (C132) : plus de « Insérer une étape ici » après la dernière étape (doublon de « Étape suivante »)
       + `${ici ? '' : `<button class="bt-mi" data-ouvrir="${x.id}">Ouvrir</button>`}<button class="bt-mi rouge" data-suppr="${x.id}"${ici ? ' disabled' : ''}>Supprimer</button></div>` + (i < t.length - 1 ? ins(i + 1) : '');
   }).join('');
   z.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => { const x = Stock.lire(b.dataset.ouvrir); if (x) { sauver(); E = surSaVersion(x); sauver(); } fermer(); rendre(); });
@@ -1089,9 +1100,22 @@ function confirmerCopie(src, nSrc, nDst) {
 // v1.15 (C88) : heures de la synchro à l'heure de Paris
 const heure = s => { try { return new Date(Number(s) * 1000).toLocaleTimeString('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }); } catch (_) { const d = new Date(Number(s) * 1000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; } };
 const heureMs = ms => heure(ms / 1000);
+// v1.51 (C187) : Nom Mission et N° FDM de la barre du haut : les mêmes données que dans le menu ☰
+function rendreMissionHaut() {
+  const mo = M(), n = $('#h-mission'), f = $('#h-fdm'), actif = document.activeElement;
+  if (actif !== n) { n.value = mo.nom || ''; n.dataset.mission = mo.id; }
+  // un n° refusé reste affiché en rouge tant que la mission est la même
+  if (actif !== f && !(f.classList.contains('faux') && f.dataset.mission === mo.id)) { f.value = mo.fdm || ''; f.dataset.mission = mo.id; f.classList.remove('faux'); }
+  for (const el of [n, f]) {
+    const base = tel() ? 16 : 15; el.style.fontSize = '';
+    for (let t = base - 0.5; t >= 12 && el.scrollWidth > el.clientWidth; t -= 0.5) el.style.fontSize = t + 'px';
+    el.title = el.value;
+  }
+}
 function majPastille() {
   const p = $('#pastille-sync'), et = Sync.etatSynchro(M()), autre = !!nouvelleIci();
   p.hidden = !et; p.className = 'pastille-sync' + (et ? ' ' + (autre ? 'orange autre' : et) : '');
+  rendreMissionHaut();
   p.title = autre ? 'Nouvelle version exportée par un autre iPad' : { vert: 'Exporté', orange: 'Modifications non exportées', rouge: 'NAS injoignable ou dernier échange en échec' }[et] || '';
 }
 
@@ -1222,6 +1246,7 @@ async function lancerReprise(v) {
   if (!$('#menu').hidden) rendreMenu();
 }
 function ouvrirMenu() {
+  if (document.activeElement && document.activeElement.closest('#mission-haut')) document.activeElement.blur(); // v1.51 : saisie validée avant
   messageMdp('');
   const r = Sync.reglages();
   deroulerMdp(!r.mdp || !!r.refusMdp);
@@ -1232,6 +1257,7 @@ function ouvrirMenu() {
 function fermerMenu() {
   $('#menu').hidden = true; $('#voile-menu').hidden = true;
   viderSaisieMdp(); changementMdp = false; // un mot de passe tapé sans Valider ne reste pas dans la page
+  remettreEnHaut();
 }
 // ------------------------------------------------------------ v1.15 (C88) : Exporter / Importer
 function debutEchange(texte) {
@@ -1502,7 +1528,7 @@ $('#m-tri').addEventListener('input', ev => {
 });
 // v1.28 (C145) : que des chiffres → n° de FDM mis en forme comme avant ; sinon nom libre (lettres, chiffres, espaces, tiret)
 const tapeFdm = t => /^[\d/\s]*$/.test(t);
-$('#m-fdm').addEventListener('input', ev => {
+for (const champ of ['#m-fdm', '#h-fdm']) $(champ).addEventListener('input', ev => {
   const el = ev.target;
   if (tapeFdm(el.value)) {
     const r = formater('fdm', el.value, el.selectionStart ?? el.value.length, (ev.inputType || '').startsWith('delete'));
@@ -1513,12 +1539,24 @@ $('#m-fdm').addEventListener('input', ev => {
   }
   el.classList.remove('faux');
 });
-$('#m-fdm').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
+for (const champ of ['#m-fdm', '#h-fdm']) $(champ).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
 // fin de la saisie du n° de FDM : complété (023/2026) ; l'étape ouverte et celles du même jour rejoignent la mission
 // (aussi celles rattachées au n° précédent mais jamais envoyées : correction d'une faute de frappe)
 // v1.13 (C69) : c'est le n° de FDM de la MISSION ouverte ; deux missions de l'iPad n'ont jamais le même n°
-function validerFdm() {
-  const el = $('#m-fdm'), mo = M(), avant = mo.fdm || '';
+// v1.51 (C187) : même règle depuis la barre du haut (el = #h-fdm), où une valeur sans « / » est refusée, case en rouge
+function validerFdm(ev) {
+  const el = ev.target, mo = M(), avant = mo.fdm || '', haut = el.id === 'h-fdm';
+  if (el.readOnly) return;
+  if (haut) {
+    if (el.dataset.mission !== mo.id) { setTimeout(rendreMissionHaut); return; } // la mission a changé pendant la saisie
+    const v = el.value.trim();
+    if (v && v !== avant && !(tapeFdm(v) && completerFdm(v).includes('/'))) {
+      if (!el.classList.contains('faux')) toast('N° de FDM refusé : il doit contenir « / » (exemple : 023/2026).', 5000);
+      el.classList.add('faux');
+      return;
+    }
+    el.classList.remove('faux');
+  }
   const f = tapeFdm(el.value) ? completerFdm(el.value) : el.value.replace(/\s+/g, ' ').trim();
   if (f === avant || (avant && Sync.memePartage(avant, f))) { el.value = avant; return; } // même nom aux majuscules près : rien ne change
   if (f && !Sync.partageValide(f)) {
@@ -1710,18 +1748,19 @@ function avantDeQuitter(suite) {
 $('#m-nouvelle').addEventListener('click', () => avantDeQuitter(fenetreNouvelleMission));
 $('#m-sauver').addEventListener('click', () => sauvegarderMission());
 $('#m-charger').addEventListener('click', () => avantDeQuitter(fenetreMissions));
-$('#m-fdm').addEventListener('change', validerFdm);
+for (const champ of ['#m-fdm', '#h-fdm']) $(champ).addEventListener('change', validerFdm);
 // v1.28 (C142) : nom de la mission tapé directement ; validé en quittant la case ou par Entrée ; même effet que « Renommer »
-function validerNomMission() {
-  const el = $('#m-mission'), mo = M(), nom = el.value.replace(/\s+/g, ' ').trim();
+function validerNomMission(ev) {
+  const el = ev.target, mo = M(), nom = el.value.replace(/\s+/g, ' ').trim();
+  if (el.id === 'h-mission' && el.dataset.mission !== mo.id) { setTimeout(rendreMissionHaut); return; } // v1.51
   if (nom === (mo.nom || '')) { el.value = nom; return; }
   renommerMission(mo.id, nom);
   rendreMenu(); majPastille();
 }
-$('#m-mission').addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
-$('#m-mission').addEventListener('change', validerNomMission);
-$('#m-mission').addEventListener('blur', validerNomMission);
-$('#m-fdm').addEventListener('blur', validerFdm);
+for (const champ of ['#m-mission', '#h-mission']) $(champ).addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); } });
+for (const champ of ['#m-mission', '#h-mission']) for (const t of ['change', 'blur']) $(champ).addEventListener(t, validerNomMission);
+for (const champ of ['#m-fdm', '#h-fdm']) $(champ).addEventListener('blur', validerFdm);
+window.addEventListener('resize', () => rendreMissionHaut());
 // v1.9 (C41) : mot de passe de l'équipe, tapé une fois et gardé sur l'iPad (jamais affiché ailleurs, jamais envoyé
 // dans une adresse) ; œil pour vérifier ce qui est tapé ; « Oublier sur cet iPad » l'efface.
 // v1.10 (C44, C51) : plus de petits textes gris ; le rappel « au moins 10 caractères » est seulement dans le message d'erreur
@@ -2047,7 +2086,6 @@ document.querySelectorAll('button.v').forEach(b => b.addEventListener('click', (
     remettre: 'Max structural', surRemettre: () => changer(() => { if (E.maxJour[E.version]) delete E.maxJour[E.version][ch]; }),
   });
 }));
-$('#btn-etape').addEventListener('click', fenetreEtape);
 $('#btn-feuille').addEventListener('click', ouvrirFeuille);
 $('#f-fermer').addEventListener('click', fermerFeuille);
 $('#f-partager').addEventListener('click', choisirPartage);
@@ -2210,6 +2248,8 @@ if (INTEGRE) {
   // v1.46 (C180) : entre la poubelle et ☰, comme le bouton « W&B » de la Fiche
   $('#btn-corbeille').insertAdjacentHTML('afterend', '<button id="btn-fiche" class="btn2 btn-fiche" type="button" aria-label="Sauvegarder et revenir à la Fiche">Fiche</button>');
   $('#btn-fiche').addEventListener('click', retourFiche);
+  // v1.51 (C187) : le n° de FDM vient de la Fiche : affiché, pas modifiable (barre et menu)
+  for (const champ of ['#h-fdm', '#m-fdm']) { $(champ).readOnly = true; $(champ).tabIndex = -1; }
 }
 
 // ------------------------------------------------------------ démarrage

@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div class="bande-haut" id="bande-haut" aria-hidden="true"></div>
 <header class="bar">
   <span class="t"><span class="rev" id="rev-titre"></span></span>
   <span class="vol-haut" id="vol-haut">
@@ -26,8 +27,11 @@
     <span class="sep">· vol</span><input id="vol" class="yv2 court" placeholder="n°" aria-label="Numéro de vol" maxlength="3" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next">
     <span class="sep">·</span><input id="equipage" class="yv2 equipage" placeholder="Équipage" aria-label="Équipage" maxlength="15" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
   </span>
+  <span class="mission-haut" id="mission-haut">
+    <input id="h-mission" class="yv2" maxlength="40" placeholder="Nom Mission" aria-label="Nom de la mission" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <input id="h-fdm" class="yv2" maxlength="30" placeholder="N° FDM" aria-label="N° de FDM" inputmode="numeric" pattern="[0-9]*" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+  </span>
   <span class="etapes" id="etapes"><button class="fl" id="et-prec" aria-label="Étape précédente">‹</button><button class="et-txt" id="btn-liste">Étape 1 / 1</button><button class="fl" id="et-suiv" aria-label="Étape suivante">›</button></span>
-  <button id="btn-etape" class="btn2">Étape suivante</button>
   <button id="btn-corbeille" class="btn2 corbeille" aria-label="Effacer" title="Effacer"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><g fill="none" stroke="#c4161c" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></g></svg></button>
   <button id="btn-menu" class="btn2 btn-menu" aria-label="Menu" title="Menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g stroke="#0b4f8a" stroke-width="2.4" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></g></svg><span id="pastille-sync" class="pastille-sync" hidden></span></button>
 </header>

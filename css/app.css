@@ -30,8 +30,18 @@ input, select { font: inherit; }
 .chip.off { background: #fff; color: #a8b1bc; border-color: #b9c4d0; border-style: dashed; } /* v1.10 (C55) : disponibles en gris, indisponibles en blanc pointillé */
 .btn { padding: 8px 12px; border-radius: 8px; background: #0b4f8a; color: #fff; font-weight: 700; border: 0; white-space: nowrap; }
 .btn2 { padding: 7px 10px; border-radius: 8px; background: #fff; border: 1px solid #0b4f8a; color: #0b4f8a; font-weight: 600; white-space: nowrap; }
-/* barre du haut (v1.6) : étapes centrées dans l'espace libre ; « Étape suivante » puis la poubelle à droite */
-.bar .etapes { margin: 0 auto; }
+/* barre du haut (v1.51, C187) : Nom Mission et N° FDM après l'équipage ; étapes à droite, juste avant la poubelle */
+.bar .etapes { margin: 0 0 0 auto; flex: 0 0 auto; }
+.mission-haut { display: flex; align-items: center; gap: 5px; flex: 1 1 0; min-width: 0; margin: 0 6px; }
+.mission-haut .yv2 { box-sizing: border-box; min-width: 0; text-overflow: ellipsis; }
+#h-mission { flex: 1 1 0; width: 0; max-width: 300px; }
+#h-fdm { flex: 0 0 auto; width: 82px; padding-left: 3px; padding-right: 3px; text-align: center; }
+#h-fdm:read-only, #m-fdm:read-only { background: #eef1f5; border-color: #c4cdd8; color: #3c4a5c; }
+/* v1.51 (C185) : bande fixe invisible en haut, toujours reconnue par iPadOS comme une barre pleine de la couleur de la
+   barre (le fond n'est peint que derrière du texte, et il n'y en a pas) : rien à voir, et les touchers passent dessous */
+.bande-haut { position: fixed; top: 0; left: 0; right: 0; height: 12px; z-index: 100; pointer-events: none; background-color: #e3e8ee; -webkit-background-clip: text; background-clip: text; }
+html.integre .bande-haut { display: none; }
+@media print { .bande-haut { display: none; } }
 #btn-corbeille { margin-left: 14px; }
 /* v1.8 : trajet, vol, date, équipage dans la barre du haut ; bouton ☰ tout à droite avec la pastille de synchro */
 .vol-haut { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; }
@@ -634,8 +644,9 @@ table.t .rose { background: #ff99cc; color: #800080; }
 #rg .cadre-kp .kp { grid-template-columns: repeat(6, 56px); }
 #rg .cadre-kp .kp button { width: 56px; }
 
-/* C132, C146 : « Nouvelle Étape » et « Nouvelle Mission » avec un contour noir fin */
+/* C132, C146 : « Étape suivante » (fenêtre des étapes) et « Nouvelle Mission » avec un contour noir fin */
 #l-n, #mi-n { border: 1.75px solid #111; }
+#l-n { background: #dbeafe; color: #0b4f8a; } /* v1.51 (C186) : bleu de « Insérer une étape ici » sur bleu pastel */
 /* C130, C131 : menu un peu plus haut (bandeaux, 3 boutons) : espaces entre sections resserrés (18 → 12 px) ; jamais de
    contenu tassé (s'il manque de la place, le menu défile) */
 .m-sec { margin-top: 12px; }
@@ -745,7 +756,6 @@ html.tel #sec-vol-tel h4 { margin-top: 0; border-top: 0; padding-top: 0; }
 html.tel .tel-vol { display: flex; flex-direction: column; gap: 10px; }
 html.tel .tel-vol .vol-haut { display: flex; flex-wrap: wrap; gap: 8px 6px; }
 html.tel .tel-vol .yv2 { height: 42px; font-size: 18px; }
-html.tel #btn-etape { min-height: 44px; font-size: 16px; }
 html.tel .menu .btn2, html.tel .menu .btn, html.tel .menu .act { min-height: 42px; }
 html.tel .m-doc .btn2 { min-height: 46px; }
 /* fenêtres : toute la largeur de l'écran (6 points de chaque côté), défilent à l'intérieur si besoin */
@@ -813,7 +823,6 @@ html.tel #tel-vol .yv2 { height: 42px; font-size: 18px; min-width: 0; }
 html.tel #tel-vol #trajet { justify-self: start; max-width: 100%; }
 html.tel #tel-vol .sep:nth-of-type(3) { display: none; }   /* « · » devant l'équipage : l'équipage commence la 2e ligne */
 html.tel #tel-vol #equipage { grid-column: 1 / 4; width: 100% !important; box-sizing: border-box; }
-html.tel #tel-vol #btn-etape { grid-column: 4 / -1; min-height: 44px; margin: 0; padding: 0 10px; white-space: nowrap; font-size: 15px; }
 /* 3. avion à gauche sur 2 lignes, 7 versions en grille 4 × 2, cases toutes de la même taille (C155) */
 html.tel .ligne-vol .sel { order: 2; grid-column: 1; width: 84px; height: 89px; margin: 0 0 0 6px; }
 html.tel .ligne-vol .sel-txt { align-items: center; padding-top: 0; padding-bottom: 14px; }
@@ -855,7 +864,6 @@ html.tel #tel-vol { display: flex; flex-wrap: wrap; align-items: center; gap: 8p
 html.tel #tel-vol::after { content: ''; flex: 0 0 100%; height: 0; order: 1; }
 html.tel #tel-vol .vol-haut > * { flex: none; order: 0; }
 html.tel #tel-vol #equipage { order: 2; flex: 1 1 0; width: auto !important; min-width: 0; }
-html.tel #tel-vol #btn-etape { order: 2; flex: none; }
 html.tel #tel-vol { flex-direction: row; }
 /* barre du haut sur une ligne même avec des n° de vol à 3 chiffres (« Étape 123 / 125 ») */
 html.tel .etapes .et-txt { font-size: 14px; padding: 0 5px; letter-spacing: -.01em; }
@@ -885,11 +893,22 @@ html.tel #tel-vol .tv-l { font-size: 11.5px; font-weight: 700; color: #56657a; p
 html.tel #tel-vol .tv-date { grid-area: 1 / 1; } html.tel #tel-vol .tv-trajet { grid-area: 1 / 2 / 2 / 4; } html.tel #tel-vol .tv-vol { grid-area: 1 / 4; }
 html.tel #tel-vol .tv-equipage { grid-area: 3 / 1 / 4 / 3; padding-top: 4px; }
 html.tel #tel-vol #date { grid-area: 2 / 1; } html.tel #tel-vol #trajet { grid-area: 2 / 2 / 3 / 4; } html.tel #tel-vol #vol { grid-area: 2 / 4; }
-html.tel #tel-vol #equipage { grid-area: 4 / 1 / 5 / 3; } html.tel #tel-vol #btn-etape { grid-area: 4 / 3 / 5 / 5; }
-html.tel #tel-vol .yv2, html.tel #tel-vol #btn-etape { width: 100% !important; min-width: 0; height: 100%; box-sizing: border-box; margin: 0; justify-self: stretch; }
+html.tel #tel-vol #equipage { grid-area: 4 / 1 / 5 / 5; }
+html.tel #tel-vol .yv2 { width: 100% !important; min-width: 0; height: 100%; box-sizing: border-box; margin: 0; justify-self: stretch; }
 html.tel #tel-vol #date, html.tel #tel-vol #trajet, html.tel #tel-vol #vol { text-align: center; padding-left: 2px; padding-right: 2px; }
 html.tel #tel-vol #equipage { padding-left: 10px; text-align: left; }
-html.tel #tel-vol #btn-etape { padding: 0 4px; white-space: nowrap; font-size: 15px; }
+/* v1.51 (C187) : téléphone : Nom Mission et N° FDM sur la 2e ligne de la barre */
+/* iPad 1080 : tout sur une ligne, place maximum pour le nom de la mission */
+@media (max-width: 1100px) {
+  html:not(.tel) .mission-haut { margin: 0 2px; gap: 4px; } html:not(.tel) #h-mission { padding-left: 4px; padding-right: 4px; } html:not(.tel) #h-fdm { width: 78px; }
+  html:not(.tel) .bar .etapes .fl { width: 30px; } html:not(.tel) #btn-corbeille { margin-left: 8px; }
+}
+html.tel .bar .etapes { flex: 0 1 auto; }
+@media (max-width: 349px) { html.tel .etapes .fl { width: 26px; } html.tel #btn-corbeille, html.tel .btn2.btn-menu { width: 36px; } } /* « Étape 88 / 88 » : toujours sur une ligne */
+html.tel .mission-haut { order: 5; flex: 1 0 100%; margin: 0; gap: 6px; }
+html.tel .mission-haut .yv2 { height: 40px; font-size: 16px; }
+html.tel #h-mission { max-width: none; }
+html.tel #h-fdm { width: 100px; }
 
 /* v1.37 (C169) : une couleur de fond par case : carburant turquoise, max Décollage vert, Atterrissage bleu, Sans Carburant
    violet (mêmes familles de couleurs que D/L, ATT et ZFW du graphique). Case rouge (dépassement) ou jaune clignotante
@@ -963,7 +982,7 @@ html.tel #cabine, html.tel #indispo, html.tel .main .k { touch-action: pan-y; }
 .btn2.btn-fiche { height: 34px; padding: 0 9px; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
   color: #f2c94c; background: #0b2a8a; border: 1.5px solid #0b2a8a; font-size: 16px; font-weight: 800; }
 html.integre .bar { min-height: 42px; padding-top: 3px; padding-bottom: 3px; }
-html.integre .bar .t, html.integre #btn-etape { display: none; }
+html.integre .bar .t { display: none; }
 html.integre.tel .btn-fiche { height: 40px; font-size: 14px; font-weight: 700; padding: 0 6px; }
 html.integre.tel .bar .etapes { margin: 0 auto; }
 @media (max-width: 349px) { html.integre.tel .etapes .fl { width: 26px; } html.integre.tel #btn-corbeille, html.integre.tel .btn2.btn-menu { width: 36px; } html.integre.tel .btn-fiche { padding: 0 3px; } }

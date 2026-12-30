@@ -42,7 +42,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   verif('10 indicatifs MILAN 73 à 80', await p.$$eval('#indicatif option', o => o.map(x => x.value)), ['MILAN 73', 'MILAN 74', 'MILAN 75', 'MILAN 76', 'MILAN 77', 'MILAN 78', 'MILAN 79', 'MILAN 80']);
   verif('C39 liste des avions affichée « M73 » à « M80 » (v1.20 : + immatriculation et MR / MRE)', await p.$$eval('#indicatif option', o => o.map(x => x.textContent.split(' · ')[0])), ['M73', 'M74', 'M75', 'M76', 'M77', 'M78', 'M79', 'M80']);
   const PHRASE = 'Outil personnel de vérification, basé sur le tableur Rév. 34. Ne remplace pas le document officiel sans accord de la compagnie.';
-  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.50 · Rév. 34');
+  verif('titre : version et révision du tableur', await p.textContent('#rev-titre'), 'v1.51 · Rév. 34');
   vrai('C31 phrase d\'avertissement supprimée en bas', (await p.locator('#apropos, footer').count()) === 0 && !(await p.textContent('body')).includes('Outil personnel'));
   verif('C24 plus de bouton ⓘ « À propos »', await p.locator('#btn-apropos').count(), 0);
   verif('icônes déclarées', await p.$$eval('link[rel="apple-touch-icon"], link[rel="icon"]', l => l.map(x => x.getAttribute('href')).sort()),
@@ -216,7 +216,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
 
   // ---------------------------------------------------------------- enveloppe
   console.log('— Enveloppe');
-  await p.click('#btn-liste'); await p.click('#l-n');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non');
   await p.click('[data-k="soute:cpt3"]'); await pave('1000'); await p.click('#pv-ok');
   await p.click('[data-k="soute:cpt4"]'); await pave('454'); await p.click('#pv-ok');
   await p.click('#v-dl'); await pave('500'); await p.click('#pv-ok');
@@ -232,13 +232,13 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   const id1 = (await etat()).id;
   const avE = await etat();
   // C21 : la fenêtre « Étape suivante » et ses 3 boutons
-  await p.click('#btn-etape');
+  await p.click('#btn-liste'); await p.click('#l-n');
   verif('C21 question', (await p.textContent('#fenetre')).includes('Copier le chargement de l\'étape précédente ?'), true);
   verif('C21 trois boutons', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Oui, copier', 'Non, cabine vide', 'Annuler']);
   verif('C21 Annuler sur fond rouge', await p.$eval('#et-annuler', b => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]), ['rgb(211, 47, 47)', 'rgb(255, 255, 255)']);
   await p.click('#et-annuler');
   verif('C21 Annuler : rien ne change', JSON.stringify(await etat()), JSON.stringify(avE));
-  await p.click('#btn-etape'); await p.click('#et-non');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non');
   e = await etat();
   verif('C21 Non : cabine vide', Object.values(e.charges).flatMap(Object.keys).length, 0);
   verif('C21 Non : trajet, vol + 1, gardés', [e.trajet, e.vol, e.date, e.equipage, JSON.stringify(e.maxJour), e.indicatif, e.version, e.carbu.dl],
@@ -248,7 +248,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('#btn-liste'); await p.click(`#l-liste [data-ouvrir="${id1}"]`);
   const sansDate = x => JSON.stringify({ ...x, modifie: 0 });
   verif('C21 étape précédente intacte', sansDate(await etat()), sansDate(avE));
-  await p.click('#btn-etape'); await p.click('#et-oui');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-oui');
   e = await etat();
   vrai('nouvelle copie (Oui, copier)', e.id !== id1 && e.charges.Pax.O101 === 1000 && JSON.stringify(e.charges) === JSON.stringify(avE.charges));
   // v1.14 (C74) : « Étape suivante » ajoute à la fin : le n° 13 existe déjà (étape créée par « Non ») → 14
@@ -296,7 +296,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-k="rang:0"]'); await p.click('#fenetre [data-a="2"]'); await p.click('#rg-ok');
   await p.click('[data-champ="zfw"]'); await pave('25000'); await p.click('#pv-ok');
   const av0 = await etat();
-  vrai('corbeille juste avant ☰, tout à droite (C33, C37)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'btn-etape' && document.querySelector('#btn-corbeille').nextElementSibling.id === 'btn-menu' && !document.querySelector('#btn-menu').nextElementSibling));
+  vrai('corbeille juste avant ☰, tout à droite (C33, C37)', await p.evaluate(() => document.querySelector('#btn-corbeille').previousElementSibling.id === 'etapes' && document.querySelector('#btn-corbeille').nextElementSibling.id === 'btn-menu' && !document.querySelector('#btn-menu').nextElementSibling));
   await p.click('#btn-corbeille');
   // v1.15 (C83) : « Réinitialiser Chargement », « Supprimer cette Étape », « Supprimer toutes les Étapes », Annuler
   verif('C83 3 choix + Annuler', await p.$$eval('#fenetre .choix-corbeille button', t => t.map(x => x.querySelector('b')?.textContent || x.textContent)), ['Réinitialiser Chargement', 'Supprimer cette Étape', 'Effacer toutes les Étapes', 'Annuler']); // v1.27 (C138) : « Effacer »
@@ -479,7 +479,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // C23 : tous les Fermer / Annuler en rouge
   await p.click('[data-k="soute:cpt3"]'); verif('C23 Annuler du pavé en rouge', await rouge('#pv-a'), ROUGE); await p.click('#pv-a');
   await p.click('#btn-corbeille'); verif('C23 Annuler de la corbeille en rouge', await rouge('#cb-annuler'), ROUGE); await p.click('#cb-annuler');
-  await p.click('#btn-etape'); verif('C23 Annuler de l\'étape suivante en rouge', await rouge('#et-annuler'), ROUGE); await p.click('#et-annuler');
+  await p.click('#btn-liste'); await p.click('#l-n'); verif('C23 Annuler de l\'étape suivante en rouge', await rouge('#et-annuler'), ROUGE); await p.click('#et-annuler');
   await p.click('[data-k="rang:0"]'); verif('C23 Annuler du rang en rouge', await rouge('#rg-a'), ROUGE); await p.click('#rg-a');
   vrai('C23 aucun bouton Fermer/Annuler gris dans le code de l\'écran', await p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /^(Fermer|Annuler)$/.test(b.textContent.trim())).every(b => b.classList.contains('annuler'))));
 
@@ -520,10 +520,10 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await uneLigne('ABE (retardant)');
   await p.click('#versions [data-version="Pax"]');
   // C33 : ordre de la barre du haut
-  verif('C33/C37 ordre de la barre : badge, vol, étapes, étape suivante, poubelle, ☰', await p.$$eval('.bar > *', t => t.map(x => x.id || x.className)), ['t', 'vol-haut', 'etapes', 'btn-etape', 'btn-corbeille', 'btn-menu']);
-  const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#vol-haut').right, et: R('#etapes'), suiv: R('#btn-etape'), corb: R('#btn-corbeille'), menu: R('#btn-menu'), vue: innerWidth }; });
-  vrai('C33 « Étape n / N » centré entre l\'équipage et « Étape suivante »', Math.abs((g.et.left - g.abe) - (g.suiv.left - g.et.right)) <= 2, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.suiv.left - g.et.right)}`);
-  vrai('C37 ☰ tout à droite, poubelle juste avant', g.menu.right >= g.vue - 14 && g.corb.left - g.suiv.right >= 12 && g.menu.left >= g.corb.right, `${Math.round(g.corb.left - g.suiv.right)} px`);
+  verif('C33/C37 ordre de la barre : badge, vol, mission et FDM (1.51), étapes, poubelle, ☰', await p.$$eval('.bar > *', t => t.map(x => x.id || x.className)), ['t', 'vol-haut', 'mission-haut', 'etapes', 'btn-corbeille', 'btn-menu']);
+  const g = await p.evaluate(() => { const R = s => document.querySelector(s).getBoundingClientRect(); return { abe: R('#mission-haut').right, et: R('#etapes'), corb: R('#btn-corbeille'), menu: R('#btn-menu'), vue: innerWidth }; });
+  vrai('C187 « Étape n / N » après le n° de FDM, juste avant la poubelle', g.et.left >= g.abe && g.corb.left - g.et.right <= 24, `${Math.round(g.et.left - g.abe)} / ${Math.round(g.corb.left - g.et.right)}`);
+  vrai('C37 ☰ tout à droite, poubelle juste avant', g.menu.right >= g.vue - 14 && g.corb.left - g.et.right >= 12 && g.menu.left >= g.corb.right, `${Math.round(g.corb.left - g.et.right)} px`);
   await p.setViewportSize({ width: 1180, height: 820 });
 
   // ---------------------------------------------------------------- v1.7 : C34 à C36
@@ -601,11 +601,11 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   // ---------------------------------------------------------------- v1.10 : C44 à C55
   console.log('— Version 1.10');
   const styleDe = (sel, props) => p.$eval(sel, (x, props) => { const c = getComputedStyle(x); return props.map(k => c[k]); }, props);
-  verif('C46 « Étape n/N » : vrai bouton (cadre bleu arrondi comme « Étape suivante », sans pointillés)', await styleDe('#btn-liste', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'textDecorationLine']), [...(await styleDe('#btn-etape', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius'])), 'none']);
+  verif('C46 « Étape n/N » : vrai bouton (cadre bleu arrondi comme les boutons de la barre, sans pointillés)', await styleDe('#btn-liste', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius', 'textDecorationLine']), [...(await styleDe('#btn-menu', ['borderTopStyle', 'borderTopColor', 'borderTopLeftRadius'])), 'none']);
   vrai('C46 bouton entre les deux flèches', await p.$$eval('#etapes > *', t => t.map(x => x.id).join()) === 'et-prec,btn-liste,et-suiv');
   await p.click('#btn-liste');
   verif('C46 le toucher ouvre UNIQUEMENT la liste (pas le menu ☰)', [await p.locator('#fenetre').isVisible(), await p.locator('#menu').isVisible(), await p.textContent('#fenetre h2')], [true, false, 'Étapes de la mission']);
-  vrai('C46 liste : Ouvrir / Supprimer / Nouvelle Étape, Fermer rouge', await p.locator('#l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
+  vrai('C46 liste : Ouvrir / Supprimer / Étape suivante, Fermer rouge', await p.locator('#l-n').count() === 1 && await p.locator('#l-liste [data-suppr]').count() >= 1 && JSON.stringify(await rouge('#l-f')) === JSON.stringify(ROUGE));
   await capture('17-v110-liste');
   await p.click('#l-f');
   vrai('C46 Fermer ferme la liste', await p.locator('#fenetre').isHidden());
@@ -660,7 +660,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('C49/C62 avec des kg : dans l\'allée seulement le n°, toujours centré (± 1,2 pt)', bloc.textes === 1 && Math.abs(bloc.num - bloc.milieu) <= 1.2, JSON.stringify(bloc));
   await capture('19-v110-cabine');
   await p.click('[data-k="rang:5"]'); await p.click('#fenetre [data-mode="cargo"]'); await p.click('#fenetre .kp button[data-t="C"]'); await p.click('#rg-ok');
-  vrai('version 1.50 vue plus récente que 1.49, 1.48, 1.47, 1.46, 1.45, 1.44, 1.43, 1.42, 1.41, 1.40, 1.39, 1.38, 1.37, 1.36, 1.35, 1.34, 1.33, 1.32, 1.31, 1.30, 1.29, 1.28, 1.27, 1.26, 1.25, 1.24, 1.23, 1.22, 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.50' && plus(VERSION, '1.49') && plus(VERSION, '1.48') && plus(VERSION, '1.47') && plus(VERSION, '1.46') && plus(VERSION, '1.45') && plus(VERSION, '1.44') && plus(VERSION, '1.43') && plus(VERSION, '1.42') && plus(VERSION, '1.41') && plus(VERSION, '1.40') && plus(VERSION, '1.39') && plus(VERSION, '1.38') && plus(VERSION, '1.37') && plus(VERSION, '1.36') && plus(VERSION, '1.35') && plus(VERSION, '1.34') && plus(VERSION, '1.33') && plus(VERSION, '1.32') && plus(VERSION, '1.31') && plus(VERSION, '1.30') && plus(VERSION, '1.29') && plus(VERSION, '1.28') && plus(VERSION, '1.27') && plus(VERSION, '1.26') && plus(VERSION, '1.25') && plus(VERSION, '1.24') && plus(VERSION, '1.23') && plus(VERSION, '1.22') && plus(VERSION, '1.21') && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
+  vrai('version 1.51 vue plus récente que 1.50, 1.49, 1.48, 1.47, 1.46, 1.45, 1.44, 1.43, 1.42, 1.41, 1.40, 1.39, 1.38, 1.37, 1.36, 1.35, 1.34, 1.33, 1.32, 1.31, 1.30, 1.29, 1.28, 1.27, 1.26, 1.25, 1.24, 1.23, 1.22, 1.21, 1.20, 1.19, 1.18, 1.17, 1.16, 1.15, 1.14, 1.13, 1.12, 1.11, 1.10 et 1.9 (comparaison des numéros, pas du texte)', await p.evaluate(async () => { const { VERSION } = await import('./js/version.js'); const n = v => v.split('.').map(Number); const plus = (x, y) => { const [a, b] = [n(x), n(y)]; return a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]); }; return VERSION === '1.51' && plus(VERSION, '1.50') && plus(VERSION, '1.49') && plus(VERSION, '1.48') && plus(VERSION, '1.47') && plus(VERSION, '1.46') && plus(VERSION, '1.45') && plus(VERSION, '1.44') && plus(VERSION, '1.43') && plus(VERSION, '1.42') && plus(VERSION, '1.41') && plus(VERSION, '1.40') && plus(VERSION, '1.39') && plus(VERSION, '1.38') && plus(VERSION, '1.37') && plus(VERSION, '1.36') && plus(VERSION, '1.35') && plus(VERSION, '1.34') && plus(VERSION, '1.33') && plus(VERSION, '1.32') && plus(VERSION, '1.31') && plus(VERSION, '1.30') && plus(VERSION, '1.29') && plus(VERSION, '1.28') && plus(VERSION, '1.27') && plus(VERSION, '1.26') && plus(VERSION, '1.25') && plus(VERSION, '1.24') && plus(VERSION, '1.23') && plus(VERSION, '1.22') && plus(VERSION, '1.21') && plus(VERSION, '1.20') && plus(VERSION, '1.19') && plus(VERSION, '1.18') && plus(VERSION, '1.17') && plus(VERSION, '1.16') && plus(VERSION, '1.15') && plus(VERSION, '1.14') && plus(VERSION, '1.13') && plus(VERSION, '1.12') && plus(VERSION, '1.11') && plus(VERSION, '1.10') && plus(VERSION, '1.9') && !plus('1.9', '1.13') && !plus('1.12', '1.13'); }));
   // ---------------------------------------------------------------- v1.11 : C56 à C60
   console.log('— Version 1.11');
   const R = sel => p.$eval(sel, x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height, cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2 }; });
@@ -700,7 +700,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   for (const j of [0, 1, 2, 3]) z11.push(await zone(`[data-k="siege:5:${j}"]`));
   vrai('C60 zone de toucher = toute la case du siège, plus haute qu\'en 1.10 (v1.10 : 39 / 27 / 30 / 30 pt de haut)', z11.every(z => z[0] >= 33) && z11[0][1] >= 42 && z11[1][1] >= 35 && z11[2][1] >= 35 && z11[3][1] >= 32, z11.map(z => z.join('×')).join(', '));
   // C56 : glisser pour changer d'étape
-  await p.click('#btn-etape'); await p.click('#et-oui'); await p.click('#btn-etape'); await p.click('#et-oui');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-oui'); await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-oui');
   const pos = async () => { const m = (await p.textContent('#btn-liste')).match(/(\d+) \/ (\d+)/); return [+m[1], +m[2]]; };
   const glisser = async (x0, y0, dx, dy = 0, attente = 450) => {
     await p.mouse.move(x0, y0); await p.mouse.down();

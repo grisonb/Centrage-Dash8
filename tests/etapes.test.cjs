@@ -135,8 +135,8 @@ function jeu() {
   e = await etat();
   verif('insérée au milieu : n° 4, les suivantes +1', await ordre(), ['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3']);
   verif('insérée au milieu : charge vide, trajet « ARR- » de la précédente', [Object.keys(e.charges.Pax || {}).length, e.trajet, e.vol], [0, 'LFBB-', '4']);
-  await fenetre(); await p.click('#l-n'); // v1.25 (C132) : plus de ligne « Insérer » à la fin : « Nouvelle Étape » insère à la fin
-  verif('insérée à la fin : n° 7', [await ordre(), (await etat()).trajet, await position()], [['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3', '7:neuve'], 'LFDD-', 'Étape 7 / 7']);
+  await fenetre(); await p.click('#l-n'); await p.click('#et-non'); // v1.51 (C186) : « Étape suivante » (avec question) ; v1.25 (C132) : plus de ligne « Insérer » à la fin : ce bouton insère à la fin
+  verif('insérée à la fin : n° 7', [await ordre(), (await etat()).trajet, await position()], [['2:neuve', '3:e-1', '4:neuve', '5:e-2', '6:e-3', '7:neuve'], '', 'Étape 7 / 7']);
   const envoyer = (await etapes()).filter(x => x.mission === MID && x.id.startsWith('e-')).every(x => x.modifie > 3000);
   vrai('les étapes renumérotées sont enregistrées comme modifiées (elles partiront à la MAJ)', envoyer);
   // suppression : les suivantes −1
@@ -151,7 +151,7 @@ function jeu() {
   verif('« Étape 10 / 12 »', await position(), 'Étape 10 / 12');
   // « Étape suivante » : à la fin, n° suivant
   await charger(jeu(), 'e-2');
-  await p.click('#btn-etape'); await p.click('#et-non');
+  await p.click('#btn-liste'); await p.click('#l-n'); await p.click('#et-non');
   verif('« Étape suivante » : ajoutée à la fin avec le n° qui suit la dernière', [await ordre(), (await etat()).trajet], [['2:e-1', '3:e-2', '4:e-3', '5:neuve'], 'LFCC-']);
 
   console.log('— C75, C76, C77 : fenêtres des missions');
