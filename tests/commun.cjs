@@ -29,6 +29,8 @@ function demarrerServeur() {
     if (!f.startsWith(RACINE) || /donnees-privees|node_modules|[\\/]\.git/.test(f)) { res.writeHead(403); res.end(); return; }
     fs.readFile(f, (err, d) => {
       if (err) { res.writeHead(404); res.end('absent'); return; }
+      // v1.53 : etat.majMasses : l'appli servie avec la mise à jour des masses active (réglage unique de js/version.js)
+      if (etat.majMasses && p === '/js/version.js') d = String(d).replace('MAJ_MASSES = false', 'MAJ_MASSES = true');
       res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
       res.end(d);
     });

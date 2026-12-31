@@ -158,8 +158,8 @@ const NOMS = ['Décollage', 'Atterrissage', 'Sans Carburant'];
 
   console.log('— C130 : titres du menu');
   await p.click('#btn-menu'); await p.waitForTimeout(300);
-  const titres = await p.$$eval('#menu .m-sec h4, #menu .m-deroule', t => t.map(x => { const c = getComputedStyle(x); return [x.innerText.replace(/\s+/g, ' ').trim().split(' (')[0], c.backgroundColor, c.color, c.fontWeight, x.matches('h4') ? c.fontSize : getComputedStyle(x.querySelector('.titre')).fontSize]; }));
-  verif('titres : nouveaux noms', titres.map(x => x[0].replace(/ à saisir.*| enregistré.*| Rév\. .*/, '')), ['FEUILLE DE CENTRAGE', 'MASSE ET CENTRAGE MISSIONS', 'PARTAGE MASSE ET CENTRAGE MISSION', 'HISTORIQUE DE LA MISSION', 'MISE À JOUR DES MASSES', 'MOT DE PASSE ▸'.replace(' ▸', '')].map(x => x));
+  const titres = await p.$$eval('#menu .m-sec:not([hidden]) h4, #menu .m-sec:not([hidden]) .m-deroule', t => t.map(x => { const c = getComputedStyle(x); return [x.innerText.replace(/\s+/g, ' ').trim().split(' (')[0], c.backgroundColor, c.color, c.fontWeight, x.matches('h4') ? c.fontSize : getComputedStyle(x.querySelector('.titre')).fontSize]; }));
+  verif('titres : nouveaux noms', titres.map(x => x[0].replace(/ à saisir.*| enregistré.*| Rév\. .*/, '')), ['FEUILLE DE CENTRAGE', 'MASSE ET CENTRAGE MISSIONS', 'PARTAGE MASSE ET CENTRAGE MISSION', 'HISTORIQUE DE LA MISSION', 'MOT DE PASSE ▸'.replace(' ▸', '')].map(x => x));
   vrai('tous en bandeau bleu marine plein, texte blanc gras 15 px', titres.every(x => x[1] === 'rgb(19, 41, 75)' && x[2] === 'rgb(255, 255, 255)' && Number(x[3]) >= 700 && x[4] === '15px'), JSON.stringify(titres.map(x => x.slice(1))));
   for (const h of [810, 786]) {
     await p.setViewportSize({ width: 1080, height: h }); await p.waitForTimeout(150);

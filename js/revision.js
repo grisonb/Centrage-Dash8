@@ -4,7 +4,7 @@
 import { VALEURS } from './donnees.js';
 import { FEUILLES } from './modele-impression.js';
 import { AVIONS, VERSIONS, FEUILLE_VALEURS } from './moteur.js';
-import { REVISION_TABLEUR, DATE_REVISION_TABLEUR } from './version.js';
+import { REVISION_TABLEUR, DATE_REVISION_TABLEUR, MAJ_MASSES } from './version.js';
 import { ADRESSE_NAS, EN_TETE_MDP } from './synchro.js';
 
 const CLE = 'centrage-dash8.revision', CLE_ANNONCE = 'centrage-dash8.revision-annonce', FORMAT = 1;
@@ -130,7 +130,10 @@ export function annonce() {
 }
 export const annonceVue = () => { try { localStorage.removeItem(CLE_ANNONCE); } catch (_) { /* rien */ } };
 
-try { const t = localStorage.getItem(CLE); if (t) mettreEnPlace(analyser(t)); } catch (_) { /* abîmée : données intégrées */ }
+// v1.53 (C191) : mise à jour coupée : une rév. gardée sur l'appareil est effacée, les données intégrées servent seules
+if (MAJ_MASSES) {
+  try { const t = localStorage.getItem(CLE); if (t) mettreEnPlace(analyser(t)); } catch (_) { /* abîmée : données intégrées */ }
+} else for (const c of [CLE, CLE_ANNONCE]) try { localStorage.removeItem(c); } catch (_) { /* rien */ }
 
 // ---------- différences « ancien → nouveau » ----------
 /** [{ avion, versions: [{ version, lignes: [{ nom, u, de, a }] }] }] : seulement ce qui change. */
@@ -148,6 +151,7 @@ export function differences(nouvelles, anciennes = active.valeurs) {
 // ---------- NAS ----------
 export const MESSAGE_MUET = 'Le NAS ne répond pas';
 async function demander(action, { corps, mdp } = {}) {
+  if (!MAJ_MASSES) throw new ErreurRevision(MESSAGE_MUET); // v1.53 : jamais de demande quand la mise à jour est coupée
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
   try {
     // lecture : simple demande, sans mot de passe ; publication : mot de passe dans l'en-tête HTTPS, jamais dans l'adresse

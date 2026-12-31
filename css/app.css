@@ -992,7 +992,8 @@ html.integre.tel .bar .etapes { margin: 0 auto; }
 .choix-partage .btn:disabled { opacity: .45; }
 .choix-partage .note-mission { margin: 0; } .choix-partage .note-mission[hidden] { display: none; }
 /* v1.52 (C190) : « Mise à jour des masses », juste au-dessus de « Mot de passe » ; tableau ancien → nouveau ; message d'installation */
-.menu #sec-masses + #sec-mdp { margin-top: 0; }
+.menu #sec-masses[hidden] { display: none; } /* v1.53 (C191) : masquée, code gardé ; le menu reprend ses mesures d'avant */
+.menu #sec-masses:not([hidden]) + #sec-mdp { margin-top: 0; }
 #sec-masses .m-ligne { font-size: 17px; margin: 4px 0; }
 .mm-bt { display: block; width: 100%; margin: 8px 0 0; font-size: 17px; }
 .mm-bt:disabled { opacity: .4; }
@@ -1010,5 +1011,5 @@ html.integre.tel .bar .etapes { margin: 0 auto; }
 .mv-installee { font-size: 21px; font-weight: 800; text-align: center; line-height: 1.35; margin: 14px 6px 6px; }
 html.tel .fenetre:has(.mv-installee) { top: 50%; bottom: auto; transform: translateY(-50%); }
 /* une partie de plus dans le menu : « Fermer » reste visible sur iPad, même « Mot de passe » ouvert */
-.m-oublier:has(.lien:disabled) { display: none; }
-html:not(.tel) .menu .m-fermer { padding: 9px 12px; }
+.menu:has(#sec-masses:not([hidden])) .m-oublier:has(.lien:disabled) { display: none; }
+html:not(.tel) .menu:has(#sec-masses:not([hidden])) .m-fermer { padding: 9px 12px; }

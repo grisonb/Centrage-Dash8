@@ -2,6 +2,7 @@
 // revenir à la rév. précédente) et réception automatique de la rév. active par toutes les applis.
 import * as Rev from './revision.js';
 import { trigrammeValide, reglages } from './synchro.js';
+import { MAJ_MASSES } from './version.js';
 
 const $ = s => document.querySelector(s);
 const echap = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -13,6 +14,9 @@ const ecrit = (v, u) => (Rev.estAbsente(v) ? '—' : typeof v === 'number' ? `${
  * libre() : aucune saisie ni fenêtre ouverte ; changee() : la rév. active vient de changer (tout réafficher).
  */
 export function demarrerMasses(outils) {
+  // v1.53 (C191) : coupée : la partie du menu reste masquée (« hidden » dans la page), rien n'écoute, rien n'est demandé
+  if (!MAJ_MASSES) { const rien = () => {}; return { demarrer: rien, ouvrirMenu: rien, fermerMenu: rien, replier: rien }; }
+  $('#sec-masses').hidden = false;
   const { ouvrir, fermer, confirmer, toast, fermerMenu, libre, changee, autreSection } = outils;
   let ouverte = false, occupe = false, precedente = null; // precedente : n° donné par le NAS (null : inconnue)
 

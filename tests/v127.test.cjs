@@ -30,7 +30,7 @@ const etape = (id, version, indicatif, ch, maxJour = {}, o = {}) => ({
   const ipad = async (ip, tri, horloge = false) => {
     const ctx = await nouvelIpad(b, s, ip);
     const p = await ctx.newPage();
-    p.on('pageerror', e => /action=revision due to access control/.test(e.message) || erreurs.push(`${ip} : ${e.message}`)); // v1.52 : WebKit le dit quand un rechargement coupe la demande de rév.
+    p.on('pageerror', e => erreurs.push(`${ip} : ${e.message}`));
     await p.setViewportSize({ width: 1080, height: 810 });
     if (horloge) await p.clock.install();
     await p.goto(s.url); await p.waitForFunction(() => window.__app);

@@ -17,7 +17,7 @@ async function ouvrir(b, options, integre) {
     if (u.href === FAUSSE) return r.fulfill({ contentType: TYPES['.html'], body: `<!DOCTYPE html><meta name=viewport content="width=device-width"><style>body{margin:0}iframe{border:0;width:100vw;height:100vh;display:block}</style><iframe id=wb></iframe><script>window.recus=[];addEventListener('message',e=>recus.push(e.data));document.getElementById('wb').src='${W}?integre=fiche'</script>` });
     const f = path.join(RACINE, u.pathname.replace(/^\/Centrage-Dash8\//, '') || 'index.html');
     if (u.href.startsWith(W) && !/donnees-privees|\.git/.test(f) && fs.existsSync(f)) return r.fulfill({ contentType: TYPES[path.extname(f)] || 'application/octet-stream', body: lire(f) });
-    dehors += /synology/.test(u.hostname) && u.searchParams.get('action') !== 'revision' ? 1 : 0; return r.abort();
+    dehors += /synology/.test(u.hostname) ? 1 : 0; return r.abort();
   });
   const p = await c.newPage(); p.setDefaultTimeout(30000); p.on('pageerror', e => erreurs.push(e.message));
   await p.goto(integre ? FAUSSE : W);

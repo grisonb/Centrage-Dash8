@@ -7,6 +7,7 @@ const { webkit, IPAD, RACINE, demarrerServeur, nouvelIpad } = require('./commun.
 const { MAJ_TEST, MDP_TEST, fauxNas } = require('./faux-nas.cjs');
 const PRIVE = path.join(RACINE, 'donnees-privees', 'essais-c190'), REEL = process.env.TABLEUR || path.join(RACINE, 'donnees-privees', 'rev34.ods');
 const CAPT = process.argv.includes('--captures') ? path.join(RACINE, 'donnees-privees', 'captures-c190') : null; if (CAPT) fs.mkdirSync(CAPT, { recursive: true });
+const VERSION = fs.readFileSync(path.join(RACINE, 'js/version.js'), 'utf8').match(/VERSION = '([^']+)'/)[1];
 const LA = fs.existsSync(path.join(PRIVE, 'rev35.ods'));
 let n = 0, ko = 0;
 const outils = (dire, erreurs) => { const verif = (nom, o, a) => { n++; const ok = JSON.stringify(o) === JSON.stringify(a); if (!ok) ko++; dire(`${ok ? 'OK' : 'KO'}  ${nom} : ${JSON.stringify(o)}${ok ? '' : `  (attendu ${JSON.stringify(a)})`}`); };
@@ -18,6 +19,7 @@ const verifDe = (A, choisir) => async f => { await choisir(A, f); await A.waitFo
 async function partie(titre, essais) {
   const lignes = [], dire = t => lignes.push(t), erreurs = [], { verif, vrai } = outils(dire, erreurs), debut = Date.now();
   const s = await demarrerServeur(), b = await webkit.launch();
+  s.etat.majMasses = true; // v1.53 : fonction coupée dans l'appli publiée ; son code reste vérifié ici
   if (!process.env.VRAI_SYNC) s.etat.nas = fauxNas({ version: 3 });
   const page = async (ip, options = {}) => {
     const c = await nouvelIpad(b, s, ip, options), p = await c.newPage();
@@ -43,7 +45,7 @@ async function partie(titre, essais) {
 async function lecture({ s, b, dire, verif, vrai, erreurs, page, verifier, badge, texteFenetre, masse, choisir, remplir, demandes }) {
   dire('— Partie du menu');
   const A = await page('A');
-  verif('badge', await badge(A), 'v1.52 · Rév. 34');
+  verif('badge', await badge(A), `v${VERSION} · Rév. 34`);
   await A.click('#btn-menu'); await A.waitForTimeout(300); await A.photo('menu-ferme');
   verif('juste au-dessus de MOT DE PASSE, fermée au départ', await A.evaluate(() => [document.querySelector('#sec-masses').nextElementSibling.id, document.querySelector('#mm-corps').hidden, document.querySelector('#mm-tete .titre').textContent, getComputedStyle(document.querySelector('#mm-tete .titre')).textTransform]), ['sec-mdp', true, 'Mise à jour des masses', 'uppercase']);
   await A.click('#mm-tete'); await A.waitForTimeout(300);
@@ -64,7 +66,7 @@ async function lecture({ s, b, dire, verif, vrai, erreurs, page, verifier, badge
   dire('— Fichiers refusés (rien ne change, rien n\'est envoyé)');
   for (const f of ['feuille-deplacee.ods', 'ligne-ajoutee.ods', 'valeur-manquante.ods', 'masse-folle.ods', 'bras-fixe.ods', 'chiffre.ods', 'chiffre.xlsx', 'pas-un-tableur.ods']) {
     await choisir(A, f); await A.waitForFunction(() => document.querySelector('#mm-msg').classList.contains('ko'));
-    vrai(`${f} : refusé (« ${await A.textContent('#mm-msg')} »)`, await A.isHidden('#fenetre') && await badge(A) === 'v1.52 · Rév. 34' && await masse(A) === 17781);
+    vrai(`${f} : refusé (« ${await A.textContent('#mm-msg')} »)`, await A.isHidden('#fenetre') && await badge(A) === `v${VERSION} · Rév. 34` && await masse(A) === 17781);
   }
   verif('aucun envoi', demandes('A').filter(x => x.methode === 'POST').length, 0);
 
@@ -78,15 +80,15 @@ async function verification({ s, dire, verif, page, badge, masse, choisir, rempl
   }
   const UNE = ['MILAN 78 | Pax | Masse à vide | 17 781 kg | → | 17 800 kg'];
   let v = await ouvrirVerif('une-masse.ods'); verif('une seule masse changée : elle seule est montrée', [v.total, v.lignes, v.alerte !== ''], ['1 valeur change (ancien → nouveau)', UNE, true]);
-  await A.click('#mv-non'); verif('Annuler : rien ne change', [await badge(A), await masse(A), demandes('A').filter(x => x.methode === 'POST').length], ['v1.52 · Rév. 34', 17781, 0]);
+  await A.click('#mv-non'); verif('Annuler : rien ne change', [await badge(A), await masse(A), demandes('A').filter(x => x.methode === 'POST').length], [`v${VERSION} · Rév. 34`, 17781, 0]);
   if (fs.existsSync(path.join(PRIVE, 'rev35.xlsx'))) { v = await ouvrirVerif('rev35.xlsx'); verif('même fichier en .xlsx : même tableau', [v.lignes, v.alerte], [UNE, '']); await A.click('#mv-non'); }
 
   dire('— Mauvais mot de passe, NAS muet');
   await A.fill('#mm-mdp', 'faux-mot-de-passe'); await ouvrirVerif('rev35.ods'); await A.click('#mv-oui'); await A.waitForFunction(() => document.querySelector('#mm-msg').classList.contains('ko'));
-  verif('mauvais mot de passe : rien ne change, case vidée', [await A.textContent('#mm-msg'), await badge(A), await A.inputValue('#mm-mdp')], ['Mot de passe de mise à jour incorrect. Rien n\'a changé ici.', 'v1.52 · Rév. 34', '']);
+  verif('mauvais mot de passe : rien ne change, case vidée', [await A.textContent('#mm-msg'), await badge(A), await A.inputValue('#mm-mdp')], ['Mot de passe de mise à jour incorrect. Rien n\'a changé ici.', `v${VERSION} · Rév. 34`, '']);
   await A.fill('#mm-mdp', MAJ_TEST); await ouvrirVerif('rev35.ods'); await A.photo('verification');
   s.etat.nasEteint = true; await A.click('#mv-oui'); await A.waitForFunction(() => document.querySelector('#mv-msg').classList.contains('ko'));
-  verif('NAS muet : rien ne change, fenêtre gardée pour réessayer', [await A.textContent('#mv-msg'), await badge(A), await A.isEnabled('#mv-oui')], ['Le NAS ne répond pas. Rien n\'a changé ici.', 'v1.52 · Rév. 34', true]);
+  verif('NAS muet : rien ne change, fenêtre gardée pour réessayer', [await A.textContent('#mv-msg'), await badge(A), await A.isEnabled('#mv-oui')], ['Le NAS ne répond pas. Rien n\'a changé ici.', `v${VERSION} · Rév. 34`, true]);
   s.etat.nasEteint = false;
 
 }
@@ -100,14 +102,14 @@ async function envoi({ s, b, dire, verif, vrai, erreurs, page, verifier, badge, 
   const calcul = p => p.evaluate(async () => { const m = await import(new URL('js/moteur.js', location.href).href); const x = { ...window.__app.saisies() }; const r = m.calculer('Pax', x); return Object.fromEntries(Object.entries(r.c || {}).filter(([, z]) => typeof z === 'number')); });
   const avant = await calcul(A);
   await A.click('#mv-oui'); await A.waitForSelector('#mv-installee');
-  verif('A : installée après l\'accord du NAS, message, badge, menu fermé', [await texteFenetre(A), await badge(A), await masse(A), await A.isHidden('#menu')], ['La mise à jour rév. 35 a été installée', 'v1.52 · Rév. 35', 17800, true]);
+  verif('A : installée après l\'accord du NAS, message, badge, menu fermé', [await texteFenetre(A), await badge(A), await masse(A), await A.isHidden('#menu')], ['La mise à jour rév. 35 a été installée', `v${VERSION} · Rév. 35`, 17800, true]);
   await A.waitForTimeout(150); await A.photo('installee'); await A.click('#mv-ok');
   const apres = await calcul(A), ecarts = Object.keys(avant).filter(k => avant[k] !== apres[k]);
   vrai(`le calcul suit : ${ecarts.length} résultats changent, dont des masses de + 19 kg`, ecarts.some(k => Math.abs(apres[k] - avant[k] - 19) < 1e-6), ecarts);
   await verifier(B); await B.waitForTimeout(1500);
-  verif('B : menu ouvert : rien ne bouge encore', [await badge(B), await B.isHidden('#fenetre')], ['v1.52 · Rév. 34', true]);
+  verif('B : menu ouvert : rien ne bouge encore', [await badge(B), await B.isHidden('#fenetre')], [`v${VERSION} · Rév. 34`, true]);
   await B.click('#m-fermer'); await B.waitForSelector('#mv-installee');
-  verif('B : menu fermé : installée, message', [await texteFenetre(B), await badge(B), await masse(B)], ['La mise à jour rév. 35 a été installée', 'v1.52 · Rév. 35', 17800]);
+  verif('B : menu fermé : installée, message', [await texteFenetre(B), await badge(B), await masse(B)], ['La mise à jour rév. 35 a été installée', `v${VERSION} · Rév. 35`, 17800]);
   verif('message au centre', await B.evaluate(() => { const r = document.querySelector('#fenetre').getBoundingClientRect(); return [Math.abs(r.left + r.width / 2 - innerWidth / 2) < 2, Math.abs(r.top + r.height / 2 - innerHeight / 2) < 2]; }), [true, true]);
   await B.photo('recue-ipad'); await B.reload(); await B.waitForSelector('#mv-installee'); verif('rechargée sans toucher OK : le message revient', await texteFenetre(B), 'La mise à jour rév. 35 a été installée');
   await B.click('#mv-ok'); await B.waitForTimeout(1200); verif('OK : le message ne revient plus', await B.isHidden('#fenetre'), true);
@@ -128,9 +130,9 @@ async function envoi({ s, b, dire, verif, vrai, erreurs, page, verifier, badge, 
   await A.click('#f-fermer'); if (await A.isVisible('#menu')) await A.click('#m-fermer');
 
   dire('— Sans réseau, premier lancement');
-  s.etat.nasEteint = true; await B.reload(); await B.waitForFunction(() => window.__app); verif('sans réseau : dernière rév. gardée', [await badge(B), await masse(B)], ['v1.52 · Rév. 35', 17800]);
-  const N = await page('N'); await N.waitForTimeout(600); verif('premier lancement sans réseau : rév. 34 intégrée, pas de message', [await badge(N), await masse(N), await N.isHidden('#fenetre'), await N.isHidden('#toast')], ['v1.52 · Rév. 34', 17781, true, true]);
-  s.etat.nasEteint = false; await verifier(N); await N.waitForSelector('#mv-installee'); verif('le réseau revient : rév. 35 reçue', await badge(N), 'v1.52 · Rév. 35'); await N.click('#mv-ok');
+  s.etat.nasEteint = true; await B.reload(); await B.waitForFunction(() => window.__app); verif('sans réseau : dernière rév. gardée', [await badge(B), await masse(B)], [`v${VERSION} · Rév. 35`, 17800]);
+  const N = await page('N'); await N.waitForTimeout(600); verif('premier lancement sans réseau : rév. 34 intégrée, pas de message', [await badge(N), await masse(N), await N.isHidden('#fenetre'), await N.isHidden('#toast')], [`v${VERSION} · Rév. 34`, 17781, true, true]);
+  s.etat.nasEteint = false; await verifier(N); await N.waitForSelector('#mv-installee'); verif('le réseau revient : rév. 35 reçue', await badge(N), `v${VERSION} · Rév. 35`); await N.click('#mv-ok');
 
   dire('— Dans la Fiche (panneau)');
   const cF = await nouvelIpad(b, s, 'F'), F = await cF.newPage(); F.on('pageerror', e => erreurs.push(`F : ${e.message}`));
@@ -143,10 +145,10 @@ async function envoi({ s, b, dire, verif, vrai, erreurs, page, verifier, badge, 
   await remplir(A, { tri: 'XYZ', rev: '', mdp: '' }); await A.waitForFunction(() => /34/.test(document.querySelector('#mm-retour').textContent));
   verif('sans mot de passe : bouton gris', await A.isDisabled('#mm-retour'), true);
   await A.fill('#mm-mdp', MAJ_TEST); verif('bouton « Revenir à la rév. 34 »', [await A.textContent('#mm-retour'), await A.isEnabled('#mm-retour')], ['Revenir à la rév. 34', true]);
-  await A.click('#mm-retour'); await A.waitForTimeout(150); await A.photo('retour-confirmation'); await A.click('#cf-non'); verif('Annuler : rien ne change', await badge(A), 'v1.52 · Rév. 35');
+  await A.click('#mm-retour'); await A.waitForTimeout(150); await A.photo('retour-confirmation'); await A.click('#cf-non'); verif('Annuler : rien ne change', await badge(A), `v${VERSION} · Rév. 35`);
   await A.fill('#mm-mdp', MAJ_TEST); await A.click('#mm-retour'); await A.click('#cf-oui'); await A.waitForSelector('#mv-installee');
-  verif('A : retour', [await texteFenetre(A), await badge(A), await masse(A)], ['Retour à la rév. 34 installé', 'v1.52 · Rév. 34', 17781]); await A.photo('retour'); await A.click('#mv-ok');
-  await verifier(B); await B.waitForSelector('#mv-installee'); verif('B reçoit le retour', [await texteFenetre(B), await badge(B), await masse(B)], ['Retour à la rév. 34 installé', 'v1.52 · Rév. 34', 17781]); await B.click('#mv-ok');
+  verif('A : retour', [await texteFenetre(A), await badge(A), await masse(A)], ['Retour à la rév. 34 installé', `v${VERSION} · Rév. 34`, 17781]); await A.photo('retour'); await A.click('#mv-ok');
+  await verifier(B); await B.waitForSelector('#mv-installee'); verif('B reçoit le retour', [await texteFenetre(B), await badge(B), await masse(B)], ['Retour à la rév. 34 installé', `v${VERSION} · Rév. 34`, 17781]); await B.click('#mv-ok');
   verif('après le retour : calcul exactement comme avant', JSON.stringify(await calcul(A)), JSON.stringify(avant));
   await A.click('#btn-menu'); await A.click('#btn-feuille'); await A.waitForSelector('#f-pages svg');
   vrai('feuille de nouveau « Rév 34 – 02 JUIN 2026 »', /Rév ?34 – ?02 ?JUIN ?2026/i.test(await A.evaluate(() => document.querySelector('#f-pages').textContent.replace(/\s+/g, ' '))));
@@ -164,12 +166,12 @@ async function gardes({ s, b, dire, verif, vrai, erreurs, page, verifier, badge,
     const servir = f => { nas.repondre = (a, ...r) => (a === 'revision' || a === 'revision-donnees' ? f(a) : bonne(a, ...r)); };
     const texte35 = nas.revisions.liste[1].donnees, sha = t => require('crypto').createHash('sha256').update(t).digest('hex');
     servir(a => (a === 'revision' ? { code: 200, rev: 35, sha: sha(texte35) } : { code: 200, rev: 35, sha: sha(texte35), donnees: texte35.replace('17800', '17900') }));
-    await verifier(B); await B.waitForSelector('#toast:visible'); vrai('empreinte fausse : pas installée, message simple', /Rév\. 35 reçue mais pas installée.*La rév\. 34 reste/.test(await B.textContent('#toast')) && await badge(B) === 'v1.52 · Rév. 34', await B.textContent('#toast'));
+    await verifier(B); await B.waitForSelector('#toast:visible'); vrai('empreinte fausse : pas installée, message simple', /Rév\. 35 reçue mais pas installée.*La rév\. 34 reste/.test(await B.textContent('#toast')) && await badge(B) === `v${VERSION} · Rév. 34`, await B.textContent('#toast'));
     const fou = texte35.replace('17800', '47800');
     servir(a => ({ code: 200, rev: 35, sha: sha(fou), ...(a === 'revision' ? {} : { donnees: fou }) }));
-    await verifier(B); await B.waitForFunction(() => /47800/.test(document.querySelector('#toast').textContent)); verif('masse impossible : pas installée', [await badge(B), await masse(B)], ['v1.52 · Rév. 34', 17781]);
+    await verifier(B); await B.waitForFunction(() => /47800/.test(document.querySelector('#toast').textContent)); verif('masse impossible : pas installée', [await badge(B), await masse(B)], [`v${VERSION} · Rév. 34`, 17781]);
     nas.repondre = bonne; nas.reglage.version = 2;
-    const D = await page('D'); await D.waitForTimeout(700); verif('NAS en version 2 : appli comme avant, aucun message', [await badge(D), await D.isHidden('#fenetre'), await D.isHidden('#toast')], ['v1.52 · Rév. 34', true, true]);
+    const D = await page('D'); await D.waitForTimeout(700); verif('NAS en version 2 : appli comme avant, aucun message', [await badge(D), await D.isHidden('#fenetre'), await D.isHidden('#toast')], [`v${VERSION} · Rév. 34`, true, true]);
     nas.reglage.version = 3;
   }
 

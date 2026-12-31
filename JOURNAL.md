@@ -795,3 +795,12 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
 - Une valeur écrite directement dans une feuille imprimée (bras de soute, « Max … kg ») n'est pas une donnée reprise : si elle
   change dans le tableur, le fichier est refusé et il faut une nouvelle version de l'appli.
 - Essais : `tests/v152.test.cjs` (faux NAS version 3) ; les parties qui lisent un vrai fichier demandent les fichiers privés.
+
+## 31/12/2026 — version 1.53 : mise à jour des masses coupée (C191)
+
+- Partie « Mise à jour des masses » masquée dans le menu ☰, appli seule et dans la Fiche ; le menu reprend ses mesures de la
+  1.51. Tout le code est gardé (lecture du fichier, envoi, retour, réception).
+- Plus aucune demande de rév. au NAS. Seules les données intégrées (rév. 34) servent ; une autre rév. gardée sur un appareil
+  est effacée à l'ouverture.
+- Un seul réglage pour tout remettre : `MAJ_MASSES` dans `js/version.js`.
+- `tests/v153.test.cjs` ; `tests/v152.test.cjs` continue de vérifier le code gardé, avec le réglage remis à true.

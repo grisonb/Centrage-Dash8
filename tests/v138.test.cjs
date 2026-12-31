@@ -21,12 +21,12 @@ const T = { isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
     const nom = `${ap} ${l} × ${h}`, b = await moteur.launch(), ctx = await b.newContext({ ...o, viewport: { width: l, height: h } }); await protegerNas(ctx);
     const p = await ctx.newPage(); p.on('pageerror', e => erreurs.push(`${nom} : ${e.message}`));
     await p.goto(s.url); await p.waitForFunction(() => window.__app); await p.click('#btn-menu'); await p.waitForTimeout(400);
-    const lire = () => p.evaluate(() => { const m = document.querySelector('#menu'), S = [...m.querySelectorAll('.m-sec')], R = S.map(x => x.getBoundingClientRect()), f = document.querySelector('#m-fermer').getBoundingClientRect();
+    const lire = () => p.evaluate(() => { const m = document.querySelector('#menu'), S = [...m.querySelectorAll('.m-sec:not([hidden])')], R = S.map(x => x.getBoundingClientRect()), f = document.querySelector('#m-fermer').getBoundingClientRect();
       return { nb: S.length, blanches: S.every(x => getComputedStyle(x).backgroundColor === 'rgb(255, 255, 255)'), gris: getComputedStyle(m).backgroundColor !== 'rgb(255, 255, 255)', ecart: Math.min(...R.slice(1).map((r, i) => r.top - R[i].bottom), f.top - R[R.length - 1].bottom) >= 11.5,
         largeur: m.scrollWidth <= m.clientWidth && [...m.querySelectorAll('button, input')].filter(x => x.offsetWidth).every(x => { const c = x.closest('.m-sec'); if (!c) return true; const a = x.getBoundingClientRect(), d = c.getBoundingClientRect(); return a.left >= d.left - 1 && a.right <= d.right + 1 && a.bottom <= d.bottom + 1; }),
         defile: m.scrollHeight - m.clientHeight, corps: document.querySelector('#m-mdp-corps').hidden }; });
     const a = await lire();
-    verif(`${nom} : 6 cartes blanches sur fond gris, ≥ 12 points entre elles et avant « Fermer », rien ne dépasse`, [a.nb, a.blanches, a.gris, a.ecart, a.largeur], [6, true, true, true, true]);
+    verif(`${nom} : 5 cartes blanches sur fond gris, ≥ 12 points entre elles et avant « Fermer », rien ne dépasse`, [a.nb, a.blanches, a.gris, a.ecart, a.largeur], [5, true, true, true, true]);
     if (ap === 'ipad') verif(`${nom} : le menu ne défile pas (mot de passe ouvert)`, a.defile <= 0, true); else console.log(`    ${nom} : défilement ${a.defile} points, mot de passe ouvert`);
     if (CAPT) await p.screenshot({ path: path.join(CAPT, `${PRE}-${ap}-${l}x${h}-mdp-ouvert.png`) });
     await p.click('#m-mdp-tete'); await p.waitForTimeout(150); const c = await lire();
