@@ -21,6 +21,7 @@
 import * as Stock from './stockage.js';
 import { missionDe } from './missions.js';
 import * as Missions from './missions.js';
+import { fdmValide, normaliserNom, nomPartageValide, cle } from './missions.js';
 
 export const ADRESSE_NAS = 'https://grisonb.synology.me/carnet-api';
 export const MDP_MIN = 10;
@@ -48,16 +49,14 @@ export const reglages = () => ({ tri: '', fdm: '', mdp: '', derniere: {}, echec:
 function modifierReglages(f) { const r = reglages(); f(r); ecrireJson(CLE, r); return r; }
 export const changerReglage = (k, v) => modifierReglages(r => { r[k] = v; });
 export const trigrammeValide = t => /^[A-Z]{3}$/.test(t || '');
-export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
+export { fdmValide, NOM_MAX, normaliserNom, nomPartageValide, cle } from './missions.js';
 // ---------- v1.28 (C145) : partage par n° de FDM OU par nom de mission ----------
 // Le NAS (centrage-sync.php, inchangé) n'accepte qu'une clé « 023/2026 » (son dossier est fait de ces chiffres). Un nom
 // de mission est donc ramené à une clé de même forme, d'« année » 5000 à 9999 (jamais celle d'une vraie FDM) : nom mis
 // en forme (majuscules, accents, espaces en trop ignorés), puis haché. Ce nom mis en forme est aussi écrit dans chaque
 // étape envoyée (« partage ») : si deux noms différents tombaient sur la même clé, l'appli refuse au lieu de mélanger.
 // Un n° de FDM est envoyé tel quel, comme avant.
-export const NOM_MAX = 30;
-export const normaliserNom = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
-export const nomPartageValide = t => { const n = normaliserNom(t); return n.length > 0 && n.length <= NOM_MAX && /^[a-z0-9 -]+$/.test(n) && /[a-z]/.test(n); };
+// v1.54 (C194) : la clé d'une mission est donnée par cle() (missions.js) : n° de FDM s'il est rempli, sinon Nom Mission.
 /** N° de FDM ou nom de mission valable pour exporter / importer. */
 export const partageValide = f => fdmValide(f) || nomPartageValide(f);
 const parNom = f => !fdmValide(f) && nomPartageValide(f);
@@ -101,7 +100,7 @@ const signatureAncienne = e => hacher(stable(contenu(e)));
 /** Vrai si l'étape a des modifications pas encore envoyées (ou n'a jamais été envoyée). */
 export const modifiee = e => !e.sync || (e.sync.signe !== signature(e) && e.sync.signe !== signatureAncienne(e));
 /** Étapes de la mission (sur cet iPad) rattachées à son n° de FDM. */
-export const etapesMission = m => (m && m.fdm ? Stock.tous().filter(e => e.fdm === m.fdm && missionDe(e) === m.id) : []);
+export const etapesMission = m => (cle(m) ? Stock.tous().filter(e => e.fdm === cle(m) && missionDe(e) === m.id) : []);
 export const MESSAGE_SANS_FDM = 'Saisis un n° de FDM ou un nom de mission pour exporter ou importer';
 /** Étape vide (écran ouvert au démarrage, rien de tapé) : jamais envoyée tant qu'elle reste vide. */
 export const estVide = e => !e.trajet && !e.vol && !e.equipage && !(e.carbu && (e.carbu.dl || e.carbu.etape))
@@ -115,11 +114,27 @@ export const etapesDeLaMission = m => (m ? Stock.tous().filter(e => missionDe(e)
 export const signatureMission = m => HACHE(`${(m && m.nom) || ''}#${etapesDeLaMission(m).map(e => `${e.id}:${signature(e)}`).sort().join('|')}`);
 const signatureMissionAncienne = m => HACHE(`${(m && m.nom) || ''}#${etapesDeLaMission(m).map(e => `${e.id}:${signatureAncienne(e)}`).sort().join('|')}`);
 /** La mission est-elle telle qu'à son dernier export / import (signature notée x.signe, en 1.27 ou avant) ? */
-const inchangee = (x, m) => x.signe === signatureMission(m) || x.signe === signatureMissionAncienne(m);
+const inchangee = (x, m) => x.signe === signatureMission(m) || x.signe === signatureMissionAncienne(m)
+  || (m.nomAvant !== undefined && x.signe === signatureMission({ ...m, nom: m.nomAvant })); // v1.54 : nom rangé autrement, rien d'autre n'a changé
 /** Dernier export / import de cette mission sur cet iPad (null : jamais, ou pas pour son n° de FDM actuel). */
 export function etatExport(m, r = reglages()) {
   const x = m && (r.exp || {})[m.id];
-  return x && x.fdm === m.fdm ? x : null;
+  return x && x.fdm === cle(m) ? x : null;
+}
+/** v1.54 (C194) : clé du dernier échange si la mission se partage maintenant autrement, l'une des deux étant un nom ; sinon null. */
+export function cleQuittee(m) {
+  const x = (reglages().exp || {})[m.id], k = cle(m);
+  return x && x.fdm && k && !memePartage(x.fdm, k) && (parNom(x.fdm) || parNom(k)) ? x.fdm : null;
+}
+/** v1.54 : même nom de partage écrit autrement (majuscules, accents) : l'état de synchro suit. */
+export function suivreNom(avant, apres) {
+  if (avant === apres || !parNom(avant) || !memePartage(avant, apres)) return;
+  const bouger = o => { if (o && o[avant] !== undefined) { o[apres] = o[avant]; delete o[avant]; } };
+  modifierReglages(r => {
+    for (const o of [r.derniere, r.echec, r.histo, r.vu, r.refus]) bouger(o);
+    for (const x of Object.values(r.exp || {})) if (x.fdm === avant) x.fdm = apres;
+  });
+  const c = lireJson(CLE_COPIES, {}); bouger(c); ecrireJson(CLE_COPIES, c);
 }
 /** Vrai si la mission a des modifications pas encore exportées (anciennes données : toujours « non exportée »). */
 export function nonExportee(m) {
@@ -136,7 +151,7 @@ export function aPerdre(m) {
 
 /** Pastille du bouton ☰ (mission ouverte m) : null (pas de FDM), 'rouge' (NAS injoignable / dernier échange en échec), 'orange' (non exporté), 'vert'. */
 export function etatSynchro(m) {
-  const r = reglages(), f = m && m.fdm;
+  const r = reglages(), f = cle(m);
   if (!partageValide(f)) return null;
   if (r.echec[f]) return 'rouge';
   return nonExportee(m) ? 'orange' : 'vert';
@@ -214,9 +229,9 @@ const ID_OK = /^[A-Za-z0-9_-]{1,64}$/;
 /** Contrôles avant un échange ; renvoie le mot de passe à envoyer (null : NAS en version 1, sans mot de passe). */
 async function preparer(mission, quoi) {
   const r = reglages();
-  if (!mission || !partageValide(mission.fdm)) throw new ErreurSynchro(`Saisis un n° de FDM ou un nom de mission avant d'${quoi === 'Importer' ? 'importer' : 'exporter'} : rien n'est envoyé ni reçu.`);
+  if (!cle(mission)) throw new ErreurSynchro(`Saisis un n° de FDM ou un nom de mission avant d'${quoi === 'Importer' ? 'importer' : 'exporter'} : rien n'est envoyé ni reçu.`);
   if (!trigrammeValide(r.tri)) throw new ErreurSynchro(`Tape ton trigramme (3 lettres) avant ${quoi}.`);
-  const fdm = mission.fdm;
+  const fdm = cle(mission);
   try {
     const et = await appeler('etat', {});
     if ((Number(et.version) || 1) < 2) return null;
@@ -254,19 +269,19 @@ function changementDepuis(rep, x) {
 }
 /** État retenu après un export / import : n° connus de chaque étape, dernier export, signature de la mission. */
 function retenir(mission, rep, signe, quoi) {
-  const connus = {}, histo = {};
+  const fdm = cle(mission), connus = {}, histo = {};
   for (const [id, et] of Object.entries((rep && rep.etapes) || {})) {
     if (!ID_OK.test(id) || !et || !et.dernier) continue;
     connus[id] = Number(et.dernier.n);
     histo[id] = Array.isArray(et.historique) ? et.historique : [];
   }
   modifierReglages(r => {
-    (r.exp ??= {})[mission.id] = { fdm: mission.fdm, connus, dernier: dernierExport(rep), signe, quoi };
-    r.derniere[mission.fdm] = Date.now();
-    delete r.echec[mission.fdm];
-    r.histo[mission.fdm] = histo;
-    r.suppr = r.suppr.filter(x => x.fdm !== mission.fdm);
-    if (r.refus) delete r.refus[mission.fdm];
+    (r.exp ??= {})[mission.id] = { fdm, connus, dernier: dernierExport(rep), signe, quoi };
+    r.derniere[fdm] = Date.now();
+    delete r.echec[fdm];
+    r.histo[fdm] = histo;
+    r.suppr = r.suppr.filter(x => x.fdm !== fdm);
+    if (r.refus) delete r.refus[fdm];
   });
 }
 
@@ -303,7 +318,7 @@ export function volCopie(fdm, id, n) {
  * dernière version jusqu'à T, si elle n'est pas supprimée. dispo : cet iPad a la copie complète de chaque étape.
  */
 export function historiqueMission(m) {
-  const r = reglages(), h = (m && r.histo[m.fdm]) || {};
+  const r = reglages(), h = (m && r.histo[cle(m)]) || {};
   const heures = new Map();
   for (const vs of Object.values(h)) for (const v of vs || []) if (!heures.has(Number(v.quand))) heures.set(Number(v.quand), String(v.tri || ''));
   const x = etatExport(m, r), actuelleOk = x && !nonExportee(m);
@@ -314,7 +329,7 @@ export function historiqueMission(m) {
       const v = (vs || []).filter(y => Number(y.quand) <= quand).sort((a, b) => Number(b.n) - Number(a.n))[0];
       if (v && !v.supprime) etapes.push({ id, n: Number(v.n), pax: v.pax ?? null, dl: v.dl ?? null });
     }
-    const dispo = etapes.length > 0 && etapes.every(e => !!copie(m.fdm, e.id, e.n));
+    const dispo = etapes.length > 0 && etapes.every(e => !!copie(cle(m), e.id, e.n));
     const actuelle = !!actuelleOk && etapes.length > 0 && etapes.every(e => Number((x.connus || {})[e.id]) === e.n)
       && Object.entries(x.connus || {}).every(([id, n]) => etapes.some(e => e.id === id) || ((h[id] || []).find(y => Number(y.n) === Number(n)) || {}).supprime);
     return { quand, tri, etapes, dispo, actuelle };
@@ -326,7 +341,7 @@ export function historiqueMission(m) {
  * mission est ensuite « non exportée » ; rien ne change sur le NAS avant Exporter.
  */
 export async function reprendre({ mission, version, confirmerPerte = async () => false } = {}) {
-  const fdm = mission && mission.fdm;
+  const fdm = cle(mission);
   const recues = [];
   let nom = null;
   for (const e of (version && version.etapes) || []) {
@@ -348,7 +363,7 @@ export async function reprendre({ mission, version, confirmerPerte = async () =>
     e.modifie = maintenant;
     Stock.remplacer(e);
   }
-  if (nom !== null) Missions.modifier(mission.id, m => { m.nom = nom; });
+  if (nom !== null && !parNom(fdm)) Missions.modifier(mission.id, m => { m.nom = nom; }); // v1.54 : par nom : le nom est la clé, il reste
   // « non exporté » jusqu'au prochain Exporter ; les n° connus du dernier échange restent (question de remplacement juste)
   modifierReglages(r => { const x = (r.exp || {})[mission.id]; if (x && x.fdm === fdm) x.signe = `reprise ${version.quand}`; });
   return { etapes: recues.map(x => x.id), nom };
@@ -361,7 +376,7 @@ export async function reprendre({ mission, version, confirmerPerte = async () =>
  */
 export async function exporter({ mission, resume = () => ({}), confirmer = async () => false } = {}) {
   const mdp = await preparer(mission, 'Exporter');
-  const r = reglages(), fdm = mission.fdm, x = etatExport(mission, r);
+  const r = reglages(), fdm = cle(mission), x = etatExport(mission, r);
   try {
     const lu = await lire(fdm, r.tri, {}, mdp);
     if (autreNom(fdm, lu)) throw new ErreurSynchro(MESSAGE_NOM_PRIS);
@@ -411,7 +426,7 @@ export async function exporter({ mission, resume = () => ({}), confirmer = async
  */
 export async function importer({ mission, confirmerPerte = async () => false, lu = null } = {}) {
   const mdp = lu ? null : await preparer(mission, 'Importer');
-  const r = reglages(), fdm = mission.fdm;
+  const r = reglages(), fdm = cle(mission);
   try {
     const rep = lu || await lire(fdm, r.tri, {}, mdp);
     if (autreNom(fdm, rep)) throw new ErreurSynchro(MESSAGE_NOM_PRIS);
@@ -438,7 +453,7 @@ export async function importer({ mission, confirmerPerte = async () => false, lu
       e.modifie = maintenant;
       Stock.remplacer(e);
     }
-    if (nom !== null) Missions.modifier(mission.id, m => { m.nom = nom; });
+    if (nom !== null && !parNom(fdm)) Missions.modifier(mission.id, m => { m.nom = nom; }); // v1.54 : par nom : le nom est la clé, il reste
     const m2 = Missions.lireMission(mission.id) || mission;
     retenir(m2, rep, signatureMission(m2), 'import');
     return { etapes: recues.map(x => x.id), nom };
@@ -452,7 +467,7 @@ export async function importer({ mission, confirmerPerte = async () => false, lu
  * premier export ou import de la mission déjà fait : sinon rien à surveiller, et aucune demande ne crée de dossier vide) */
 export function verificationPossible(mission) {
   const r = reglages();
-  return !!(mission && partageValide(mission.fdm) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && etatExport(mission, r));
+  return !!(cle(mission) && trigrammeValide(r.tri) && r.mdp && String(r.mdp).trim().length >= MDP_MIN && !r.refusMdp && etatExport(mission, r));
 }
 /**
  * C79 / C88 : vérification légère (lecture seule : demande « maj » sans envoi, le NAS n'écrit rien). Renvoie {tri, quand}
@@ -461,16 +476,16 @@ export function verificationPossible(mission) {
  */
 export async function verifier(mission) {
   if (!verificationPossible(mission)) return null;
-  const r = reglages(), x = etatExport(mission, r);
-  const rep = await lire(mission.fdm, r.tri, x.connus || {}, String(r.mdp).trim());
-  if (autreNom(mission.fdm, rep)) return null; // v1.28 : autre nom sur la même clé : rien à signaler
+  const r = reglages(), x = etatExport(mission, r), fdm = cle(mission);
+  const rep = await lire(fdm, r.tri, x.connus || {}, String(r.mdp).trim());
+  if (autreNom(fdm, rep)) return null; // v1.28 : autre nom sur la même clé : rien à signaler
   // v1.16 (C94) : dans la MÊME réponse, le NAS envoie les données des étapes changées depuis mes n° connus : l'iPad en
   // garde une copie en silence (rien n'est appliqué, rien n'est écrit sur le NAS) et met l'historique à jour
-  garderCopies(mission.fdm, copiesDe(rep), rep.maintenant);
+  garderCopies(fdm, copiesDe(rep), rep.maintenant);
   { const histo = {}; for (const [id, et] of Object.entries(rep.etapes || {})) if (ID_OK.test(id) && et && Array.isArray(et.historique)) histo[id] = et.historique;
-    modifierReglages(y => { y.histo[mission.fdm] = histo; }); }
+    modifierReglages(y => { y.histo[fdm] = histo; }); }
   const c = changementDepuis(rep, x);
-  if (!c || Number((r.vu || {})[mission.fdm] || 0) >= c.quand) return null;
+  if (!c || Number((r.vu || {})[fdm] || 0) >= c.quand) return null;
   return c;
 }
 /** Croix du bandeau : cette version n'est plus signalée (une plus récente le sera). */

@@ -1,6 +1,6 @@
 // Service worker : tout le site est mis en cache pour fonctionner sans réseau.
 // Chaque fichier est téléchargé avec ?v=<version> pour ne jamais reprendre une ancienne copie.
-const VERSION = '1.53';
+const VERSION = '1.54';
 const PREFIXE = 'centrage-dash8-'; // caches de cette appli seulement
 const CACHE = PREFIXE + VERSION;
 const FICHIERS = [

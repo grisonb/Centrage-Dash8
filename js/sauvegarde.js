@@ -15,7 +15,7 @@ import * as Missions from './missions.js';
 const CLE = 'centrage-dash8.sauvegardes'; // { [id de mission]: { quand, mission: { nom, fdm }, etapes: [ … ] } }
 
 const lireTout = () => {
-  try { const t = JSON.parse(localStorage.getItem(CLE)); return t && typeof t === 'object' && !Array.isArray(t) ? t : {}; } catch (_) { return {}; }
+  try { const t = JSON.parse(localStorage.getItem(CLE)); if (!t || typeof t !== 'object' || Array.isArray(t)) return {}; for (const s of Object.values(t)) if (s && s.mission) s.mission = Missions.ranger(s.mission); return t; } catch (_) { return {}; }
 };
 const ecrireTout = t => localStorage.setItem(CLE, JSON.stringify(t)); // mémoire pleine : lève une erreur (rien d'effacé)
 const copie = x => JSON.parse(JSON.stringify(x));

@@ -21,7 +21,18 @@ let liste = null;       // missions : [{ id, nom, fdm, cree }]
 let enMemoire = false;  // conversion pas encore écrite (échec) : liste gardée en mémoire seulement
 export const etatConversion = { faite: false, echec: null };
 
-const lire = () => { try { const t = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(t) ? t : null; } catch (_) { return null; } };
+// ---------- clé de partage (v1.28, C145 ; v1.54, C194) ----------
+export const NOM_MAX = 30;
+export const fdmValide = f => /^\d{3}\/\d{4}$/.test(f || '');
+export const normaliserNom = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+export const nomPartageValide = t => { const n = normaliserNom(t); return n.length > 0 && n.length <= NOM_MAX && /^[a-z0-9 -]+$/.test(n) && /[a-z]/.test(n); };
+/** v1.54 (C194) : clé de partage d'une mission : son n° de FDM s'il est rempli (le nom n'est alors qu'une étiquette) ;
+ *  sinon son Nom Mission, s'il peut servir de clé (« Mission du 21/12 », nom donné par l'appli, ne le peut pas) ; sinon ''. */
+export const cle = m => (!m ? '' : fdmValide(m.fdm) ? m.fdm : nomPartageValide(m.nom) ? m.nom.trim() : '');
+/** v1.28 à 1.53 : le nom de partage était rangé à la place du n° de FDM : il devient le Nom Mission (même clé, rien n'est
+ *  perdu sur le NAS) ; l'ancien nom affiché est gardé dans nomAvant. */
+export const ranger = m => (m && m.fdm && !fdmValide(m.fdm) ? { ...m, nom: m.fdm, fdm: '', nomAvant: m.nom || '' } : m);
+const lire = () => { try { const t = JSON.parse(localStorage.getItem(CLE)); return Array.isArray(t) ? t.map(ranger) : null; } catch (_) { return null; } };
 function ecrire() {
   try { localStorage.setItem(CLE, JSON.stringify(liste)); enMemoire = false; return true; } catch (_) { enMemoire = true; return false; }
 }
@@ -67,12 +78,10 @@ export const lireMission = id => (liste || demarrer()).find(m => m.id === id) ||
 /** Étapes d'une mission. */
 export const etapesDe = id => Stock.tous().filter(e => missionDe(e) === id);
 /** Nom affiché : « FDM 023/2026 » si un n° de FDM est saisi, sinon le nom tapé. */
-export const nomAffiche = m => (!m ? '' : estFdm(m.fdm) ? `FDM ${m.fdm}` : m.nom || m.fdm || 'Mission sans nom');
-/** Mission qui a déjà ce n° de FDM (sauf « sauf »). */
-// v1.28 (C145) : la mission se partage par n° de FDM ou par nom (majuscules, accents, espaces en trop ignorés)
-const estFdm = f => /^\d{3}\/\d{4}$/.test(f || '');
-const clePartage = f => (estFdm(f) ? f : String(f || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim());
-export const avecFdm = (fdm, sauf = null) => (fdm ? (liste || demarrer()).find(m => m.fdm && clePartage(m.fdm) === clePartage(fdm) && m.id !== sauf) || null : null);
+export const nomAffiche = m => (!m ? '' : fdmValide(m.fdm) ? `FDM ${m.fdm}` : m.nom || 'Mission sans nom');
+/** Mission qui a déjà cette clé de partage, n° de FDM ou nom (sauf « sauf ») ; majuscules, accents, espaces en trop ignorés. */
+const memeCle = f => (fdmValide(f) ? f : normaliserNom(f));
+export const avecFdm = (fdm, sauf = null) => (fdm ? (liste || demarrer()).find(m => cle(m) && memeCle(cle(m)) === memeCle(fdm) && m.id !== sauf) || null : null);
 
 /** Dernière modification : la plus récente de ses étapes (ou sa création). */
 export function derniereModif(m, etapes = etapesDe(m.id)) {

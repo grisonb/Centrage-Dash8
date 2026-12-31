@@ -804,3 +804,17 @@ Mot de passe de la synchro, adresse du NAS intégrée, avion plus haut. Aucun ca
   est effacée à l'ouverture.
 - Un seul réglage pour tout remettre : `MAJ_MASSES` dans `js/version.js`.
 - `tests/v153.test.cjs` ; `tests/v152.test.cjs` continue de vérifier le code gardé, avec le réglage remis à true.
+
+## 31/12/2026 — version 1.54 : carburant à remplir (C192), clé de partage (C194)
+
+- Cases Carburant vides : elles clignotent comme pour une étape suivante, et s'arrêtent de la même façon, aussi à la création
+  d'une mission, après « Effacer toutes les Étapes », « Supprimer cette Étape » si l'étape affichée est vide, et « Réinitialiser
+  Chargement » si le carburant est vide. Une case remplie ne clignote jamais.
+- Clé de partage (`cle()` dans `js/missions.js`) : le n° de FDM s'il est rempli, sinon le Nom Mission (règle de la 1.28). Avant,
+  un nom tapé dans la case Nom Mission ne servait pas au partage. « Mission du 21/12 » (nom donné par l'appli) n'est pas une clé.
+- Un nom tapé dans la case du menu « N° de FDM ou Nom Mission » devient le Nom Mission. Missions d'avant, partagées par nom :
+  ce nom passe dans Nom Mission, même clé sur le NAS ; l'ancien nom affiché est gardé (`nomAvant`).
+- Import par nom : le Nom Mission reste celui tapé. Deux missions d'un appareil sans n° de FDM n'ont jamais le même nom.
+- Clé changée après un échange (FDM ajouté, nom changé) : question avant le prochain Exporter ; l'ancienne version reste sur
+  le NAS. Format du NAS inchangé.
+- `tests/v154.test.cjs`.

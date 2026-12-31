@@ -198,7 +198,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   vrai('le champ « mission » (propre à l\'iPad) n\'est pas envoyé', !JSON.stringify(nas).includes(mA.id));
   vrai('Exporter : des appels au faux NAS (jamais le vrai)', s.etat.appelsNas > appels0);
   // mission sans FDM : aucun appel
-  await nouvelle({ nom: 'Sans numéro' });
+  await nouvelle({ nom: 'Mission du 30/11' }); // v1.54 (C194) : nom qui n'est pas une clé de partage
   await menu();
   verif('mission sans FDM : le menu dit « Saisis un n° de FDM ou un nom de mission pour exporter ou importer » (v1.28)', (await p.textContent('#m-etat')).includes('Saisis un n° de FDM ou un nom de mission pour exporter ou importer'), true);
   const appels1 = s.etat.appelsNas;
@@ -214,7 +214,7 @@ const vrai = (nom, cond, detail = '') => verif(nom + (detail ? ` [${detail}]` : 
   await p.click('[data-mi-renommer="anciennes"]');
   await p.fill('#mr-nom', 'Vols de décembre'); await p.click('#mr-ok');
   verif('renommer une mission FDM : nom affiché FDM, nouveau nom en petit', await p.$eval('[data-mission="anciennes"]', x => [x.querySelector('.mi-nom').textContent, x.querySelector('.q .note').textContent]), ['FDM 023/2030', 'Vols de décembre']);
-  const mC = (await missions()).find(m => m.nom === 'Sans numéro');
+  const mC = (await missions()).find(m => m.nom === 'Mission du 30/11');
   await p.click(`[data-mi-renommer="${mC.id}"]`); await p.fill('#mr-nom', ''); await p.click('#mr-ok');
   verif('renommer sans nom (mission sans FDM) : refusé', await p.textContent('#mr-msg'), 'Tape un nom.');
   await p.fill('#mr-nom', 'Préparation'); await p.click('#mr-ok');

@@ -128,8 +128,10 @@ const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
 
   console.log('— C145 : champ « N° de FDM ou Nom Mission »');
   const ch = await P.evaluate(() => { const l = document.querySelector('#m-fdm').closest('label'); return [l.querySelector('span').textContent, document.querySelector('#m-fdm').placeholder]; });
-  verif('titre et indication', ch, ['N° de FDM ou Nom Mission', '000/2026 ou nom']);
-  verif('case vide : message orange', await P.textContent('#m-etat .att'), 'Saisis un n° de FDM ou un nom de mission pour exporter ou importer');
+  verif('titre et indication (v1.54 : sans n° de FDM, le nom qui sert au partage)', ch, ['N° de FDM ou Nom Mission', `nom : ${await P.inputValue('#m-mission')}`]);
+  { const nomP = await P.inputValue('#m-mission'); await P.fill('#m-mission', 'Mission du 21/12'); await P.press('#m-mission', 'Enter'); await P.waitForTimeout(150);
+    verif('ni FDM ni nom de partage : message orange, indication', [await P.textContent('#m-etat .att'), await P.getAttribute('#m-fdm', 'placeholder')], ['Saisis un n° de FDM ou un nom de mission pour exporter ou importer', '000/2026 ou nom']);
+    await P.fill('#m-mission', nomP); await P.press('#m-mission', 'Enter'); await P.waitForTimeout(150); }
   await P.fill('#m-fdm', 'Mission Feux Corse 2030'); // 23 caractères
   vrai('un nom d\'une vingtaine de caractères tient en entier dans la case', await P.$eval('#m-fdm', x => x.scrollWidth <= x.clientWidth + 1), await P.$eval('#m-fdm', x => `${x.scrollWidth}/${x.clientWidth}`));
   await P.fill('#m-fdm', ''); await P.click('#m-tri');
@@ -145,7 +147,7 @@ const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
   const importer = async p => { await menu(p); await p.evaluate(() => { document.querySelector('#toast').textContent = ''; }); await p.click('#m-importer'); await p.waitForFunction(() => /importée|NAS|nom|Saisis|Rien/.test(document.querySelector('#toast').textContent), null, { timeout: 10000 }); return p.textContent('#toast'); };
   await nouvelle(X, 'Préparation');
   await partage(X, 'Feux Corse');
-  { const idX = (await etat(X)).mission; verif('X : nom accepté dans la case', [await X.inputValue('#m-fdm'), (await missions(X)).find(m => m.id === idX).fdm], ['Feux Corse', 'Feux Corse']); }
+  { const idX = (await etat(X)).mission; verif('X : nom accepté dans la case', [await X.inputValue('#m-mission'), (await missions(X)).find(m => m.id === idX).nom], ['Feux Corse', 'Feux Corse']); }
   await siege(X, 'siege:1:0'); await siege(X, 'siege:1:1'); await siege(X, 'siege:2:0');
   const appels0 = s.etat.appelsNas;
   verif('X : export par nom', await exporter(X), 'Mission exportée : 1 étape.');
@@ -157,7 +159,7 @@ const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
   const chX = JSON.stringify((await etat(X)).charges);
   await nouvelle(Y, 'Réception 1');
   await partage(Y, '  feux   CORSÉ ');
-  verif('Y : nom écrit autrement (majuscules, accent, espaces) gardé proprement', await Y.inputValue('#m-fdm'), 'feux CORSÉ');
+  verif('Y : nom écrit autrement (majuscules, accent, espaces) gardé proprement', await Y.inputValue('#m-mission'), 'feux CORSÉ');
   verif('Y : import par le même nom écrit autrement → la mission de X est retrouvée', [await importer(Y), JSON.stringify((await etat(Y)).charges)], ['Mission importée : 1 étape.', chX]);
   await partage(Y, 'Feux Nord');
   { const t = await importer(Y); verif('Y : autre nom → rien sur le NAS', t, 'Rien n\'a encore été exporté pour « Feux Nord » : rien ne change.'); }
@@ -182,7 +184,7 @@ const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q -
     const avantY = JSON.stringify((await etat(Y)).charges);
     verif('nom différent sur la même clé : refus clair, rien ne change', [await importer(Y), JSON.stringify((await etat(Y)).charges)], ['Ce nom de mission est déjà utilisé sur le NAS par une autre mission : choisis un autre nom (ou un n° de FDM).', avantY]);
   }
-  verif('champ : signes interdits retirés en tapant', await (async () => { await partage(Y, 'Vol#Été!2'); return Y.inputValue('#m-fdm'); })(), 'VolÉté2');
+  verif('champ : signes interdits retirés en tapant', await (async () => { await partage(Y, 'Vol#Été!2'); return Y.inputValue('#m-mission'); })(), 'VolÉté2');
   await fermerMenu(Y);
 
   console.log('— C144 : pastille du rang zone hélice dans la fenêtre du rang');

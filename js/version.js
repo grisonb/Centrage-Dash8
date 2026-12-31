@@ -1,5 +1,5 @@
 // Numéro de version de l'appli (à changer aussi dans sw.js).
-export const VERSION = '1.53';
+export const VERSION = '1.54';
 
 // Révision du tableur intégrée à l'appli (une rév. du NAS ne la remplace que si MAJ_MASSES vaut true : voir revision.js).
 export const REVISION_TABLEUR = '34';
